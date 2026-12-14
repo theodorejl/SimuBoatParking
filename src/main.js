@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOATS, CATS, makeParams, KN, isRib, isCat, catGeom } from './physics/boats.js';
+import { BOATS, CATS, makeParams, KN, isRib, isCat, isYacht, catGeom } from './physics/boats.js';
 import { createState, stepSim, LIM_DECEL } from './physics/sim.js';
 import { createWind, updateWind, windAt, windVector } from './physics/wind.js';
 import { waveSet, waveHeight } from './physics/wave.js';
@@ -14,6 +14,7 @@ import { createPost } from './render/post.js';
 import { createBoatModel } from './render/boatModel.js';
 import { createRibModel } from './render/ribModel.js';
 import { createCatModel } from './render/catModel.js';
+import { createYachtModel } from './render/yachtModel.js';
 import { createFenders, evenLayout, presetLayout, fenderBodies, F_MIN, F_MAX } from './render/fenders.js';
 import { Sound } from './audio.js';
 import { createMob, stepMob, mobBearing, MOB } from './physics/mob.js';
@@ -74,11 +75,14 @@ function layoutHud() {
 // ---------- menu ----------
 const mk = (parent, items, key, render) => { const el = $(parent); el.innerHTML = ''; items.forEach((it, i) => { const d = document.createElement('div'); d.className = 'opt'; d.innerHTML = render(it, i); d.onclick = () => { cfg[key] = it.v !== undefined ? it.v : i; refreshMenu(); }; d._v = it.v !== undefined ? it.v : i; d._key = key; el.appendChild(d); }); };
 function refreshMenu() {
-  const rib = isRib(BOATS[cfg.boat]), cat = isCat(BOATS[cfg.boat]);
-  document.querySelectorAll('.opt').forEach(d => { d.classList.toggle('on', cfg[d._key] === d._v); d.classList.toggle('dis', (rib && (d._key === 'prop' || d._key === 'rud')) || (cat && d._key === 'rud')); });
-  $('ribnote').textContent = rib ? '— sans objet : le semi-rigide gouverne en orientant son hors-bord' : cat ? '— des deux moteurs' : '';
-  $('rudnote').textContent = cat ? '— sans objet : un safran par coque, derrière son hélice' : ''; $('wdirv').textContent = cfg.wdir + '° ' + ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(cfg.wdir / 45) % 8]; $('wknv').textContent = cfg.wkn + ' nd'; $('wgustv').textContent = cfg.gust + ' %'; $('wshiftv').textContent = '± ' + cfg.shift + '°'; }
-mk('boats', BOATS.filter(b => !isCat(b)).map(b => ({ ...b, v: BOATS.indexOf(b) })), 'boat', b => `<b>${b.name}</b><span>${isRib(b) ? `${b.loa} m · flotteurs<br>largeur ${b.beam} m · ${b.disp} kg<br>hors-bord ${b.hp} ch` : `${b.ft} ft · ${b.loa} m<br>largeur ${b.beam} m · ${b.disp} kg<br>moteur ~${b.hp} ch`}</span>`);
+  const rib = isRib(BOATS[cfg.boat]), cat = isCat(BOATS[cfg.boat]), yac = isYacht(BOATS[cfg.boat]);
+  if (yac && 'ABC'.includes(cfg.ex)) cfg.ex = 'Q';   // le yacht n'entre pas dans les places : accostage au ponton visiteur
+  document.querySelectorAll('.opt').forEach(d => { d.classList.toggle('on', cfg[d._key] === d._v); d.classList.toggle('dis', ((rib || yac) && (d._key === 'prop' || d._key === 'rud')) || (cat && d._key === 'rud') || (yac && d._key === 'ex' && 'ABC'.includes(d._v))); });
+  $('ribnote').textContent = rib ? '— sans objet : le semi-rigide gouverne en orientant son hors-bord' : yac ? '— sans objet : hélices d\'arbre à pas fixe' : cat ? '— des deux moteurs' : '';
+  $('exnote').textContent = yac ? '— le yacht ne tient pas dans les places : ponton visiteur ou homme à la mer' : '';
+  $('rudnote').textContent = cat ? '— sans objet : un safran par coque, derrière son hélice' : yac ? '— sans objet : un safran derrière chaque hélice' : ''; $('wdirv').textContent = cfg.wdir + '° ' + ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(cfg.wdir / 45) % 8]; $('wknv').textContent = cfg.wkn + ' nd'; $('wgustv').textContent = cfg.gust + ' %'; $('wshiftv').textContent = '± ' + cfg.shift + '°'; }
+mk('boats', BOATS.filter(b => !isCat(b) && !isYacht(b)).map(b => ({ ...b, v: BOATS.indexOf(b) })), 'boat', b => `<b>${b.name}</b><span>${isRib(b) ? `${b.loa} m · flotteurs<br>largeur ${b.beam} m · ${b.disp} kg<br>hors-bord ${b.hp} ch` : `${b.ft} ft · ${b.loa} m<br>largeur ${b.beam} m · ${b.disp} kg<br>moteur ~${b.hp} ch`}</span>`);
+mk('yachts', BOATS.filter(isYacht).map(b => ({ ...b, v: BOATS.indexOf(b) })), 'boat', b => `<b>${b.name}</b><span>${b.loa} m · ${b.disp / 1000} t<br>largeur ${b.beam} m · ${b.vmaxKn} nd<br>2 × ${b.hp} ch · propulseur ${b.btKgf} kgf</span>`);
 mk('cats', CATS.map(b => ({ ...b, v: BOATS.indexOf(b) })), 'boat', b => `<b>${b.name}</b><span>${b.ft} ft · ${b.loa} m<br>largeur ${b.beam} m · ${b.disp} kg<br>2 moteurs ~${b.hp} ch</span>`);
 mk('prop', [{ v: 'fixed', t: 'Fixe', d: 'Pleine efficacité en marche arrière, effet d\'hélice marqué.' }, { v: 'folding', t: 'Repliable', d: 'Marche arrière plus faible ; les pales mettent un instant à s\'ouvrir.' }], 'prop', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('rud', [{ v: 1, t: '1 safran', d: 'Dans le flux de l\'hélice : un coup de gaz fait tourner l\'arrière à l\'arrêt.' }, { v: 2, t: '2 safrans', d: 'De part et d\'autre de l\'hélice : pas de flux, peu d\'effet sans vitesse.' }], 'rud', o => `<b>${o.t}</b><span>${o.d}</span>`);
@@ -89,6 +93,7 @@ mk('q', [{ v: 'haut', t: 'Haute', d: 'Reflets nets, halo lumineux, 70 000 brins 
 refreshMenu();
 const HELP_MONO = `<b>Commandes</b><br><kbd>←</kbd>/<kbd>→</kbd> roue bâbord / tribord (reste en place) · <kbd>C</kbd> recentrer<br><kbd>↑</kbd>/<kbd>↓</kbd> manette · <kbd>Espace</kbd> point mort<br><kbd>Q</kbd>/<kbd>D</kbd> propulseur d'étrave (étrave vers bâbord / tribord)<br><kbd>F</kbd> pare-battages : sortir, placer, rentrer<br><kbd>1</kbd>–<kbd>9</kbd> vues · <kbd>V</kbd> vue suivante · souris : regarder · molette : zoom<br><br><b>Conseils</b><br>• En marche arrière, l'hélice pousse l'arrière vers bâbord (effet de pas).<br>• 1 safran : un coup de gaz bref, barre à fond, fait pivoter à l'arrêt.<br>• Regardez les risées (zones plus sombres) arriver sur l'eau : la rafale suit.<br>• Le propulseur n'agit bien qu'à l'arrêt ou presque ; il coupe s'il chauffe.`;
 const HELP_CAT = `<b>Commandes — catamaran</b><br><kbd>←</kbd>/<kbd>→</kbd> roue · <kbd>C</kbd> recentrer<br><kbd>A</kbd>/<kbd>Q</kbd> moteur bâbord : avant / arrière<br><kbd>E</kbd>/<kbd>D</kbd> moteur tribord : avant / arrière<br><kbd>↑</kbd>/<kbd>↓</kbd> les deux · <kbd>Espace</kbd> points morts<br><kbd>F</kbd> pare-battages · <kbd>1</kbd>–<kbd>9</kbd>/<kbd>V</kbd> vues<br><br><b>Conseils</b><br>• Pas de propulseur : on manœuvre aux moteurs, très écartés.<br>• Pivoter vers tribord : <kbd>A</kbd> + <kbd>D</kbd>, roue à tribord ; vers bâbord : <kbd>E</kbd> + <kbd>Q</kbd>, roue à bâbord.<br>• La marche arrière pousse moins : un peu plus de gaz sur le moteur en arrière, sinon le bateau avance.<br>• Roue au centre, les safrans freinent la rotation.<br>• Beaucoup de fardage : à faible vitesse, le vent pousse fort.`;
+const HELP_YACHT = `<b>Commandes — yacht 30 m</b><br><kbd>←</kbd>/<kbd>→</kbd> roue · <kbd>C</kbd> recentrer<br><kbd>A</kbd>/<kbd>Q</kbd> moteur bâbord : avant / arrière<br><kbd>E</kbd>/<kbd>D</kbd> moteur tribord : avant / arrière<br><kbd>↑</kbd>/<kbd>↓</kbd> les deux · <kbd>Espace</kbd> points morts<br><kbd>W</kbd>/<kbd>X</kbd> propulseur d'étrave (étrave vers bâbord / tribord)<br><kbd>F</kbd> pare-battages · <kbd>1</kbd>–<kbd>9</kbd>/<kbd>V</kbd> vues<br><br><b>Conseils</b><br>• 105 t : tout est lent. Anticipez, un moteur à la fois au ralenti (4 nd), et débrayez tôt.<br>• Au ralenti, les deux moteurs embrayés poussent à 6 nd : trop vite pour un ponton.<br>• Pivoter : un moteur en avant, l'autre en arrière un peu plus fort ; finissez au propulseur.<br>• Vue 2 ou 3 : poste de manœuvre arrière, pour voir le ponton.`;
 $('help').innerHTML = HELP_MONO;
 
 // ---------- état de jeu ----------
@@ -131,8 +136,8 @@ function newGame(preview = false) {
   g.shore = bakeShore(layout); const U = ENV.water.material.uniforms; U.uShore.value = g.shore.tex; U.uShoreRect.value.copy(g.shore.rect);
   g.world = buildWorld(scene, layout, { tod: ENV.sky.t, sunDir: ENV.sky.dir, quality: cfg.q, target: g.target });
   g.boat = new THREE.Group(); g.tilt = new THREE.Group(); g.boat.add(g.tilt); scene.add(g.boat);
-  g.rib = isRib(boat); g.cat = isCat(boat); g.cg = g.cat ? catGeom(boat) : null;
-  g.model = g.rib ? createRibModel(boat, { dynamic: true }) : g.cat ? createCatModel(boat, { hull: 0xf8f8f4, accent: 0xe8573a, dynamic: true }) : createBoatModel(boat, { hull: 0xf8f8f4, accent: 0xe8573a, dynamic: true, twin: cfg.rud === 2 || boat.loa >= 12 });
+  g.rib = isRib(boat); g.cat = isCat(boat); g.yacht = isYacht(boat); g.twin = !!p.twin; g.cg = g.cat ? catGeom(boat) : null;
+  g.model = g.yacht ? createYachtModel(boat, { dynamic: true }) : g.rib ? createRibModel(boat, { dynamic: true }) : g.cat ? createCatModel(boat, { hull: 0xf8f8f4, accent: 0xe8573a, dynamic: true }) : createBoatModel(boat, { hull: 0xf8f8f4, accent: 0xe8573a, dynamic: true, twin: cfg.rud === 2 || boat.loa >= 12 });
   g.tilt.add(g.model);
   g.mobMesh = makePerson(); scene.add(g.mobMesh);
   if (ENV.night) {   // projecteur de pont : éclaire l'eau et les pontons devant l'étrave (sans ombre portée)
@@ -142,10 +147,10 @@ function newGame(preview = false) {
   }
   g.fenders = createFenders(g.model, boat.loa); g.fc = FCFG[boat.id] ||= { out: false, slots: evenLayout() };
   // HUD et aide selon le type : catamaran = deux manettes, pas de propulseur
-  $('ctl').classList.toggle('tw', g.cat); $('lever2').classList.toggle('hidden', !g.cat); $('btcol').classList.toggle('hidden', g.cat);
-  $('levlab').innerHTML = g.cat ? 'bâbord A Q · tribord E D' : 'manette ↑ ↓';
-  $('keysline').innerHTML = g.cat ? '<kbd>←</kbd>/<kbd>→</kbd> roue · <kbd>A</kbd>/<kbd>Q</kbd> bâbord · <kbd>E</kbd>/<kbd>D</kbd> tribord · <kbd>F</kbd> pare-battages' : `<kbd>←</kbd>/<kbd>→</kbd> roue · <kbd>Q</kbd>/<kbd>D</kbd> propulseur d'étrave · <kbd>F</kbd> pare-battages`;
-  $('help').innerHTML = g.cat ? HELP_CAT : HELP_MONO;
+  $('ctl').classList.toggle('tw', g.twin); $('lever2').classList.toggle('hidden', !g.twin); $('btcol').classList.toggle('hidden', g.cat);
+  $('levlab').innerHTML = g.twin ? 'bâbord A Q · tribord E D' : 'manette ↑ ↓'; $('btlab').textContent = g.yacht ? 'propulseur W X' : 'propulseur Q D';
+  $('keysline').innerHTML = g.yacht ? '<kbd>←</kbd>/<kbd>→</kbd> roue · <kbd>A</kbd>/<kbd>Q</kbd> bâbord · <kbd>E</kbd>/<kbd>D</kbd> tribord · <kbd>W</kbd>/<kbd>X</kbd> propulseur' : g.cat ? '<kbd>←</kbd>/<kbd>→</kbd> roue · <kbd>A</kbd>/<kbd>Q</kbd> bâbord · <kbd>E</kbd>/<kbd>D</kbd> tribord · <kbd>F</kbd> pare-battages' : `<kbd>←</kbd>/<kbd>→</kbd> roue · <kbd>Q</kbd>/<kbd>D</kbd> propulseur d'étrave · <kbd>F</kbd> pare-battages`;
+  $('help').innerHTML = g.yacht ? HELP_YACHT : g.cat ? HELP_CAT : HELP_MONO;
   G = g; buildFenderPanel(); resetRun(); PR.wait = 2; PR.acc = 0; PR.n = 0;   // l'image de construction est longue : ne pas la compter
   if (!preview) {
     $('tgtName').textContent = cfg.ex === 'Q' || cfg.ex === 'M' ? 'Exercice' : 'Place cible';
@@ -164,7 +169,7 @@ function resetRun() {
   if (g.mob && !g.preview) say('Homme à la mer : accélérez cap au large (↑) et attendez — un équipier va tomber à l\'eau.', false, 99999);
   applyFenders();
   // semi-rigide : léger et large -> mouvements plus vifs
-  g.float = new FloatMotion(boat.loa, boat.beam, g.rib ? { Th: 1.4, Tr: 2.2, Tp: 1.6, zeta: 0.3 } : g.cat ? { Th: 1.8 + 0.03 * boat.loa, Tr: 2.0, Tp: 2.0 + 0.03 * boat.loa, zeta: 0.3 } : { Th: 2.0 + 0.03 * boat.loa, Tr: 2.8 + 0.08 * boat.loa });   // catamaran : roulis court et faible
+  g.float = new FloatMotion(boat.loa, boat.beam, g.yacht ? { Th: 3.0, Tr: 5.5, Tp: 3.6, zeta: 0.35 } : g.rib ? { Th: 1.4, Tr: 2.2, Tp: 1.6, zeta: 0.3 } : g.cat ? { Th: 1.8 + 0.03 * boat.loa, Tr: 2.0, Tp: 2.0 + 0.03 * boat.loa, zeta: 0.3 } : { Th: 2.0 + 0.03 * boat.loa, Tr: 2.8 + 0.08 * boat.loa });   // catamaran : roulis court et faible
   g.moorFloats = g.dyn.boats.map(b => new FloatMotion(b.boat.loa, b.boat.beam, { Th: 2.0 + 0.03 * b.boat.loa, Tr: 2.8 + 0.08 * b.boat.loa + Math.random() * 0.3 }));
   g.parkT = 0; g.parked = false; g.shake = 0; g.st = null;
   isoF.set(g.s.x, 0, g.s.y); chaseYaw = g.s.h;
@@ -180,7 +185,7 @@ function setView(i, instant) {
   viewIdx = ((i % VIEWS.length) + VIEWS.length) % VIEWS.length; const v = VIEWS[viewIdx];
   lookYaw = 0; lookPitch = v.pitch || 0; zoom = 1;
   trans.k = instant ? 1 : 0; trans.pos.copy(camera.position); trans.quat.copy(camera.quaternion); trans.fov = camera.fov;
-  $('viewName').textContent = `${viewIdx + 1} · ${v.id === 'mast' && G && G.rib ? 'Haut du T-top' : v.id === 'dock' && G && G.mob ? 'Vue de la personne à l\'eau' : v.n}`;
+  $('viewName').textContent = `${viewIdx + 1} · ${v.id === 'mast' && G && G.rib ? 'Haut du T-top' : v.id === 'mast' && G && G.yacht ? 'Mât radar' : v.id === 'helm' && G && G.yacht ? 'Timonerie' : v.id === 'dock' && G && G.mob ? 'Vue de la personne à l\'eau' : v.n}`;
 }
 function lookFrom(eye, target, up = UP) { camT.pos.copy(eye); M.lookAt(eye, target, up); camT.quat.setFromRotationMatrix(M); }
 
@@ -370,9 +375,9 @@ function hud(wl) {
   $('gust').style.color = wl.gust > 0.45 ? '#ffd166' : '#9fd3ff';
   $('wrose').setAttribute('transform', `rotate(${COMP(wl.fromDeg - hc)})`); $('wapp').setAttribute('transform', `rotate(${appAng})`);
   $('wheel').setAttribute('transform', `rotate(${s.wheel})`); $('wdeg').textContent = Math.round(s.wheel) + '°'; $('rdeg').textContent = (s.rudder * 57.3).toFixed(0) + '°';
-  $('rlab').textContent = G.rib ? 'moteur' : G.cat ? 'safrans' : 'safran';
+  $('rlab').textContent = G.rib ? 'moteur' : G.twin ? 'safrans' : 'safran';
   const gl = e => e.shiftT > 0 ? '…' : e.gear > 0 ? 'AV' : e.gear < 0 ? 'AR' : 'N', rpm = e => Math.round(G.p.rpmMax * e.n / 10) * 10;
-  if (G.cat) {   // deux manettes : bâbord (rouge) | tribord (vert)
+  if (G.twin) {   // deux manettes : bâbord (rouge) | tribord (vert)
     const [a, b] = s.eng;
     $('lever').querySelector('i').style.top = (32 - a.lever * 32) + 'px'; $('lever2').querySelector('i').style.top = (32 - b.lever * 32) + 'px';
     const up = keys.has('arrowup') || keys.has('arrowdown');
@@ -399,7 +404,7 @@ function frame() {
   const run = !paused && !g.preview;
   if (run || g.preview) {
     const inp = run ? { steer: (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0), thr: (keys.has('arrowup') ? 1 : 0) - (keys.has('arrowdown') ? 1 : 0), center: keys.has('c'), neutral: keys.has(' ') || !!g.neutralReq,
-      ...(g.cat ? { bow: 0, thrP: (keys.has('a') ? 1 : 0) - (keys.has('q') ? 1 : 0), thrS: (keys.has('e') ? 1 : 0) - (keys.has('d') ? 1 : 0) }   // catamaran : A/Q bâbord, E/D tribord
+      ...(g.twin ? { bow: g.cat ? 0 : (keys.has('x') ? 1 : 0) - (keys.has('w') ? 1 : 0), thrP: (keys.has('a') ? 1 : 0) - (keys.has('q') ? 1 : 0), thrS: (keys.has('e') ? 1 : 0) - (keys.has('d') ? 1 : 0) }   // catamaran : A/Q bâbord, E/D tribord
         : { bow: (keys.has('d') ? 1 : 0) - (keys.has('q') ? 1 : 0) }) } : null;
     g.acc += dt; g.neutralReq = false;
     while (g.acc >= DT) {
@@ -484,6 +489,9 @@ function syncScene(dt, run) {
   if (g.rib) { // carène planante : s'incline vers l'intérieur du virage, se cabre au déjaugeage puis s'aplatit
     heel = THREE.MathUtils.clamp(s.windFy / (p.m * 9.81 * 1.2) + 0.9 * s.u * s.r / 9.81, -0.3, 0.3);
     pitchExt = THREE.MathUtils.clamp(g.accel * 0.006, -0.03, 0.03) + 0.075 * Math.exp(-(((s.u - 5.5) / 2.6) ** 2)) + 0.03 * THREE.MathUtils.clamp(s.u / 12, 0, 1);
+  } else if (g.yacht) { // yacht planant : s'incline un peu vers l'intérieur du virage, se cabre légèrement au passage de la bosse
+    heel = THREE.MathUtils.clamp(s.windFy / (p.m * 9.81 * 3) + 0.3 * s.u * s.r / 9.81, -0.08, 0.08);
+    pitchExt = THREE.MathUtils.clamp(g.accel * 0.004, -0.015, 0.015) + 0.035 * Math.exp(-(((s.u - 5) / 2.5) ** 2)) + 0.012 * THREE.MathUtils.clamp(s.u / 12, 0, 1);
   } else if (g.cat) { // catamaran : très raide à la gîte
     heel = THREE.MathUtils.clamp(s.windFy / (p.m * 9.81 * 4) - 0.12 * s.u * s.r / 9.81, -0.04, 0.04);
     pitchExt = THREE.MathUtils.clamp(g.accel * 0.01, -0.02, 0.02) + 0.002 * s.u;
@@ -518,7 +526,7 @@ function syncScene(dt, run) {
     g.emitT = 0.045;
     const vx = s.u * c - s.v * sn, vy = s.u * sn + s.v * c;
     if (sp > 0.25) {
-      const se = Math.min(sp, 7), a = Math.min(0.55, se * 0.22), bowX = g.rib && sp > 4 ? 0.15 : 0.42;   // en planant, la gerbe part du milieu de la coque
+      const se = Math.min(sp, 7), a = Math.min(0.55, se * 0.22), bowX = (g.rib && sp > 4) || (g.yacht && sp > 8) ? 0.15 : 0.42;   // en planant, la gerbe part du milieu de la coque
       const hz = g.cat ? [-g.cg.d, g.cg.d] : [0], hw = g.cat ? g.cg.rh * 0.6 : B * 0.18, ws = g.cat ? g.cg.rh * 1.2 : B * 0.4;   // catamaran : vague d'étrave et sillage par coque
       for (const zc of hz) {
         for (const sg of [-1, 1]) { const o = zc + sg * hw, bx = s.x + c * L * bowX - sn * o, by = s.y + sn * L * bowX + c * o;

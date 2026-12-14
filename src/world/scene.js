@@ -424,7 +424,7 @@ export function buildWorld(scene, L, opts) {
     L.berths.forEach(b => { if (!b.free && b !== tg) return; const s = textSprite(b.label, b === tg); s.position.set(b.tipX + b.dir * 0.4, 2.4, b.yc); tgtGroup.add(s); });
     if (!tg) return;
     marker = new THREE.Group(); const dia = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), diaMat);
-    if (tg.alongside) { marker.add(outline(tg.x, 138 - 2.4, 14, 4.6)); dia.position.set(tg.x, 4, 139.2); }
+    if (tg.alongside) { const w = tg.wid + 0.2; marker.add(outline(tg.x, (tg.face ?? 138) - w / 2 - 0.1, tg.len + 1, w)); dia.position.set(tg.x, 4, 139.2); }
     else { marker.add(outline(tg.xs + tg.dir * tg.fl / 2, tg.yc, tg.fl, tg.clear)); dia.position.set(tg.tipX + tg.dir * 0.5, 4, tg.yc); }
     marker.add(dia); marker.userData.dia = dia; tgtGroup.add(marker);
     tgtGroup.traverse(o => o.layers.set(1));

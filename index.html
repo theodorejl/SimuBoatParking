@@ -87,7 +87,7 @@ kbd{background:rgba(255,255,255,.18);border-radius:5px;padding:1px 6px;font-size
     <div class="col"><svg width="64" height="64" viewBox="-46 -46 92 92"><g id="wheel"><circle r="34" fill="none" stroke="#e9e1d0" stroke-width="5"/><circle r="6" fill="#e9e1d0"/><g stroke="#e9e1d0" stroke-width="3"><path d="M0 -34V34M-34 0H34M-24 -24L24 24M-24 24L24 -24"/></g><circle cx="0" cy="-34" r="5" fill="#e8573a"/></g></svg>
       <div class="lab">barre ← → <b id="wdeg">0°</b></div><div class="lab"><span id="rlab">safran</span> <b id="rdeg">0°</b></div></div>
     <div class="col"><div style="display:flex;gap:8px;align-items:center"><div id="lever"><b></b><i></i></div><div id="lever2" class="hidden"><b></b><i></i></div><div class="eng"><div id="gear">N</div><div id="rpm">800 tr/min</div><div style="opacity:.75" id="thr"></div></div></div><div class="lab" id="levlab">manette ↑ ↓</div></div>
-    <div class="col" id="btcol"><div id="bt"><span id="btl">◀</span><span id="btr">▶</span></div><div class="lab">propulseur Q D</div><div id="btheat"><i></i></div><div id="btmsg"></div></div>
+    <div class="col" id="btcol"><div id="bt"><span id="btl">◀</span><span id="btr">▶</span></div><div class="lab" id="btlab">propulseur Q D</div><div id="btheat"><i></i></div><div id="btmsg"></div></div>
     <div id="fstate"><span id="fst">pare-battages rentrés</span><span style="opacity:.7"><kbd>F</kbd> placer</span></div>
   </div>
   <div id="fpanel" class="p glass hidden">
@@ -106,13 +106,14 @@ kbd{background:rgba(255,255,255,.18);border-radius:5px;padding:1px 6px;font-size
     <div class="sub">Entraînement à la manœuvre de port sous moteur. Physique réaliste : inertie, effet d'hélice, flux sur le safran, propulseur d'étrave, vent et rafales.</div>
     <h2>Bateau</h2><div class="row" id="boats"></div>
     <h2>Catamaran <span style="text-transform:none;letter-spacing:0;opacity:.8">— deux moteurs, pas de propulseur : <kbd>A</kbd>/<kbd>Q</kbd> moteur bâbord, <kbd>E</kbd>/<kbd>D</kbd> moteur tribord</span></h2><div class="row" id="cats"></div>
+    <h2>Yacht <span style="text-transform:none;letter-spacing:0;opacity:.8">— 30 m, hélicoptère sur le pont supérieur : <kbd>A</kbd>/<kbd>Q</kbd> moteur bâbord, <kbd>E</kbd>/<kbd>D</kbd> moteur tribord, <kbd>W</kbd>/<kbd>X</kbd> propulseur d'étrave</span></h2><div class="row" id="yachts"></div>
     <div class="row" style="gap:30px"><div style="flex:1"><h2>Hélice <span id="ribnote" style="text-transform:none;letter-spacing:0;opacity:.8"></span></h2><div class="row" id="prop"></div></div><div style="flex:1"><h2>Safran(s) — hélice toujours dans l'axe <span id="rudnote" style="text-transform:none;letter-spacing:0;opacity:.8"></span></h2><div class="row" id="rud"></div></div></div>
     <h2>Vent</h2>
     <div class="sl"><label>Direction (d'où il vient)</label><input type="range" id="wdir" min="0" max="359" value="200"><span id="wdirv"></span></div>
     <div class="sl"><label>Force moyenne</label><input type="range" id="wkn_i" min="0" max="35" value="12"><span id="wknv"></span></div>
     <div class="sl"><label>Rafales</label><input type="range" id="wgust" min="0" max="100" value="35"><span id="wgustv"></span></div>
     <div class="sl"><label>Variation de direction</label><input type="range" id="wshift" min="0" max="45" value="10"><span id="wshiftv"></span></div>
-    <h2>Exercice</h2><div class="row" id="ex"></div>
+    <h2>Exercice <span id="exnote" style="text-transform:none;letter-spacing:0;opacity:.8"></span></h2><div class="row" id="ex"></div>
     <div class="row" style="gap:30px"><div style="flex:2"><h2>Heure</h2><div class="row" id="tod"></div></div><div style="flex:1"><h2>Graphismes</h2><div class="row" id="q"></div></div></div>
     <div class="actions"><button class="go" id="start">Appareiller</button><button class="go sec hidden" id="resume">Reprendre</button></div>
     <div class="hint">Roue : <kbd>←</kbd> bâbord · <kbd>→</kbd> tribord (la roue reste où vous la laissez, <kbd>C</kbd> pour la recentrer). Manette : <kbd>↑</kbd> avant · <kbd>↓</kbd> arrière · <kbd>Espace</kbd> point mort. Propulseur d'étrave : <kbd>Q</kbd> / <kbd>D</kbd>. Catamaran : <kbd>A</kbd>/<kbd>Q</kbd> moteur bâbord avant/arrière, <kbd>E</kbd>/<kbd>D</kbd> moteur tribord, <kbd>↑</kbd>/<kbd>↓</kbd> les deux ensemble. Pare-battages : <kbd>F</kbd>. Passer d'avant en arrière impose un arrêt au point mort. Valeurs des bateaux : typiques de leur classe, non constructeur.</div>

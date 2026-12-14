@@ -15,6 +15,8 @@ const FAIRWAYS = [
 const SPINE_W = 2.4, Y_BERTH0 = 20;
 
 export function buildLayout(seed = 7, player = BOATS[2]) {
+  const big = player.loa > 20;   // yacht de 30 m : marina dimensionnée sur un 50 pieds, place le long du ponton visiteur
+  const me = player; if (big) player = BOATS.find(b => b.id === 'c50');
   let st = seed >>> 0;
   const rng = () => { st = (st + 0x6D2B79F5) >>> 0; let t = st; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const obstacles = [], spines = [], fingers = [], berths = [], fairways = [];
@@ -111,7 +113,9 @@ export function buildLayout(seed = 7, player = BOATS[2]) {
     { x: gap[0] - 2, y: 330, type: 'rouge', r: 0.6, m: 300 }, { x: gap[1] + 2, y: 330, type: 'verte', r: 0.6, m: 300 },
     { x: (rock.x0 + rock.x1) / 2, y: rock.y1 + 40, type: 'cardinaleS', r: 0.8, m: 500 });
 
-  const quayTarget = { id: 'Q', label: 'Ponton visiteur (accostage)', x: 46, y: 136.0, axis: 0, len: 13, wid: 4.4, alongside: true };
+  // accostage le long du ponton visiteur (face nord y = 138) ; le yacht prend 34 m (x 23–57 sur un ponton de 14 à 64)
+  const quayTarget = big ? { id: 'Q', label: 'Ponton visiteur (yacht)', x: 40, y: visitor.y0 - me.beam / 2 - 0.3, axis: 0, len: me.loa + 4, wid: me.beam + 0.6, dxMax: 7, face: visitor.y0, alongside: true }
+    : { id: 'Q', label: 'Ponton visiteur (accostage)', x: 46, y: 136.0, axis: 0, len: 13, wid: 4.4, dxMax: 12, face: visitor.y0, alongside: true };
   return { world: { ...WORLD, x1: xEast }, sea, cape, islet, rock, obstacles, spines, fingers, berths, fairways, visitor, moored, buoys, quayTarget, gap, spawn: (fid) => {
     const f = fairways.find(q => q.id === fid) || fairways[0];
     return { x: f.xc, y: 128, h: -Math.PI / 2 };
@@ -125,8 +129,8 @@ export function parkingStatus(s, p, tgt) {
   if (tgt.alongside) {
     const dx = s.x - tgt.x, dy = s.y - tgt.y;
     const ang = Math.abs(wrapPi(s.h - tgt.axis)); const angD = Math.min(ang, Math.PI - ang);
-    const gapToPontoon = 138 - (s.y + p.boat.beam / 2);
-    return { dist: Math.hypot(dx, dy), angDeg: angD * 57.3, off: gapToPontoon, inside: Math.abs(dx) < 12 && gapToPontoon < 0.9 && gapToPontoon > -0.2 && angD < 0.12 };
+    const gapToPontoon = (tgt.face ?? 138) - (s.y + p.boat.beam / 2);
+    return { dist: Math.hypot(dx, dy), angDeg: angD * 57.3, off: gapToPontoon, inside: Math.abs(dx) < (tgt.dxMax ?? 12) && gapToPontoon < 0.9 && gapToPontoon > -0.2 && angD < 0.12 };
   }
   const ax = Math.cos(tgt.axis), ay = Math.sin(tgt.axis);
   const rx = s.x - (tgt.xs + tgt.dir * tgt.fl * 0.5), ry = s.y - tgt.yc;

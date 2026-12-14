@@ -4,10 +4,10 @@ import { createState, stepSim, setLevers } from '../src/physics/sim.js';
 import { createMob, stepMob, mobBearing, MOB } from '../src/physics/mob.js';
 const dt = 1 / 120, calm = { x: 0, y: 0 };
 let fail = 0; const ok = (n, c, i) => { console.log((c ? 'OK   ' : 'FAIL ') + n + ' ' + i); if (!c) fail++; };
-const d41 = BOATS.find(b => b.id === 'd41'), rib = BOATS.find(b => b.id === 'rib10'), k41 = BOATS.find(b => b.id === 'k41');
+const d41 = BOATS.find(b => b.id === 'd41'), rib = BOATS.find(b => b.id === 'rib10'), k41 = BOATS.find(b => b.id === 'k41'), y30 = BOATS.find(b => b.id === 'y30');
 
 // 1) la chute arrive après 5 s de marche avant embrayée, à l'arrière, juste à côté de la coque
-for (const b of [d41, rib, k41]) {
+for (const b of [d41, rib, k41, y30]) {
   const p = makeParams(b, {}), s = createState(p, 95, 260, Math.PI / 2), m = createMob(); let t = 0, ev = '', tEng = null;
   while (t < 20 && ev !== 'fall') { stepSim(s, p, { thr: t < 0.6 ? 1 : 0 }, calm, [], dt); const e0 = s.eng ? s.eng[0] : s; if (tEng === null && e0.gear > 0 && e0.lever > 0.2) tEng = t; ev = stepMob(m, s, p, calm, dt); t += dt; }
   const { lx, ly } = (() => { const c = Math.cos(s.h), sn = Math.sin(s.h), dx = m.x - s.x, dy = m.y - s.y; return { lx: dx * c + dy * sn, ly: -dx * sn + dy * c }; })();

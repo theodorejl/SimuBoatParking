@@ -1,6 +1,6 @@
 # Simu Parking Bateau
 
-Entraînement aux manœuvres de port sous moteur (5 voiliers, 5 catamarans et un semi-rigide), dans le navigateur, avec une zone de navigation au large du port.
+Entraînement aux manœuvres de port sous moteur (5 voiliers, 5 catamarans, un semi-rigide et un yacht de 30 m), dans le navigateur, avec une zone de navigation au large du port.
 La physique de manœuvre est réaliste. Le monde autour est vivant et réagit, dans l'esprit de bruno-simon.com.
 
 ## Lancer / arrêter
@@ -22,11 +22,12 @@ npm run build    # version statique dans dist/
 |---|---|
 | **← / →** | Roue à bâbord / tribord. La roue reste où on la laisse. |
 | **C** | Recentrer la roue |
-| **↑ / ↓** | Manette avant / arrière. Il faut passer par le point mort pour inverser. Sur un catamaran : les deux manettes ensemble. |
-| **Espace** | Point mort (les deux moteurs sur un catamaran) |
+| **↑ / ↓** | Manette avant / arrière. Il faut passer par le point mort pour inverser. Sur un catamaran ou le yacht : les deux manettes ensemble. |
+| **Espace** | Point mort (les deux moteurs sur un catamaran ou le yacht) |
 | **Q / D** | Propulseur d'étrave : étrave vers bâbord / tribord (voiliers et semi-rigide) |
-| **A / Q** | Catamaran : moteur bâbord avant / arrière |
-| **E / D** | Catamaran : moteur tribord avant / arrière |
+| **A / Q** | Catamaran et yacht : moteur bâbord avant / arrière |
+| **E / D** | Catamaran et yacht : moteur tribord avant / arrière |
+| **W / X** | Yacht : propulseur d'étrave, étrave vers bâbord / tribord |
 | **F** | Panneau des pare-battages : sortir, placer, rentrer (à tout moment) |
 | **1 – 9**, **V** | Changer de vue (transition douce) |
 | Souris (glisser) / molette | Regarder autour / zoom |
@@ -39,11 +40,11 @@ npm run build    # version statique dans dist/
 | **H** | Aide |
 
 Les vues :
-1. Poste de barre
+1. Poste de barre (timonerie sur le yacht)
 2. Arrière tribord, assis
 3. Arrière bâbord, assis
 4. Étrave
-5. Haut de mât (haut du T-top sur le semi-rigide)
+5. Haut de mât (haut du T-top sur le semi-rigide, mât radar sur le yacht)
 6. Poursuite
 7. Dessus
 8. Spectateur sur le ponton
@@ -53,6 +54,7 @@ Les vues :
 
 - **Bateau** : 5 voiliers de 30 à 50 ft, dont le Dufour 41, et un **semi-rigide de 10 m** avec un hors-bord de 1500 ch (environ 120 nœuds).
 - **Catamaran** : 5 catamarans de croisière de 30 à 50 ft (mêmes longueurs que les voiliers), deux moteurs, sans propulseur.
+- **Yacht** : un yacht de 30 m, deux moteurs et un propulseur d'étrave, avec un hélicoptère posé sur le pont supérieur arrière. Il ne tient pas dans les places des allées : exercices ponton visiteur et homme à la mer seulement (A, B, C grisés).
 - **Hélice** : fixe ou repliable (voiliers).
 - **Safrans** : 1 ou 2. L'hélice reste toujours dans l'axe (voiliers). Sans objet sur un catamaran : un safran par coque, derrière son hélice.
 - **Vent** : direction, force, rafales, variation de direction.
@@ -65,6 +67,7 @@ Les vues :
 - **Bandeau central (bas)** : vent vrai et apparent, vitesse fond et dérive, cap et vitesse de giration.
 - **Coin bas droit** : roue (angle de barre et de safran, ou de moteur sur le semi-rigide), manette avec marche, régime et poussée, propulseur d'étrave (flèche allumée et jauge d'échauffement), état des pare-battages.
 - Sur un catamaran : deux manettes (bâbord rouge, tribord verte), marche, régime et poussée de chaque moteur. La manette qu'on actionne est soulignée. Pas de propulseur.
+- Sur le yacht : les deux manettes, et le propulseur (touches W / X).
 - Sur un écran étroit, le bandeau central se décale vers la gauche pour ne jamais passer sous les commandes.
 
 ## Pare-battages (touche F)
@@ -120,6 +123,18 @@ Le modèle a 3 degrés de liberté (avance, dérive, lacet) et tourne à 120 Hz.
 - **Fardage important** : au vent de travers, un catamaran dérive nettement plus qu'un voilier de même longueur (environ 12 m contre 8 m en 20 s par 20 nœuds pour le 41 ft).
 - **Faible gîte**, roulis court.
 - Valeurs typiques de la catégorie (Lagoon 40, Leopard 45, Lagoon 50 pour l'ordre de grandeur), pas celles d'un modèle mesuré. Les catamarans de croisière de 30 ft sont rares : le 30 ft est extrapolé.
+
+### Yacht 30 m, deux moteurs et propulseur d'étrave
+
+- **Dimensions** : 30 m de long, 7 m de large, 2,05 m de tirant d'eau, 105 t (à mi-charge). Ce sont les valeurs d'un 30 m de série (Azimut Grande 30 Metri, Sunseeker 30 Metre), pas celles d'un modèle précis.
+- **Moteurs** : 2 × 1920 ch (classe MTU 12V 2000 M96L), hélices d'arbre à pas fixe qui tournent vers l'extérieur, un safran derrière chaque hélice. Vitesse max **29 nœuds** ; la carène passe une bosse de résistance avant de déjauger (0 à 20 nœuds en environ 17 s).
+- **Inverseur lent** (1,2 s) et moteurs lourds à monter en régime : tout est lent, il faut anticiper.
+- **Ralenti embrayé** : environ 6 nœuds sur les deux moteurs, environ 4 nœuds sur un seul (et le yacht tourne). On manœuvre au port un moteur à la fois.
+- **Propulseur d'étrave hydraulique** de 310 kgf (touches **W / X**), sans coupure thermique.
+- **Pivot** : un moteur en avant, l'autre en arrière, comme sur un catamaran ; on finit au propulseur.
+- **Place** : au ponton visiteur, le long du quai, avec ±7 m de marge en longueur.
+- **Modèle 3D** (`src/render/yachtModel.js`) : coque en V avec plateforme de bain, salon principal, pont supérieur avec timonerie vitrée, mât radar, bain de soleil à l'avant. Sur le pont supérieur arrière, une aire d'hélicoptère (cercle jaune et « H ») avec un hélicoptère léger posé dessus. Les postes de manœuvre arrière (vues 2 et 3) sont sous le surplomb du pont supérieur.
+- **Son** : deux gros diesels V12, à gauche et à droite.
 
 ### Zone de navigation (`src/world/layout.js`)
 
@@ -181,19 +196,20 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 - **Moteur** : chaque explosion de cylindre est dessinée (poussée de la combustion, claquement bref, petites irrégularités d'un cylindre et d'un cycle à l'autre) sur 2 cycles moteur. Cette forme d'onde est rejouée au régime réel, sans repliement, quel que soit le régime.
 - Les résonances du bloc, de l'échappement et de la coque sont des filtres fixes que chaque explosion fait sonner : le timbre ne monte pas « en dessin animé » avec le régime.
 - La charge (poussée) ouvre le son et le sature légèrement : le moteur grogne quand on accélère embrayé ; il est rond et feutré au point mort.
-- **Voiliers** : diesel 3 cylindres (moins de 40 ch) ou 4 cylindres, cliquetis et échappement humide. **Catamarans** : deux diesels, un par moteur, à gauche et à droite. **Semi-rigide** : gros hors-bord V8 (allumages inégaux : « glouglou » au ralenti, échappement sous l'eau), deux voix légèrement désaccordées, admission et sifflement de l'embase en charge.
+- **Voiliers** : diesel 3 cylindres (moins de 40 ch) ou 4 cylindres, cliquetis et échappement humide. **Catamarans** : deux diesels, un par moteur, à gauche et à droite. **Semi-rigide** : gros hors-bord V8 (allumages inégaux : « glouglou » au ralenti, échappement sous l'eau), deux voix légèrement désaccordées, admission et sifflement de l'embase en charge. **Yacht** : deux diesels V12, grave et régulier.
 - Claquement de l'inverseur quand une vitesse s'engage. Compresseur doux en sortie : pas de saturation quand moteur, choc et gerbe s'additionnent.
 - **Performance** : géométries fusionnées et instanciées, soit environ 200 à 550 appels de dessin par image. Résolution adaptative : elle baisse automatiquement si l'image ralentit.
 
 ## Tests
 
-`npm test` lance 159 vérifications. Elles portent sur :
-- vitesse max des 11 bateaux ;
+`npm test` lance 178 vérifications. Elles portent sur :
+- vitesse max des 12 bateaux ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
 - navigation au large : plein gaz dans 16 directions sans sortir de la zone, limite sans choc, cap et roche solides, sortie par le chenal ;
 - semi-rigide : vitesse (1500 ch, ~120 nœuds), ralenti, pivot au moteur, dérive au vent, pas de traversée de catway ni de voisin jusqu'à 120 nœuds ; arrêt au bord de la zone depuis 120 nœuds sans rebond ;
 - propulseur d'étrave (voiliers et semi-rigide), manette × 2 (1,04 /s), barre +50 % en réactivité et sensibilité × 3,6 (mesurées dans la simulation) ;
-- homme à la mer : chute après 5 s de marche avant (voilier, semi-rigide, catamaran), dérive au vent, récupération le long du bord au point mort, échecs hélice et coque ;
+- yacht : vitesse (29 nœuds), passage de la bosse, ralenti sur un ou deux moteurs, pivot, propulseur W / X sans coupure, place au ponton visiteur ;
+- homme à la mer : chute après 5 s de marche avant (voilier, semi-rigide, catamaran, yacht), dérive au vent, récupération le long du bord au point mort, échecs hélice et coque ;
 - pare-battages : pas de choc compté, coque tenue écartée du ponton, mauvais bord, 4 + 4 à l'activation ;
 - effet d'hélice ;
 - 1 safran contre 2 ;
@@ -208,7 +224,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 | Fichier | Rôle |
 |---|---|
-| `src/physics/boats.js` | 5 voiliers, 5 catamarans et le semi-rigide, paramètres (valeurs typiques de la classe, pas constructeur) |
+| `src/physics/boats.js` | 5 voiliers, 5 catamarans, le semi-rigide et le yacht, paramètres (valeurs typiques de la classe, pas constructeur) |
 | `src/physics/sim.js` | Bateau du joueur et collisions |
 | `src/physics/wind.js` | Vent et rafales |
 | `src/physics/wave.js` | Clapot |
@@ -216,7 +232,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 | `src/physics/mob.js` | Exercice homme à la mer |
 | `src/world/layout.js` | Plan du port (places dimensionnées selon le bateau choisi) et zone de navigation au large |
 | `src/world/scene.js` | Décor |
-| `src/render/*.js` | Ciel, eau, coques (`boatModel.js`, `ribModel.js`, `catModel.js`), pare-battages (`fenders.js`), écume, flottaison, post-traitement |
+| `src/render/*.js` | Ciel, eau, coques (`boatModel.js`, `ribModel.js`, `catModel.js`, `yachtModel.js`), pare-battages (`fenders.js`), écume, flottaison, post-traitement |
 | `src/audio.js`, `src/engineSound.js` | Sons : moteurs, vent, clapot, propulseur, mouettes, chocs |
 | `src/main.js` | Boucle, caméras, HUD, menu |
 | `tests/*.mjs` | Tests de la physique |
@@ -226,6 +242,8 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 - Dimensionnement des propulseurs d'étrave : gammes Side-Power / Sleipner SE40 à SE130 (fiches produit et brochure : https://defender.ca/assets/pdf/sleipner-side-power/sidepower_brochure.pdf).
 - Catamarans (ordres de grandeur : longueur, largeur, déplacement, motorisation) : Lagoon 40 (https://en.wikipedia.org/wiki/Lagoon_40, https://catamaranguru.com/wp-content/uploads/2018/03/lagoon-40-specifications-october-2018.pdf), Leopard 45 (https://www.boat-specs.com/sailing/sailboats/robertson-and-caine/leopard-45, https://www.leopardcatamarans.com/wp-content/uploads/2025/08/2025-Leopard-45-46-Comparison-Chart-NEW.pdf), Lagoon 50 (https://multihulls-world.com/technical-specifications/lagoon-catamarans/lagoon-50).
 - Semi-rigides de 10 m en mono-moteur : essais publiés (powerboatandrib.com, boattest.com). Aucun essai exact d'un 10 m avec un seul 250 ch n'a été trouvé : les ~40 nœuds de référence sont une valeur typique, et les ~60 nœuds à 750 ch en sont déduits par le calcul.
+
+- Yacht de 30 m : Azimut Grande 30 Metri (https://itboat.com/models/7638-30-metri, https://yachtbuyer.com/en/azimut/new/grande-30-metri, https://boats.iboats.com/2020-azimut-yachts-grande-30-metri/2148337.html : 111,3 t en charge), Sunseeker 30 Metre (https://www.sunseeker.com/yachts-and-boats/previous-models/30m-yacht : 104 100 kg à mi-charge), Sanlorenzo SL96 (https://www.boatinternational.com/yachts/the-superyacht-directory/sanlorenzo-sl96--93501, https://www.yachtbuyer.com/en/sanlorenzo/new/sl96/engines : 2 × MTU 12V 2000 M96L de 1920 ch, 29 nœuds). Propulseur : Vetus BOW310HMD, 310 kgf (https://webshop.vetus.com/en/product/bow310hmd-bow-thruster-310kgf) et guide de dimensionnement (https://cdn.shoplightspeed.com/shops/610564/files/15811777/how-to-choose-bow-and-stern.pdf).
 
 ## Sources d'inspiration
 

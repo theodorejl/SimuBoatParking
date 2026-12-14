@@ -6,7 +6,8 @@ import { createWind } from '../src/physics/wind.js';
 const dt = 1 / 120; let bad = 0;
 for (const b of BOATS) {
   const L = buildLayout(5, b), p = makeParams(b, {});
-  const targets = ['A', 'B', 'C'].map(id => [id, L.berths.find(q => q.fairway === id && q.free)]);
+  // le yacht de 30 m n'a pas de place dans les allées (marina dimensionnée sur un 50 pieds) : seulement le ponton visiteur
+  const targets = b.type === 'yacht' ? [] : ['A', 'B', 'C'].map(id => [id, L.berths.find(q => q.fairway === id && q.free)]);
   targets.push(['Q', { ...L.quayTarget, alongside: true }]);
   for (const [id, t] of targets) {
     let x, y, h;
@@ -20,6 +21,6 @@ for (const b of BOATS) {
     console.log((ok ? 'OK   ' : 'FAIL ') + b.name + ' ' + id + (t.clear ? ' jeu ' + (t.clear - b.beam).toFixed(2) + ' m' : '') + ' inside=' + st0.inside + ' contact=' + s.contactNow);
     if (!ok) bad++;
   }
-  const fw = L.fairways.map(f => (f.fw / b.loa).toFixed(2) + 'L'); console.log('     allées', fw.join(' / '), ' voisins amarrés:', L.moored.length);
+  const fw = L.fairways.map(f => (f.fw / Math.min(b.loa, 15.2)).toFixed(2) + 'L'); console.log('     allées', fw.join(' / '), ' voisins amarrés:', L.moored.length);
 }
 process.exit(bad ? 1 : 0);

@@ -24,11 +24,17 @@ export const BOATS = [
   { id: 'k41', type: 'catamaran', name: 'Catamaran 41', ft: 41, loa: 12.4, beam: 7.0, draft: 1.30, disp: 11500, hp: 40, vmaxKn: 8.0, mast: 19.0, btKgf: 0 },
   { id: 'k45', type: 'catamaran', name: 'Catamaran 45', ft: 45, loa: 13.7, beam: 7.4, draft: 1.45, disp: 15000, hp: 45, vmaxKn: 8.3, mast: 21.5, btKgf: 0 },
   { id: 'k50', type: 'catamaran', name: 'Catamaran 50', ft: 50, loa: 15.2, beam: 8.3, draft: 1.45, disp: 21000, hp: 57, vmaxKn: 8.5, mast: 25.0, btKgf: 0 },
+  // Yacht à moteur de 30 m, hélicoptère léger sur le pont supérieur arrière. Repères réels (29–30 m, carène planante) :
+  // Azimut Grande 30 Metri 29,1 × 7,07 m, tirant d'eau 2,05 m, 111 t en charge, ~29 nd ; Sunseeker 30M 104 t à mi-charge ;
+  // Sanlorenzo SL96 2 × MTU 12V 2000 M96L de 1920 ch, 29 nd ; propulseur d'étrave ~310 kgf pour 30 m (tableau VETUS).
+  // hp = par moteur ; vTarget : vitesse max sur laquelle la carène est calée (voir planingHull).
+  { id: 'y30', type: 'yacht', name: 'Yacht 30 m', ft: 98, loa: 30.0, beam: 7.0, draft: 2.05, disp: 105000, hp: 1920, vTarget: 29, vmaxKn: 0, mast: 0, btKgf: 310 },
 ];
 export const SAILBOATS = BOATS.filter(b => b.type === 'voilier');
 export const isRib = b => b.type === 'semi-rigide';
 export const isCat = b => b.type === 'catamaran';
 export const CATS = BOATS.filter(isCat);
+export const isYacht = b => b.type === 'yacht';
 
 function circlesFor(boat, L) {
   return [-0.46, -0.32, -0.16, 0, 0.16, 0.32, 0.46].map((f, i) => {
@@ -48,6 +54,7 @@ const bowThruster = (boat, L) => ({ btT: boat.btKgf * G, btX: (isRib(boat) ? 0.3
 export function makeParams(boat, opts = {}) {
   if (isRib(boat)) return ribParams(boat, opts);
   if (isCat(boat)) return catParams(boat, opts);
+  if (isYacht(boat)) return yachtParams(boat);
   const prop = opts.prop || 'fixed';
   const nr = opts.rudders || 1;
   const handed = opts.handed || 1;
@@ -149,6 +156,45 @@ function ribHull(boat) {
   return { L, W, sqgL, Rlin, Arud, Afront, resist, T0, vmax: lo, vpitch: PITCH * lo, kFric };
 }
 for (const b of BOATS) if (isRib(b)) b.vmaxKn = Math.round(ribHull(b).vmax / KN * 10) / 10;
+
+// Yacht à moteur : même modèle de carène planante que le semi-rigide (bosse vers Fn 0,5 puis déjaugeage),
+// calé pour que la poussée des deux moteurs donne vTarget. Hélices d'arbre de grand pas : ~55 N de poussée
+// statique par ch (au lieu de 115 pour l'hélice de voilier et 70 pour le hors-bord).
+function yachtHull(boat) {
+  const L = boat.loa, W = boat.disp * G, sqgL = Math.sqrt(G * L);
+  // bosse plus basse que celle du semi-rigide (5 % du poids au lieu de 7,5 %) : carène longue et fine de yacht ;
+  // avec 7,5 % la poussée ne passe pas la bosse et le yacht plafonne vers 18 nd
+  const fn0 = Fn => 0.2 * Fn * Fn / (1 + Math.pow(Fn / 0.55, 4)) + 0.05 * Math.exp(-Math.pow((Fn - 0.5) / 0.2, 2));
+  const Rlin = 900, Arud = 0.003 * L * L, Afront = 0.058 * L * L;
+  const app = v => 0.015 * 0.5 * RHO_W * v * v * Arud + 0.5 * RHO_A * 0.8 * Afront * v * v;   // arbres, chaises, safrans + fardage
+  const T0 = 55 * boat.hp, kT = 1 - 1 / PITCH, vr = boat.vTarget * KN, FnR = vr / sqgL;
+  const kFric = (2 * T0 * kT - Rlin * vr - app(vr) - W * fn0(FnR)) / (W * FnR * FnR);
+  const resist = u => { const Fn = Math.abs(u) / sqgL; return W * (fn0(Fn) + kFric * Fn * Fn) * (u < 0 ? 1.6 : 1) * Math.sign(u) + Rlin * u; };
+  // vmax = vitesse de calage ; la poussée réelle 2·T0·(1 − u/vpitch) passe la bosse (vérifié dans tests/yacht.test.mjs)
+  return { L, resist, T0, vmax: vr, vpitch: PITCH * vr, Rlin, Afront, kFric, app };
+}
+for (const b of BOATS) if (isYacht(b)) b.vmaxKn = Math.round(yachtHull(b).vmax / KN * 10) / 10;
+
+function yachtParams(boat) {
+  const { L, resist, T0, vmax, vpitch, Rlin, Afront } = yachtHull(boat), m = boat.disp, B = boat.beam, e = 0.23 * B;   // arbres à ±1,6 m
+  const Iz = m * Math.pow(0.26 * L, 2), Aside = 0.55 * L * 1.3;   // carène en V + skeg (sans les hélices)
+  return {
+    boat, prop: 'fixed', nRudders: 2, handed: 1, L, m, vmax, T0, vpitch, Cx: 0, resist, outboard: false, twin: true,
+    engines: [{ y: -e, handed: -1 }, { y: e, handed: 1 }],          // hélices tournant vers l'extérieur
+    mx: m * 1.05, my: m * 1.5, Izt: Iz * 1.5, Cq: 0.5 * RHO_W * 0.9 * Aside, Kl: 0.5 * RHO_W * 2.0 * Aside * 0.2,
+    strips: strips(L, [.06, .09, .11, .13, .14, .14, .13, .11, .09]),
+    Rlin,
+    rudders: [-1, 1].map((sg, i) => ({ x: -0.43 * L, y: sg * e, A: 0.0013 * L * L, fw: 0.35, eng: i })),   // un safran derrière chaque hélice
+    Ad: Math.PI * 1.1 * 1.1 / 4, washK: 0.8, xProp: -0.38 * L,
+    effFwd: 1.0, effRev: 0.7, walk: 0.12,
+    // MTU 12V 2000 : ralenti ~600 tr/min sur 2450, montée en régime lente (turbo), inverseur hydraulique
+    nIdle: 0.245, rpmMax: 2450, spoolUp: 2.4, spoolDown: 1.5, shiftTime: 1.2,
+    Alat: 0.18 * L * L, Afront, xCE: 0.03 * L,                     // coque haute + deux ponts de superstructure
+    circles: circlesFor(boat, L), softHull: false,
+    wheelLock: 330, rudderMax: 35, rudderRate: 10,
+    btT: boat.btKgf * G, btX: 0.42 * L, btHeatMax: 1e9,             // propulseur hydraulique : pas de coupure thermique
+  };
+}
 
 function ribParams(boat) {
   const { L, resist, T0, vmax, vpitch, Rlin, Arud, Afront } = ribHull(boat), m = boat.disp;

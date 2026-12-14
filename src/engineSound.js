@@ -21,6 +21,10 @@ export const ENGINES = {
   diesel4: { cyl: 4, width: 0.065, click: [0.1, 0.8], grit: 0.12, jit: 0.03, offs: [0, 0.015, -0.02, 0.01], amps: [1, 0.93, 0.97, 0.9],
     sub: [62, 3], body: [150, 3], lp: [650, 0.25, 1200], res: [[400, 4, 1.4], [1050, 3, 0.6]], knock: [2100, 1.0, 0.12, 0.1], wet: [650, 0.045],
     drive: [1.3, 1.3], gain: 0.3 },
+  // gros diesel V12 de yacht (MTU 12V 2000) : grave, plein, turbo ; échappement humide au ralenti
+  mtu12: { cyl: 12, width: 0.11, click: [0.13, 0.55], grit: 0.1, jit: 0.025, offs: [0, 0.03, -0.02, 0.04, -0.03, 0.02, -0.04, 0.03, -0.02, 0.01, -0.03, 0.02], amps: [1, 0.9, 0.95, 0.88, 1, 0.92, 0.97, 0.9, 0.94, 0.89, 1, 0.91],
+    sub: [48, 5], body: [115, 4], lp: [520, 0.35, 1100], res: [[260, 3, 1.2], [690, 2.5, 0.5]], knock: [1700, 1.0, 0.06, 0.08], wet: [520, 0.05],
+    hiss: 0.01, drive: [1.2, 1.4], gain: 0.32 },
   // hors-bord V8 (gros hors-bord moderne) : vilebrequin à 90°, allumages inégaux par banc -> « glouglou » au ralenti,
   // échappement dans le moyeu d'hélice (sous l'eau) ; en charge : grondement plein, admission et sifflement de l'embase
   v8: { cyl: 8, width: 0.1, click: [0.12, 0.5], grit: 0.1, jit: 0.03, offs: [0, 0.07, -0.05, 0.09, -0.06, 0.04, -0.08, 0.05], amps: [1, 0.82, 0.95, 0.8, 1, 0.85, 0.92, 0.8],
@@ -122,6 +126,7 @@ export class EngineVoice {
 export function enginePlan(p) {
   const hp = p.boat.hp;
   if (p.outboard) return [{ type: 'v8', seed: 11, detune: 1, level: 0.8, eng: 0 }, { type: 'v8', seed: 29, detune: 1.006, level: 0.55, eng: 0 }];
+  if (p.boat.type === 'yacht') return [{ type: 'mtu12', seed: 41, detune: 1, level: 0.85, eng: 0, pan: -0.3 }, { type: 'mtu12', seed: 53, detune: 1.003, level: 0.85, eng: 1, pan: 0.3 }];
   const type = hp >= 40 ? 'diesel4' : 'diesel3';
   if (p.twin) return [{ type, seed: 5, detune: 1, level: 0.8, eng: 0, pan: -0.35 }, { type, seed: 17, detune: 1.004, level: 0.8, eng: 1, pan: 0.35 }];
   return [{ type, seed: 5, detune: 1, level: 1, eng: 0 }];
