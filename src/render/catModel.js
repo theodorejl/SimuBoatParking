@@ -181,6 +181,9 @@ export function createCatModel(boat, opts = {}) {
       g.add(lv); levers.push(lv);
     }
     for (const [mt, sg] of [[m.red, -1], [m.green, 1]]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mt); l.position.set(L / 2 - 0.45, fbAt(L / 2) + 0.72, sg * d); g.add(l); }
+    // feu de poupe (bord arrière du bimini) et feu de tête de mât « moteur »
+    M.white ||= new THREE.MeshBasicMaterial({ color: 0xffffff });
+    for (const [x, y] of [[xc0 + 0.05, roof + 0.14], [mx + 0.12 * sc, mBase + mH * 0.45]]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), M.white); l.position.set(x, y, 0); g.add(l); }
   }
   g.userData.wheels = wheels; g.userData.levers = levers;
   g.userData.fb = fb;

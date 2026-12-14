@@ -99,6 +99,12 @@ export function buildWorld(scene, L, opts) {
   const WOOD = new Batch({ uv: true }), PAVE = new Batch({ uv: true }), GRASS = new Batch({ uv: true }), ASPH = new Batch({ uv: true });
   const FROND = new Batch({ extra: ['aSway'] });
   const box = (b, x0, y0, z0, x1, y1, z1, c) => b.add(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), c, mat4((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+  const night = !!tod.night;
+  // la nuit, les vitrages deviennent des fenêtres éclairées (au hasard : ~60 % allumées, teintes chaudes)
+  if (night) { const add0 = GL.add.bind(GL); GL.add = (geo, color, m) => add0(geo, Math.random() < 0.6 ? pick([0xffcf86, 0xffbf6a, 0xffe3b0, 0xf5d79e]) : 0x0b1118, m); }
+  // feux à éclats : { mat, on, off, per (s), pat: [[début, durée], …], ph }
+  const flashers = [];
+  const flash = (mat, on, per, pat, ph = 0, off = 0.12) => { flashers.push({ mat, on, off, per, pat, ph }); return mat; };
 
   // ---------- pontons ----------
   const pontoon = (r, top) => {
@@ -208,7 +214,7 @@ export function buildWorld(scene, L, opts) {
   const tower = (x, band, lamp) => {
     S.add(new THREE.CylinderGeometry(1.2, 1.7, 11, 16), 0xf6f2e9, mat4(x, 8.4, 159)); S.add(new THREE.CylinderGeometry(1.32, 1.42, 3, 16), band, mat4(x, 11.5, 159));
     SH.add(new THREE.CylinderGeometry(1.5, 1.5, 0.15, 16), 0x2a2a2a, mat4(x, 14.1, 159));
-    const lm = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.2, 12), new THREE.MeshStandardMaterial({ color: lamp, emissive: lamp, emissiveIntensity: 1.2 + tod.lamps })); lm.position.set(x, 14.9, 159); root.add(lm);
+    const lm = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.2, 12), flash(new THREE.MeshStandardMaterial({ color: lamp, emissive: lamp, emissiveIntensity: 1 }), 1.2 + tod.lamps * 1.5, 4, [[0, 0.9]], x > L.gap[1] ? 2 : 0)); lm.position.set(x, 14.9, 159); root.add(lm);   // Fl R / Fl G 4 s
     S.add(new THREE.ConeGeometry(0.9, 0.8, 12), band, mat4(x, 15.9, 159));
   };
   tower(L.gap[0] - 4, 0xd1343a, 0xff4040); tower(L.gap[1] + 4, 0x2a9d4f, 0x40ff80);
@@ -253,7 +259,17 @@ export function buildWorld(scene, L, opts) {
     box(S, lx - 4, 2, lz - 4, lx + 4, 3, lz + 4, 0xe9e0cf);
     S.add(new THREE.CylinderGeometry(1.5, 2.1, 17, 18), 0xf6f2e9, mat4(lx, 11.5, lz)); S.add(new THREE.CylinderGeometry(1.55, 1.6, 2.4, 18), 0xd1343a, mat4(lx, 18.6, lz));
     SH.add(new THREE.CylinderGeometry(2.2, 2.2, 0.2, 18), 0x2a2a2a, mat4(lx, 20, lz));
-    { const lm = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 1.6, 14), new THREE.MeshStandardMaterial({ color: 0xfff4d0, emissive: 0xffe08a, emissiveIntensity: 1.0 + tod.lamps * 2 })); lm.position.set(lx, 21, lz); root.add(lm); }
+    { const lm = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 1.6, 14), flash(new THREE.MeshStandardMaterial({ color: 0xfff4d0, emissive: 0xffe08a, emissiveIntensity: 1 }), 1.5 + tod.lamps * 2.2, 10, [[0, 0.6], [1.6, 0.6]], 0, 0.25)); lm.position.set(lx, 21, lz); root.add(lm); }   // Fl(2) W 10 s
+    if (night) {   // faisceaux du phare : deux pinceaux tournants, additifs, sans reflet
+      const beamG = new THREE.ConeGeometry(9, 260, 20, 1, true); beamG.translate(0, -130, 0); beamG.rotateZ(Math.PI / 2);
+      const beamM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uCol: { value: new THREE.Color(0xfff0c0) } },
+        vertexShader: `varying float vV; varying vec3 vN, vP; void main(){ vV = uv.y; vec4 wp = modelMatrix*vec4(position,1.); vP = wp.xyz; vN = normalize(mat3(modelMatrix)*normal); gl_Position = projectionMatrix*viewMatrix*wp; }`,
+        // lumineux près du phare, s'éteint vers le bout ; bords adoucis (vu de face plus que par la tranche)
+        fragmentShader: `uniform vec3 uCol; varying float vV; varying vec3 vN, vP; void main(){ float e = pow(abs(dot(normalize(vN), normalize(cameraPosition - vP))), 2.0); gl_FragColor = vec4(uCol*0.16*pow(vV, 3.0)*e, 1.0); }` });
+      const beams = new THREE.Group(); beams.position.set(lx, 21, lz);
+      for (const a of [0, 0.62]) { const b = new THREE.Mesh(beamG, beamM); b.rotation.y = a; b.layers.set(1); beams.add(b); }
+      root.add(beams); flashers.beams = beams;
+    }
     S.add(new THREE.ConeGeometry(1.3, 1.2, 14), 0xd1343a, mat4(lx, 22.4, lz));
     // roche à fleur d'eau (balisée par la cardinale sud)
     for (let i = 0; i < 6; i++) S.add(rockG, new THREE.Color().setHSL(0.08, 0.06, 0.3 + R(0, 0.08)), mat4(R(rk.x0 + 2, rk.x1 - 2), R(-0.6, 0.3), R(rk.y0 + 2, rk.y1 - 2), R(0, 3), R(0, 3), R(0, 3), R(1.6, 2.6), R(0.8, 1.4), R(1.6, 2.6)));
@@ -261,7 +277,7 @@ export function buildWorld(scene, L, opts) {
 
   // ---------- maillages statiques fusionnés ----------
   const add = m => { if (m) root.add(m); return m; };
-  add(S.build(matV)); add(SH.build(shinyV)); add(GL.build(glassV)); add(FL.build(flatV, { cast: false })); add(LP.build(lampM, { cast: false }));
+  add(S.build(matV)); add(SH.build(shinyV)); add(GL.build(night ? new THREE.MeshBasicMaterial({ vertexColors: true }) : glassV)); add(FL.build(flatV, { cast: false })); add(LP.build(lampM, { cast: false }));
   add(WOOD.build(texM(T.planks), { cast: false })); add(PAVE.build(texM(T.pave), { cast: false })); add(GRASS.build(texM(T.grass, 1), { cast: false })); add(ASPH.build(texM(T.asphalt), { cast: false }));
   add(FROND.build(swayMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }, U)));
 
@@ -390,7 +406,12 @@ export function buildWorld(scene, L, opts) {
       b.add(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 6), 0x1d1d1f, mat4(0, 2.9, 0));
       for (const y of [2.75, 3.35]) b.add(new THREE.ConeGeometry(0.32, 0.45, 12), 0x1d1d1f, mat4(0, y, 0, Math.PI)); }
     else { b.add(new THREE.CylinderGeometry(q.r, q.r * 1.1, 1.0, 14), 0x2a9d4f, mat4(0, 0.2, 0)); b.add(new THREE.ConeGeometry(q.r, 1.1, 14), 0x2a9d4f, mat4(0, 1.25, 0)); }
-    const m = b.build(matV); root.add(m); return m;
+    const m = b.build(matV); root.add(m);
+    // feu de la bouée : Fl R / Fl G 2,5 s (chenal), cardinale sud Q(6)+LFl 15 s, jaunes Fl Y 4 s
+    const lc = { rouge: [0xff3b30, 2.5, [[0, 0.5]], 1.9], verte: [0x3bff6a, 2.5, [[0, 0.5]], 1.9], jaune: [0xffd23b, 4, [[0, 0.6]], q.r + 0.18],
+      cardinaleS: [0xfff6dc, 15, [[0, 0.25], [1, 0.25], [2, 0.25], [3, 0.25], [4, 0.25], [5, 0.25], [6, 2]], 3.75] }[q.type];
+    if (lc) { const lt = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), flash(new THREE.MeshStandardMaterial({ color: lc[0], emissive: lc[0], emissiveIntensity: 1 }), 1.5 + tod.lamps * 1.4, lc[1], lc[2], Math.random() * lc[1])); lt.position.y = lc[3]; m.add(lt); }
+    return m;
   });
   // étiquettes des places libres + cible, marqueur (contour lumineux sur l'eau + losange flottant) : reconstruits par setTarget
   let marker = null, tgtGroup = null;
@@ -420,7 +441,7 @@ export function buildWorld(scene, L, opts) {
       for (const s of socks) { const a = windAt(w, s.x, s.z), t2 = a.fromDeg * Math.PI / 180, dx = -Math.sin(t2), dz = Math.cos(t2);
         s.g.rotation.y = Math.atan2(-dz, dx) + Math.sin(c.t * 7 + s.x) * 0.04 * Math.min(1, a.kn / 8); s.s.rotation.z = -(1 - Math.min(1, a.kn / 15)) * 1.25 + Math.sin(c.t * 9 + s.z) * 0.04; }
       for (const f of flags) { const a = windAt(w, f.x, f.z), t2 = a.fromDeg * Math.PI / 180; f.g.rotation.y = Math.atan2(-Math.cos(t2), -Math.sin(t2)); }
-      wlU.uFocus.value.copy(c.focus); wlU.uDir.value.set(tx, ty); wlU.uSpeed.value = w.kn * 0.514444; wlU.uFrac.value = Math.min(1, 0.08 + w.kn / 28); wlU.uLight.value = c.light;
+      wlU.uFocus.value.copy(c.focus); wlU.uDir.value.set(tx, ty); wlU.uSpeed.value = w.kn * 0.514444; wlU.uFrac.value = Math.min(1, 0.08 + w.kn / 28); wlU.uLight.value = c.light * (night ? 0.45 : 1);
       for (const b of birds) { const a = c.t * b.w + b.ph; b.g.position.set(b.cx + Math.cos(a) * b.r, b.h + Math.sin(c.t * 0.7 + b.ph) * 1.5, b.cz + Math.sin(a) * b.r);
         b.g.rotation.set(0, -a + (b.w > 0 ? -Math.PI / 2 : Math.PI / 2), Math.sign(b.w) * 0.2);
         const fl = Math.sin(c.t * 7 + b.ph) * (Math.sin(c.t * 0.4 + b.ph) > 0.3 ? 0.55 : 0.08); b.wl.rotation.x = -fl; b.wr.rotation.x = fl; }
@@ -442,6 +463,8 @@ export function buildWorld(scene, L, opts) {
         m.rotation.set(Math.sin(c.t * 1.3 + i) * 0.06 + q.vy * 0.25 + (q.hitT > 0 ? Math.sin(q.hitT * 14) * 0.15 * q.hitT : 0), 0, Math.cos(c.t * 1.1 + i) * 0.06 - q.vx * 0.25); });
       if (c.cam && tgtGroup) for (const o of tgtGroup.children) if (o.isSprite) o.visible = o.position.distanceTo(c.cam) > 9;
       if (marker) { const dia = marker.userData.dia; dia.rotation.y = c.t * 1.5; dia.position.y = 4 + Math.sin(c.t * 2) * 0.25; }
+      for (const f of flashers) { const tt = ((c.t + f.ph) % f.per + f.per) % f.per; f.mat.emissiveIntensity = f.pat.some(([a, d]) => tt >= a && tt < a + d) ? f.on : f.off; }
+      if (flashers.beams) flashers.beams.rotation.y = -c.t * Math.PI * 2 / 10;
     },
     dispose() {
       scene.remove(root);

@@ -187,6 +187,9 @@ export function createBoatModel(boat, opts = {}) {
     const kn = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), rimMat); kn.position.y = 0.25; lever.add(kn);
     g.add(lever); g.userData.lever = lever;
     for (const [mt, z] of [[m.red, -1], [m.green, 1]]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), mt); l.position.set(L / 2 - 0.5, fbAt(L / 2) + 0.72, z * 0.2); g.add(l); }
+    // feu de poupe (blanc, sur le balcon arrière) et feu de tête de mât « moteur » (blanc, face avant du mât)
+    M.white ||= new THREE.MeshBasicMaterial({ color: 0xffffff });
+    for (const [x, y] of [[-L / 2 + 0.28, fbAt(-L / 2) + 0.78], [mx + 0.1 * sc, mBase + mH * 0.45]]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), M.white); l.position.set(x, y, 0); g.add(l); }
   }
   g.userData.wheels = wheels;
   g.userData.fb = H.fbMid;

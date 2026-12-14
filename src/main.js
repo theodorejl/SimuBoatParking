@@ -51,7 +51,8 @@ function ensureEnv() {
   U.uSunDir.value.copy(sky.dir); U.uSunCol.value.set(t.sun).multiplyScalar(t.sunI * 0.4); U.uFogCol.value.set(t.hor); U.uFogNear.value = 220; U.uFogFar.value = 1700;
   U.uDeep.value.set(t.deep); U.uShallow.value.set(t.shal);
   const post = createPost(renderer, scene, camera, cfg.q); post.setSize(innerWidth, innerHeight);
-  ENV = { tod: cfg.tod, q: cfg.q, sky, water, post, light: 0.55 + 0.15 * t.sunI };
+  if (t.night) { post.grade.uniforms.uWarm.value.set(0.93, 0.98, 1.07); post.grade.uniforms.uSat.value = 1.0; post.bloom.strength = 0.55; post.bloom.threshold = 1.0; }
+  ENV = { tod: cfg.tod, q: cfg.q, sky, water, post, night: !!t.night, light: t.night ? 0.3 : 0.55 + 0.15 * t.sunI };
   return true;
 }
 function resize() {
@@ -81,7 +82,7 @@ mk('cats', CATS.map(b => ({ ...b, v: BOATS.indexOf(b) })), 'boat', b => `<b>${b.
 mk('prop', [{ v: 'fixed', t: 'Fixe', d: 'Pleine efficacité en marche arrière, effet d\'hélice marqué.' }, { v: 'folding', t: 'Repliable', d: 'Marche arrière plus faible ; les pales mettent un instant à s\'ouvrir.' }], 'prop', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('rud', [{ v: 1, t: '1 safran', d: 'Dans le flux de l\'hélice : un coup de gaz fait tourner l\'arrière à l\'arrêt.' }, { v: 2, t: '2 safrans', d: 'De part et d\'autre de l\'hélice : pas de flux, peu d\'effet sans vitesse.' }], 'rud', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('ex', [{ v: 'A', t: 'Allée A — large', d: 'Allée ≈ 2 longueurs de bateau, places avec 1,4 m de jeu total. Pour débuter.' }, { v: 'B', t: 'Allée B — moyenne', d: 'Allée ≈ 1,5 longueur, places avec 1,0 m de jeu.' }, { v: 'C', t: 'Allée C — étroite', d: 'Allée ≈ 1,25 longueur, places avec 0,7 m de jeu. Pour experts.' }, { v: 'Q', t: 'Ponton visiteur', d: 'Accostage le long du ponton, sans place.' }], 'ex', o => `<b>${o.t}</b><span>${o.d}</span>`);
-mk('tod', Object.entries(TOD).map(([k, t]) => ({ v: k, t: t.n, d: { matin: 'Lumière rasante et fraîche.', midi: 'Soleil haut, ombres courtes.', soir: 'Lumière dorée, ombres longues.', coucher: 'Ciel orangé, lampadaires allumés.' }[k] })), 'tod', o => `<b>${o.t}</b><span>${o.d}</span>`);
+mk('tod', Object.entries(TOD).map(([k, t]) => ({ v: k, t: t.n, d: { matin: 'Lumière rasante et fraîche.', midi: 'Soleil haut, ombres courtes.', soir: 'Lumière dorée, ombres longues.', coucher: 'Ciel orangé, lampadaires allumés.', nuit: 'Clair de lune, feux de navigation, phares à éclats, projecteur de pont.' }[k] })), 'tod', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('q', [{ v: 'haut', t: 'Haute', d: 'Reflets nets, halo lumineux, 70 000 brins d\'herbe.' }, { v: 'eco', t: 'Économie', d: 'Pour un ordinateur moins puissant.' }], 'q', o => `<b>${o.t}</b><span>${o.d}</span>`);
 [['wdir', 'wdir'], ['wkn_i', 'wkn'], ['wgust', 'gust'], ['wshift', 'shift']].forEach(([id, k]) => { $(id).oninput = e => { cfg[k] = +e.target.value; refreshMenu(); }; });
 refreshMenu();
@@ -131,6 +132,11 @@ function newGame(preview = false) {
   g.rib = isRib(boat); g.cat = isCat(boat); g.cg = g.cat ? catGeom(boat) : null;
   g.model = g.rib ? createRibModel(boat, { dynamic: true }) : g.cat ? createCatModel(boat, { hull: 0xf8f8f4, accent: 0xe8573a, dynamic: true }) : createBoatModel(boat, { hull: 0xf8f8f4, accent: 0xe8573a, dynamic: true, twin: cfg.rud === 2 || boat.loa >= 12 });
   g.tilt.add(g.model);
+  if (ENV.night) {   // projecteur de pont : éclaire l'eau et les pontons devant l'étrave (sans ombre portée)
+    // posé devant l'étrave (rien du bateau dans le cône : pas d'éblouissement sur l'étai ou le balcon)
+    const sp = new THREE.SpotLight(0xfff1dc, 450, 90, 0.4, 0.6, 1.4), Lh = boat.loa / 2, y = (g.model.userData.fb || 1) + 0.5;
+    sp.position.set(Lh + 0.5, y, 0); sp.target.position.set(Lh + 24, -1, 0); g.tilt.add(sp, sp.target); g.spot = sp;
+  }
   g.fenders = createFenders(g.model, boat.loa); g.fc = FCFG[boat.id] ||= { out: false, slots: evenLayout() };
   // HUD et aide selon le type : catamaran = deux manettes, pas de propulseur
   $('ctl').classList.toggle('tw', g.cat); $('lever2').classList.toggle('hidden', !g.cat); $('btcol').classList.toggle('hidden', g.cat);
@@ -442,7 +448,7 @@ function syncScene(dt, run) {
   // eau
   const U = ENV.water.material.uniforms, th = w.cfg.fromDeg * Math.PI / 180, sp = Math.hypot(s.u, s.v);
   U.uT.value = T; U.uWindT.value.set(-Math.sin(th), Math.cos(th)); U.uAdv.value = w.t * w.cfg.kn * KN * 0.7; U.uGustAmp.value = w.cfg.gustPct / 100;
-  U.uRough.value = 0.3 + Math.min(1.7, w.kn / 13); U.uLight.value = 1;
+  U.uRough.value = 0.3 + Math.min(1.7, w.kn / 13); U.uLight.value = ENV.night ? 0.55 : 1;   // écume moins blanche sous la lune
   U.uBoat.value.set(s.x, s.y, c, sn); U.uBoatDim.value.set(L / 2, g.cat ? g.cg.rh : B / 2, sp); U.uTwin.value = g.cat ? g.cg.d : 0;
   // écume : vague d'étrave, sillage, remous de l'hélice (vers l'avant en marche arrière)
   g.emitT -= dt;
