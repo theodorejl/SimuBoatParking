@@ -89,14 +89,14 @@ Le modèle a 3 degrés de liberté (avance, dérive, lacet) et tourne à 120 Hz.
 - propulseur d'étrave sur tous les bateaux :
   - poussée selon la taille, de 40 à 130 kgf (gammes Side-Power / Sleipner) ;
   - 0,3 s pour démarrer ;
-  - presque sans effet au-delà de 2 à 3 nœuds ;
+  - efficacité qui chute avec la vitesse : environ 60 % à 2 nœuds, 40 % à 3 nœuds, 20 % à 5 nœuds ;
   - coupure thermique après environ 2,5 min d'utilisation cumulée ;
 - vent : ½ρV²·Cd·A.
 
 ### Semi-rigide 10 m, hors-bord 250 ch
 
 - **On gouverne en orientant le moteur** : la poussée suit l'angle du hors-bord. On manœuvre donc aussi en marche arrière, et à l'arrêt dès qu'on met un coup de gaz. Au point mort, tourner la roue ne fait rien.
-- **Carène planante** : bosse de résistance vers 6 à 8 nœuds, puis déjaugeage. Vitesse max environ 40 nœuds.
+- **Carène planante** : bosse de résistance vers 9 à 11 nœuds, puis déjaugeage (la résistance retombe vers 15 nœuds). Vitesse max environ 40 nœuds.
 - **Léger et haut sur l'eau** : il dérive beaucoup plus au vent qu'un voilier et s'arrête plus vite.
 - **Flotteurs** : un contact modéré est amorti et n'est pas compté comme un choc.
 - Valeurs typiques de la catégorie, pas celles d'un modèle mesuré.
@@ -140,10 +140,10 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 81 vérifications. Elles portent sur :
+`npm test` lance 82 vérifications. Elles portent sur :
 - vitesse max des 6 bateaux ;
 - semi-rigide : vitesse, ralenti, pivot au moteur, dérive au vent, pas de traversée de catway ni de voisin ;
-- propulseur d'étrave (les 6 bateaux), manette +30 % ;
+- propulseur d'étrave (les 6 bateaux), manette +30 % (mesurée dans la simulation) ;
 - pare-battages : pas de choc compté, coque tenue écartée du ponton, mauvais bord, 4 + 4 à l'activation ;
 - effet d'hélice ;
 - 1 safran contre 2 ;

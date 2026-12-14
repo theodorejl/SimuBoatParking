@@ -7,6 +7,7 @@ let fail = 0; const ok = (n, c, i) => { console.log((c ? 'OK   ' : 'FAIL ') + n 
 const run = (boat, secs, setup, inp = () => ({}), obs = []) => { const p = makeParams(boat, {}), s = createState(p, 0, 0, 0); setup && setup(s); for (let t = 0; t < secs; t += dt) stepSim(s, p, inp(t, s), calm, obs, dt); return s; };
 
 ok('manette +30 %', Math.abs(LEVER_RATE - 0.52) < 1e-9, LEVER_RATE + ' /s (0,4 avant)');
+{ const m = run(BOATS[2], 1.0, s => { s.lever = 0; }, () => ({ thr: 1 })); ok('manette : course mesurée en 1 s', Math.abs(m.lever - 0.52) < 0.01, 'levier ' + m.lever.toFixed(3) + ' après 1 s'); }
 for (const b of BOATS) {
   const l = run(b, 10, null, () => ({ bow: -1 })), r = run(b, 10, null, () => ({ bow: 1 })), z = run(b, 10, null, () => ({}));
   ok('propulseur ← ' + b.name, deg(l.h) < -8, 'cap ' + deg(l.h).toFixed(1) + '° en 10 s');
