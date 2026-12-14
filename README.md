@@ -173,7 +173,16 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
   - arbres en feuillage « billboard » ;
   - manches à air et drapeaux orientés par le vent **local** ;
   - lignes de vent dans l'air, mouettes.
+- **Nuit** : clair de lune, étoiles, fenêtres allumées au hasard, phares d'entrée à éclats (Fl 4 s, vert décalé), phare de l'îlot Fl(2) 10 s avec ses faisceaux tournants, bouées à feux (Fl 2,5 s, jaune Fl 4 s, cardinale sud Q(6)+LFl 15 s), feux de poupe et de tête de mât, projecteur de pont posé devant l'étrave.
 - **Post-traitement** : anticrénelage, halo (bloom), étalonnage chaud, vignette.
+
+## Son (`src/audio.js`, `src/engineSound.js`)
+
+- **Moteur** : chaque explosion de cylindre est dessinée (poussée de la combustion, claquement bref, petites irrégularités d'un cylindre et d'un cycle à l'autre) sur 2 cycles moteur. Cette forme d'onde est rejouée au régime réel, sans repliement, quel que soit le régime.
+- Les résonances du bloc, de l'échappement et de la coque sont des filtres fixes que chaque explosion fait sonner : le timbre ne monte pas « en dessin animé » avec le régime.
+- La charge (poussée) ouvre le son et le sature légèrement : le moteur grogne quand on accélère embrayé ; il est rond et feutré au point mort.
+- **Voiliers** : diesel 3 cylindres (moins de 40 ch) ou 4 cylindres, cliquetis et échappement humide. **Catamarans** : deux diesels, un par moteur, à gauche et à droite. **Semi-rigide** : gros hors-bord V8 (allumages inégaux : « glouglou » au ralenti, échappement sous l'eau), deux voix légèrement désaccordées, admission et sifflement de l'embase en charge.
+- Claquement de l'inverseur quand une vitesse s'engage. Compresseur doux en sortie : pas de saturation quand moteur, choc et gerbe s'additionnent.
 - **Performance** : géométries fusionnées et instanciées, soit environ 200 à 550 appels de dessin par image. Résolution adaptative : elle baisse automatiquement si l'image ralentit.
 
 ## Tests
@@ -208,6 +217,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 | `src/world/layout.js` | Plan du port (places dimensionnées selon le bateau choisi) et zone de navigation au large |
 | `src/world/scene.js` | Décor |
 | `src/render/*.js` | Ciel, eau, coques (`boatModel.js`, `ribModel.js`, `catModel.js`), pare-battages (`fenders.js`), écume, flottaison, post-traitement |
+| `src/audio.js`, `src/engineSound.js` | Sons : moteurs, vent, clapot, propulseur, mouettes, chocs |
 | `src/main.js` | Boucle, caméras, HUD, menu |
 | `tests/*.mjs` | Tests de la physique |
 

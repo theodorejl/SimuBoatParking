@@ -95,7 +95,7 @@ $('help').innerHTML = HELP_MONO;
 const FCFG = {};   // pare-battages par bateau : { out, slots[8] } — gardés d'un essai à l'autre
 let G = null, paused = true, viewIdx = 8, lookYaw = 0, lookPitch = 0, zoom = 1, topNorth = true, lookBack = false, showHelp = false, msgT = 0, T = 0;
 const keys = new Set();
-const sound = new Sound();
+const sound = new Sound(); window.__snd = sound;
 const VIEWS = [
   { id: 'helm', n: 'Poste de barre', a: 'helm', pitch: -0.06 }, { id: 'sternS', n: 'Arrière tribord (assis)', a: 'sternS', pitch: -0.04 },
   { id: 'sternP', n: 'Arrière bâbord (assis)', a: 'sternP', pitch: -0.04 }, { id: 'bow', n: 'Étrave', a: 'bow', pitch: -0.12 },

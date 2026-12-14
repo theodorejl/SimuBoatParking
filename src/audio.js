@@ -1,14 +1,15 @@
-// Sons synthétisés : moteur (diesel ou hors-bord V6), propulseur d'étrave, vent, ressac, mouettes, chocs et gerbes d'eau.
+// Sons synthétisés : moteur(s) (voir engineSound.js), propulseur d'étrave, vent, ressac, mouettes, chocs et gerbes d'eau.
+import { EngineVoice, enginePlan } from './engineSound.js';
 export class Sound {
-  constructor() { this.ctx = null; this.on = true; this.gullT = 6; }
+  constructor() { this.ctx = null; this.on = true; this.gullT = 6; this.voices = []; this.boatKey = ''; }
   init() {
     if (this.ctx) return;
     const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    this.master = c.createGain(); this.master.gain.value = 0.5; this.master.connect(c.destination);
-    const eng = c.createGain(); eng.gain.value = 0.0; this.engGain = eng;
-    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 400; this.lp = lp;
-    this.o1 = c.createOscillator(); this.o1.type = 'sawtooth'; this.o2 = c.createOscillator(); this.o2.type = 'square';
-    this.o1.connect(lp); this.o2.connect(lp); lp.connect(eng); eng.connect(this.master); this.o1.start(); this.o2.start();
+    // sortie : compresseur doux (aucune saturation quand moteur, choc et gerbe s'additionnent)
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.01; comp.release.value = 0.25;
+    comp.connect(c.destination);
+    this.master = c.createGain(); this.master.gain.value = 0.5; this.master.connect(comp);
+    this.engBus = c.createGain(); this.engBus.gain.value = 1; this.engBus.connect(this.master);
     const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.noise = buf;
     const n = c.createBufferSource(); n.buffer = buf; n.loop = true; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 600; bp.Q.value = 0.5; this.bp = bp;
@@ -29,11 +30,30 @@ export class Sound {
   resume() { this.ctx && this.on && this.ctx.resume(); }
   suspend() { this.ctx && this.ctx.suspend(); }
   toggle() { this.on = !this.on; if (this.ctx) this.on ? this.ctx.resume() : this.ctx.suspend(); }
+  // voix de moteur selon le bateau (reconstruites quand on change de bateau)
+  engines(p) {
+    const key = p.boat.id + (p.twin ? 'T' : '');
+    if (key === this.boatKey) return; this.boatKey = key;
+    for (const v of this.voices) { v.dispose(); v.pan && v.pan.disconnect(); }
+    const c = this.ctx;
+    this.voices = enginePlan(p).map(pl => {
+      let dest = this.engBus, pan = null;
+      if (pl.pan && c.createStereoPanner) { pan = c.createStereoPanner(); pan.pan.value = pl.pan; pan.connect(this.engBus); dest = pan; }
+      const v = new EngineVoice(c, dest, pl.type, pl.seed, pl.detune, pl.level); v.eng = pl.eng; v.pan = pan; v.dest = dest; return v;
+    });
+  }
   update(s, w, dt = 1 / 60, p = {}) {
-    if (!this.ctx) return; const t = this.ctx.currentTime, ob = !!p.outboard, rpm = (p.rpmMax || 3000) * s.n;
-    const f = rpm / 60 * (ob ? 3 : 1.5);   // fréquence d'allumage : V6 4 temps (3 / tour) ou diesel 3 cylindres (1,5 / tour)
-    this.o1.frequency.setTargetAtTime(f, t, 0.05); this.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
-    this.lp.frequency.setTargetAtTime(ob ? 300 + rpm * 0.3 : 250 + rpm * 0.25, t, 0.1); this.engGain.gain.setTargetAtTime(ob ? 0.04 + 0.08 * s.n : 0.06 + 0.05 * s.n, t, 0.1);
+    if (!this.ctx) return; const t = this.ctx.currentTime;
+    if (p.boat) {
+      this.engines(p);
+      for (const v of this.voices) {
+        const e = s.eng ? s.eng[v.eng] : s, rpm = (p.rpmMax || 3000) * e.n, engaged = e.gear !== 0 && e.shiftT <= 0;
+        const ni = p.nIdle ?? 0.3, load = engaged ? Math.min(1, Math.max(Math.abs(e.T || 0) / (p.T0 || 4000), (e.n - ni) / (1 - ni))) : 0;   // poussée au démarrage, gaz ensuite
+        v.set(t, rpm, e.n, load);
+        if (engaged && !v.gear && v.level > 0.6) v.clunk(t, v.dest);   // l'inverseur claque en s'engageant
+        v.gear = engaged ? e.gear : 0;
+      }
+    }
     const bt = Math.abs(s.bt || 0);
     this.btGain.gain.setTargetAtTime(0.09 * bt, t, 0.06); this.btO.frequency.setTargetAtTime(90 + 160 * bt, t, 0.15);
     this.windGain.gain.setTargetAtTime(Math.min(0.25, w.kn * 0.008), t, 0.3); this.bp.frequency.setTargetAtTime(300 + w.kn * 30, t, 0.3);
