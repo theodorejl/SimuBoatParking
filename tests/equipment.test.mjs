@@ -1,6 +1,7 @@
 // Propulseur d'étrave (tous les bateaux), manette (+30 %), pare-battages.
 import { BOATS, makeParams, KN } from '../src/physics/boats.js';
 import { createState, stepSim, LEVER_RATE, FENDER } from '../src/physics/sim.js';
+import { evenLayout, presetLayout, fenderBodies, FENDER_COUNT, F_MIN, F_MAX } from '../src/render/fenders.js';
 const dt = 1 / 120, calm = { x: 0, y: 0 }, deg = r => r * 180 / Math.PI;
 let fail = 0; const ok = (n, c, i) => { console.log((c ? 'OK   ' : 'FAIL ') + n + ' ' + i); if (!c) fail++; };
 const run = (boat, secs, setup, inp = () => ({}), obs = []) => { const p = makeParams(boat, {}), s = createState(p, 0, 0, 0); setup && setup(s); for (let t = 0; t < secs; t += dt) stepSim(s, p, inp(t, s), calm, obs, dt); return s; };
@@ -33,4 +34,13 @@ for (const b of BOATS) {
   ok('pare-battages : plaqué par 20 nd, coque écartée', a.held > 0.08, 'écart ' + (a.held * 100).toFixed(0) + ' cm (épaisseur ' + FENDER * 100 + ' cm)');
   ok('sans pare-battages : coque au contact', n.gap < 0.01, 'écart mini ' + (n.gap * 100).toFixed(0) + ' cm');
   ok('pare-battages du mauvais bord : choc', w.hits >= 1, 'chocs ' + w.hits); }
+// configuration des 8 pare-battages (panneau F)
+{ const e = evenLayout(), L = 12.4;
+  const sides = [-1, 1].map(sd => e.filter(f => f.side === sd).map(f => f.f).sort((a, b) => a - b));
+  const gaps = sides[0].slice(1).map((f, i) => f - sides[0][i]);
+  ok('8 pare-battages par bateau', FENDER_COUNT === 8 && e.length === 8, e.length + ' positions');
+  ok('activation : 4 de chaque bord, répartis', sides[0].length === 4 && sides[1].length === 4 && Math.max(...gaps) - Math.min(...gaps) < 1e-9 && sides[0].join() === sides[1].join(), 'écart ' + (gaps[0] * L).toFixed(2) + ' m');
+  ok('rentrés : aucun contact de pare-battage', fenderBodies({ out: false, slots: e }, L).length === 0, '');
+  const p8 = presetLayout(1); ok('préréglage 8 tribord', p8.length === 8 && p8.every(f => f.side === 1 && f.f >= F_MIN && f.f <= F_MAX), '');
+  const one = e.map((f, i) => ({ ...f, on: i !== 2 })); ok('un pare-battage rentré individuellement', fenderBodies({ out: true, slots: one }, L).length === 7, ''); }
 process.exit(fail ? 1 : 0);

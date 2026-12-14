@@ -1,4 +1,4 @@
-// Sons synthétisés : moteur diesel, vent, ressac, mouettes, chocs et gerbes d'eau.
+// Sons synthétisés : moteur (diesel ou hors-bord V6), propulseur d'étrave, vent, ressac, mouettes, chocs et gerbes d'eau.
 export class Sound {
   constructor() { this.ctx = null; this.on = true; this.gullT = 6; }
   init() {
@@ -19,14 +19,23 @@ export class Sound {
     this.waveGain = c.createGain(); this.waveGain.gain.value = 0.0;
     const lfo = c.createOscillator(), lfoG = c.createGain(); lfo.frequency.value = 0.23; lfoG.gain.value = 0.035; lfo.connect(lfoG); lfoG.connect(this.waveGain.gain); lfo.start();
     n2.connect(wl); wl.connect(this.waveGain); this.waveGain.connect(this.master); n2.start();
+    // propulseur d'étrave : sifflement du moteur électrique + brassage d'eau
+    this.btGain = c.createGain(); this.btGain.gain.value = 0; this.btGain.connect(this.master);
+    this.btO = c.createOscillator(); this.btO.type = 'sawtooth'; this.btO.frequency.value = 150;
+    const btLp = c.createBiquadFilter(); btLp.type = 'lowpass'; btLp.frequency.value = 900; this.btO.connect(btLp); btLp.connect(this.btGain); this.btO.start();
+    const n3 = c.createBufferSource(); n3.buffer = buf; n3.loop = true; const btBp = c.createBiquadFilter(); btBp.type = 'bandpass'; btBp.frequency.value = 350; btBp.Q.value = 0.8;
+    const btN = c.createGain(); btN.gain.value = 1.6; n3.connect(btBp); btBp.connect(btN); btN.connect(this.btGain); n3.start();
   }
   resume() { this.ctx && this.on && this.ctx.resume(); }
   suspend() { this.ctx && this.ctx.suspend(); }
   toggle() { this.on = !this.on; if (this.ctx) this.on ? this.ctx.resume() : this.ctx.suspend(); }
-  update(s, w, dt = 1 / 60) {
-    if (!this.ctx) return; const t = this.ctx.currentTime, rpm = 800 + 2200 * s.n * (s.gear ? 1 : 0.35), f = rpm / 60 * 2;
+  update(s, w, dt = 1 / 60, p = {}) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, ob = !!p.outboard, rpm = (p.rpmMax || 3000) * s.n;
+    const f = rpm / 60 * (ob ? 3 : 1.5);   // fréquence d'allumage : V6 4 temps (3 / tour) ou diesel 3 cylindres (1,5 / tour)
     this.o1.frequency.setTargetAtTime(f, t, 0.05); this.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
-    this.lp.frequency.setTargetAtTime(250 + rpm * 0.25, t, 0.1); this.engGain.gain.setTargetAtTime(0.06 + 0.05 * s.n, t, 0.1);
+    this.lp.frequency.setTargetAtTime(ob ? 300 + rpm * 0.3 : 250 + rpm * 0.25, t, 0.1); this.engGain.gain.setTargetAtTime(ob ? 0.04 + 0.08 * s.n : 0.06 + 0.05 * s.n, t, 0.1);
+    const bt = Math.abs(s.bt || 0);
+    this.btGain.gain.setTargetAtTime(0.09 * bt, t, 0.06); this.btO.frequency.setTargetAtTime(90 + 160 * bt, t, 0.15);
     this.windGain.gain.setTargetAtTime(Math.min(0.25, w.kn * 0.008), t, 0.3); this.bp.frequency.setTargetAtTime(300 + w.kn * 30, t, 0.3);
     this.waveGain.gain.setTargetAtTime(0.05 + Math.min(0.1, w.kn * 0.004), t, 0.5);
     this.gullT -= dt; if (this.gullT < 0) { this.gullT = 9 + Math.random() * 16; this.gull(); }

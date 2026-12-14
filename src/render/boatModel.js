@@ -190,6 +190,9 @@ export function createBoatModel(boat, opts = {}) {
   }
   g.userData.wheels = wheels;
   g.userData.fb = H.fbMid;
+  // pare-battages mobiles (joueur) : pendus à la filière basse, contre le bordé
+  g.userData.fenderMount = x => { const fb = fbAt(x), b = bAt(x); return { z: b, yTop: fb * 0.72, ry: fb + 0.36, rz: b * 0.965 * 0.97 }; };
+  g.userData.outline = Array.from({ length: 41 }, (_, i) => { const st = H.st(i / 40); return [st.x, st.b]; });
   g.userData.anchors = {
     helm: new THREE.Vector3(wheelX - 0.6, cockY + 1.62, wz[wz.length - 1]),
     sternS: new THREE.Vector3(-0.47 * L + 0.3, cockY + 1.25, (twin ? 0.43 : 0.36) * B),   // 2 roues : assis sur le balcon, à l'extérieur de la roue

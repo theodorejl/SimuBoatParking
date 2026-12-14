@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOATS, makeParams, KN } from './physics/boats.js';
+import { BOATS, makeParams, KN, isRib } from './physics/boats.js';
 import { createState, stepSim } from './physics/sim.js';
 import { createWind, updateWind, windAt, windVector } from './physics/wind.js';
 import { waveSet, waveHeight } from './physics/wave.js';
@@ -12,6 +12,8 @@ import { FloatMotion } from './render/float.js';
 import { createFoam, createSplash } from './render/effects.js';
 import { createPost } from './render/post.js';
 import { createBoatModel } from './render/boatModel.js';
+import { createRibModel } from './render/ribModel.js';
+import { createFenders, evenLayout, presetLayout, fenderBodies, F_MIN, F_MAX } from './render/fenders.js';
 import { Sound } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -58,12 +60,21 @@ function resize() {
   const sz = renderer.getDrawingBufferSize(new THREE.Vector2()), k = ENV.water.userData.scale;
   ENV.water.getRenderTarget().setSize(Math.round(sz.x * k), Math.round(sz.y * k));
 }
-addEventListener('resize', resize);
+addEventListener('resize', () => { resize(); layoutHud(); });
+// bandeau central : centré, sauf si l'écran est trop étroit -> glissé à gauche du panneau de commandes
+function layoutHud() {
+  const bot = $('bot'), ctl = $('ctl'); if ($('hud').classList.contains('hidden')) return;
+  const bw = bot.offsetWidth, cw = ctl.offsetWidth, c = Math.max(14 + bw / 2, Math.min(innerWidth / 2, innerWidth - 14 - cw - 14 - bw / 2));
+  bot.style.left = c + 'px';
+}
 
 // ---------- menu ----------
 const mk = (parent, items, key, render) => { const el = $(parent); el.innerHTML = ''; items.forEach((it, i) => { const d = document.createElement('div'); d.className = 'opt'; d.innerHTML = render(it, i); d.onclick = () => { cfg[key] = it.v !== undefined ? it.v : i; refreshMenu(); }; d._v = it.v !== undefined ? it.v : i; d._key = key; el.appendChild(d); }); };
-function refreshMenu() { document.querySelectorAll('.opt').forEach(d => d.classList.toggle('on', cfg[d._key] === d._v)); $('wdirv').textContent = cfg.wdir + '° ' + ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(cfg.wdir / 45) % 8]; $('wknv').textContent = cfg.wkn + ' nd'; $('wgustv').textContent = cfg.gust + ' %'; $('wshiftv').textContent = '± ' + cfg.shift + '°'; }
-mk('boats', BOATS, 'boat', b => `<b>${b.name}</b><span>${b.ft} ft · ${b.loa} m<br>largeur ${b.beam} m · ${b.disp} kg<br>moteur ~${b.hp} ch</span>`);
+function refreshMenu() {
+  const rib = isRib(BOATS[cfg.boat]);
+  document.querySelectorAll('.opt').forEach(d => { d.classList.toggle('on', cfg[d._key] === d._v); d.classList.toggle('dis', rib && (d._key === 'prop' || d._key === 'rud')); });
+  $('ribnote').textContent = rib ? '— sans objet : le semi-rigide gouverne en orientant son hors-bord' : ''; $('wdirv').textContent = cfg.wdir + '° ' + ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(cfg.wdir / 45) % 8]; $('wknv').textContent = cfg.wkn + ' nd'; $('wgustv').textContent = cfg.gust + ' %'; $('wshiftv').textContent = '± ' + cfg.shift + '°'; }
+mk('boats', BOATS, 'boat', b => `<b>${b.name}</b><span>${isRib(b) ? `${b.loa} m · flotteurs<br>largeur ${b.beam} m · ${b.disp} kg<br>hors-bord ${b.hp} ch` : `${b.ft} ft · ${b.loa} m<br>largeur ${b.beam} m · ${b.disp} kg<br>moteur ~${b.hp} ch`}</span>`);
 mk('prop', [{ v: 'fixed', t: 'Fixe', d: 'Pleine efficacité en marche arrière, effet d\'hélice marqué.' }, { v: 'folding', t: 'Repliable', d: 'Marche arrière plus faible ; les pales mettent un instant à s\'ouvrir.' }], 'prop', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('rud', [{ v: 1, t: '1 safran', d: 'Dans le flux de l\'hélice : un coup de gaz fait tourner l\'arrière à l\'arrêt.' }, { v: 2, t: '2 safrans', d: 'De part et d\'autre de l\'hélice : pas de flux, peu d\'effet sans vitesse.' }], 'rud', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('ex', [{ v: 'A', t: 'Allée A — large', d: 'Allée ≈ 2 longueurs de bateau, places avec 1,4 m de jeu total. Pour débuter.' }, { v: 'B', t: 'Allée B — moyenne', d: 'Allée ≈ 1,5 longueur, places avec 1,0 m de jeu.' }, { v: 'C', t: 'Allée C — étroite', d: 'Allée ≈ 1,25 longueur, places avec 0,7 m de jeu. Pour experts.' }, { v: 'Q', t: 'Ponton visiteur', d: 'Accostage le long du ponton, sans place.' }], 'ex', o => `<b>${o.t}</b><span>${o.d}</span>`);
@@ -71,9 +82,10 @@ mk('tod', Object.entries(TOD).map(([k, t]) => ({ v: k, t: t.n, d: { matin: 'Lumi
 mk('q', [{ v: 'haut', t: 'Haute', d: 'Reflets nets, halo lumineux, 70 000 brins d\'herbe.' }, { v: 'eco', t: 'Économie', d: 'Pour un ordinateur moins puissant.' }], 'q', o => `<b>${o.t}</b><span>${o.d}</span>`);
 [['wdir', 'wdir'], ['wkn_i', 'wkn'], ['wgust', 'gust'], ['wshift', 'shift']].forEach(([id, k]) => { $(id).oninput = e => { cfg[k] = +e.target.value; refreshMenu(); }; });
 refreshMenu();
-$('help').innerHTML = `<b>Commandes</b><br><kbd>Q</kbd>/<kbd>D</kbd> roue bâbord / tribord (reste en place) · <kbd>C</kbd> recentrer<br><kbd>↑</kbd>/<kbd>↓</kbd> manette · <kbd>Espace</kbd> point mort<br><kbd>1</kbd>–<kbd>9</kbd> vues · <kbd>V</kbd> vue suivante · souris : regarder · molette : zoom<br><br><b>Conseils</b><br>• En marche arrière, l'hélice pousse l'arrière vers bâbord (effet de pas).<br>• 1 safran : un coup de gaz bref, barre à fond, fait pivoter à l'arrêt.<br>• Regardez les risées (zones plus sombres) arriver sur l'eau : la rafale suit.`;
+$('help').innerHTML = `<b>Commandes</b><br><kbd>Q</kbd>/<kbd>D</kbd> roue bâbord / tribord (reste en place) · <kbd>C</kbd> recentrer<br><kbd>↑</kbd>/<kbd>↓</kbd> manette · <kbd>Espace</kbd> point mort<br><kbd>←</kbd>/<kbd>→</kbd> propulseur d'étrave (étrave vers bâbord / tribord)<br><kbd>F</kbd> pare-battages : sortir, placer, rentrer<br><kbd>1</kbd>–<kbd>9</kbd> vues · <kbd>V</kbd> vue suivante · souris : regarder · molette : zoom<br><br><b>Conseils</b><br>• En marche arrière, l'hélice pousse l'arrière vers bâbord (effet de pas).<br>• 1 safran : un coup de gaz bref, barre à fond, fait pivoter à l'arrêt.<br>• Regardez les risées (zones plus sombres) arriver sur l'eau : la rafale suit.<br>• Le propulseur n'agit bien qu'à l'arrêt ou presque ; il coupe s'il chauffe.`;
 
 // ---------- état de jeu ----------
+const FCFG = {};   // pare-battages par bateau : { out, slots[8] } — gardés d'un essai à l'autre
 let G = null, paused = true, viewIdx = 8, lookYaw = 0, lookPitch = 0, zoom = 1, topNorth = true, lookBack = false, showHelp = false, msgT = 0, T = 0;
 const keys = new Set();
 const sound = new Sound();
@@ -95,7 +107,7 @@ function pickTarget(g, ex) {
 }
 
 function disposeGame(g) {
-  g.world.dispose(); scene.remove(g.boat);
+  g.world.dispose(); scene.remove(g.boat); g.fenders.dispose();
   if (g.shore) g.shore.tex.dispose();
 }
 
@@ -111,8 +123,11 @@ function newGame(preview = false) {
   g.shore = bakeShore(layout); const U = ENV.water.material.uniforms; U.uShore.value = g.shore.tex; U.uShoreRect.value.copy(g.shore.rect);
   g.world = buildWorld(scene, layout, { tod: ENV.sky.t, sunDir: ENV.sky.dir, quality: cfg.q, target: g.target });
   g.boat = new THREE.Group(); g.tilt = new THREE.Group(); g.boat.add(g.tilt); scene.add(g.boat);
-  g.model = createBoatModel(boat, { hull: 0xf8f8f4, accent: 0xe8573a, dynamic: true, twin: cfg.rud === 2 || boat.loa >= 12, fenders: true }); g.tilt.add(g.model);
-  G = g; resetRun(); PR.wait = 2; PR.acc = 0; PR.n = 0;   // l'image de construction est longue : ne pas la compter
+  g.rib = isRib(boat);
+  g.model = g.rib ? createRibModel(boat, { dynamic: true }) : createBoatModel(boat, { hull: 0xf8f8f4, accent: 0xe8573a, dynamic: true, twin: cfg.rud === 2 || boat.loa >= 12 });
+  g.tilt.add(g.model);
+  g.fenders = createFenders(g.model, boat.loa); g.fc = FCFG[boat.id] ||= { out: false, slots: evenLayout() };
+  G = g; buildFenderPanel(); resetRun(); PR.wait = 2; PR.acc = 0; PR.n = 0;   // l'image de construction est longue : ne pas la compter
   if (!preview) {
     $('tgtName').textContent = cfg.ex === 'Q' ? 'Exercice' : 'Place cible';
     if (cfg.ex !== 'Q') say(`Place ${g.target.label} : ${(g.target.clear - boat.beam).toFixed(1)} m de jeu au total · allée ${g.layout.fairways.find(f => f.id === cfg.ex).fw.toFixed(0)} m`);
@@ -125,7 +140,9 @@ function resetRun() {
   g.dyn = createDyn(g.layout);
   const sp = cfg.ex === 'Q' ? { x: 78, y: 122, h: Math.PI } : g.layout.spawn(cfg.ex);
   g.s = createState(g.p, sp.x, sp.y, sp.h); g.s.lever = 0;
-  g.float = new FloatMotion(boat.loa, boat.beam, { Th: 2.0 + 0.03 * boat.loa, Tr: 2.8 + 0.08 * boat.loa });
+  applyFenders();
+  // semi-rigide : léger et large -> mouvements plus vifs
+  g.float = new FloatMotion(boat.loa, boat.beam, g.rib ? { Th: 1.4, Tr: 2.2, Tp: 1.6, zeta: 0.3 } : { Th: 2.0 + 0.03 * boat.loa, Tr: 2.8 + 0.08 * boat.loa });
   g.moorFloats = g.dyn.boats.map(b => new FloatMotion(b.boat.loa, b.boat.beam, { Th: 2.0 + 0.03 * b.boat.loa, Tr: 2.8 + 0.08 * b.boat.loa + Math.random() * 0.3 }));
   g.parkT = 0; g.parked = false; g.shake = 0; g.st = null;
   isoF.set(g.s.x, 0, g.s.y); chaseYaw = g.s.h;
@@ -141,7 +158,7 @@ function setView(i, instant) {
   viewIdx = ((i % VIEWS.length) + VIEWS.length) % VIEWS.length; const v = VIEWS[viewIdx];
   lookYaw = 0; lookPitch = v.pitch || 0; zoom = 1;
   trans.k = instant ? 1 : 0; trans.pos.copy(camera.position); trans.quat.copy(camera.quaternion); trans.fov = camera.fov;
-  $('viewName').textContent = `${viewIdx + 1} · ${v.n}`;
+  $('viewName').textContent = `${viewIdx + 1} · ${v.id === 'mast' && G && G.rib ? 'Haut du T-top' : v.n}`;
 }
 function lookFrom(eye, target, up = UP) { camT.pos.copy(eye); M.lookAt(eye, target, up); camT.quat.setFromRotationMatrix(M); }
 
@@ -184,7 +201,7 @@ function cameras(dt) {
 // ---------- entrées ----------
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
-  if (['arrowup', 'arrowdown', ' ', 'tab'].includes(k)) e.preventDefault();
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) e.preventDefault();
   if (e.repeat) { keys.add(k); return; }
   keys.add(k);
   if (k === 'escape') { toggleMenu(); return; }
@@ -196,7 +213,8 @@ addEventListener('keydown', e => {
   else if (k === 'r') { resetRun(); say('Nouvelle tentative — même place'); }
   else if (k === 'n' && cfg.ex !== 'Q') { G.target = pickTarget(G, cfg.ex); G.world.setTarget(G.target); updateTargetHUD(); G.parked = false; $('msg').style.opacity = 0; }
   else if (k === 'm') sound.toggle();
-  else if (k === 'h') { showHelp = !showHelp; $('help').classList.toggle('hidden', !showHelp); }
+  else if (k === 'h') { showHelp = !showHelp; $('help').classList.toggle('hidden', !showHelp); if (showHelp) showFenders(false); }
+  else if (k === 'f') showFenders($('fpanel').classList.contains('hidden'));
   else if (k === 'b') lookBack = !lookBack;
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -206,13 +224,84 @@ $('c').addEventListener('pointerdown', e => { drag = true; $('c').setPointerCapt
 addEventListener('pointerup', () => drag = false);
 addEventListener('pointermove', e => { if (!drag || paused) return; lookYaw -= e.movementX * 0.005; lookPitch = Math.max(-1.2, Math.min(1.2, lookPitch - e.movementY * 0.005)); });
 addEventListener('wheel', e => { zoom = Math.max(0.3, Math.min(4, zoom * (1 + Math.sign(e.deltaY) * 0.08))); }, { passive: true });
+// ---------- pare-battages : panneau de placement (F), utilisable à tout moment ----------
+const SVGNS = 'http://www.w3.org/2000/svg';
+let fdrag = null;
+function showFenders(on) {
+  $('fpanel').classList.toggle('hidden', !on);
+  if (on && showHelp) { showHelp = false; $('help').classList.add('hidden'); }
+}
+function applyFenders() {
+  const g = G, fc = g.fc, L = g.p.L;
+  if (g.s) g.s.fenders = fenderBodies(fc, L);
+  g.fenders.set(fc);
+  const on = fc.slots.filter(f => f.on), nb = on.filter(f => f.side < 0).length, nt = on.length - nb;
+  $('fst').textContent = fc.out && on.length ? `pare-battages : ${nb} bâbord · ${nt} tribord` : 'pare-battages rentrés';
+  $('fout').textContent = fc.out ? 'Rentrer les pare-battages' : 'Sortir les pare-battages'; $('fout').classList.toggle('in', fc.out);
+  const svg = $('fsvg');
+  svg.querySelectorAll('.fd').forEach(el => {
+    const sl = fc.slots[+el.dataset.i], hw = el._hw(sl.f * L);
+    el.setAttribute('transform', `translate(${(sl.side * (hw + 0.24)).toFixed(3)} ${(-sl.f * L).toFixed(3)})`);
+    el.querySelector('rect').setAttribute('fill', fc.out && sl.on ? '#e8573a' : 'none');
+    el.style.opacity = fc.out ? 1 : 0.35;
+  });
+}
+function buildFenderPanel() {
+  const g = G, L = g.p.L, B = g.p.boat.beam, ol = g.model.userData.outline, svg = $('fsvg');
+  const hw = x => { if (x <= ol[0][0]) return ol[0][1]; for (let i = 1; i < ol.length; i++) if (x <= ol[i][0]) { const a = ol[i - 1], b = ol[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return 0; };
+  const W = B + 2.4, y0 = -L / 2 - 0.7, H = L + 1.7;
+  svg.setAttribute('viewBox', `${-W / 2} ${y0} ${W} ${H}`); svg.innerHTML = '';
+  const el = (tag, at, parent = svg) => { const e = document.createElementNS(SVGNS, tag); for (const k in at) e.setAttribute(k, at[k]); parent.appendChild(e); return e; };
+  const pts = ol.map(([x, w]) => `${w.toFixed(3)},${(-x).toFixed(3)}`), back = ol.slice().reverse().map(([x, w]) => `${(-w).toFixed(3)},${(-x).toFixed(3)}`);
+  el('polygon', { points: [...pts, ...back].join(' '), fill: 'rgba(255,255,255,.16)', stroke: 'rgba(255,255,255,.7)', 'stroke-width': 0.05 });
+  el('line', { x1: 0, y1: -L / 2 + 0.3, x2: 0, y2: L / 2 - 0.3, stroke: 'rgba(255,255,255,.18)', 'stroke-width': 0.03, 'stroke-dasharray': '0.2 0.2' });
+  // zone accrochable
+  for (const sg of [-1, 1]) el('line', { x1: sg * (B / 2 + 0.24), y1: -F_MAX * L, x2: sg * (B / 2 + 0.24), y2: -F_MIN * L, stroke: 'rgba(255,255,255,.12)', 'stroke-width': 0.42, 'stroke-linecap': 'round' });
+  const t = (x, y, txt, anchor = 'middle') => { const e = el('text', { x, y, 'font-size': L * 0.045, fill: 'rgba(255,255,255,.65)', 'text-anchor': anchor, 'font-family': 'inherit' }); e.textContent = txt; };
+  t(0, -L / 2 - 0.15, 'étrave'); t(-W / 2 + 0.05, L / 2 + 0.85, 'bâbord', 'start'); t(W / 2 - 0.05, L / 2 + 0.85, 'tribord', 'end');
+  const fh = Math.max(0.55, L * 0.05);
+  g.fc.slots.forEach((sl, i) => {
+    const gr = el('g', { class: 'fd', 'data-i': i }); gr._hw = hw;
+    el('circle', { r: Math.max(0.55, L * 0.045), fill: 'transparent' }, gr);
+    el('rect', { x: -0.17, y: -fh / 2, width: 0.34, height: fh, rx: 0.17, stroke: '#fff', 'stroke-width': 0.06 }, gr);
+    gr.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); gr.setPointerCapture(e.pointerId); gr.classList.add('drag'); fdrag = { i, gr, x0: e.clientX, y0: e.clientY, moved: false }; });
+    gr.addEventListener('pointermove', e => {
+      if (!fdrag || fdrag.i !== i) return;
+      if (!fdrag.moved && Math.hypot(e.clientX - fdrag.x0, e.clientY - fdrag.y0) < 4) return;
+      fdrag.moved = true;
+      const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse());
+      const sl = G.fc.slots[i]; sl.side = q.x < 0 ? -1 : 1; sl.f = Math.min(F_MAX, Math.max(F_MIN, -q.y / L)); sl.on = true;
+      if (!G.fc.out) G.fc.out = true;
+      $('finfo').textContent = `${sl.side < 0 ? 'bâbord' : 'tribord'} · ${(L / 2 - sl.f * L).toFixed(1)} m de l'étrave`;
+      applyFenders();
+    });
+    const end = () => {
+      if (!fdrag || fdrag.i !== i) return;
+      if (!fdrag.moved) { const sl = G.fc.slots[i]; if (!G.fc.out) { G.fc.out = true; sl.on = true; } else sl.on = !sl.on; applyFenders(); }
+      gr.classList.remove('drag'); fdrag = null;
+    };
+    gr.addEventListener('pointerup', end); gr.addEventListener('pointercancel', end);
+  });
+  applyFenders();
+}
+$('fout').onclick = e => {
+  e.currentTarget.blur(); if (!G || G.preview) return;
+  const fc = G.fc; fc.out = !fc.out;
+  if (fc.out && !fc.slots.some(f => f.on)) fc.slots = evenLayout();   // aucun de sorti : 4 de chaque bord, répartis
+  applyFenders(); say(fc.out ? 'Pare-battages sortis' : 'Pare-battages rentrés');
+};
+document.querySelectorAll('#fpanel .frow button').forEach(b => b.onclick = e => {
+  e.currentTarget.blur(); if (!G || G.preview) return;
+  G.fc.slots = b.dataset.p === 'even' ? evenLayout() : presetLayout(+b.dataset.p); G.fc.out = true; applyFenders();
+});
+
 function toggleMenu() {
   if (!G || G.preview) return;
   paused = !paused; $('menu').classList.toggle('hidden', !paused); $('hud').classList.toggle('hidden', paused); $('resume').classList.toggle('hidden', !G);
-  if (paused) sound.suspend(); else sound.resume();
+  if (paused) sound.suspend(); else { sound.resume(); layoutHud(); }
 }
-$('start').onclick = () => { sound.init(); newGame(); paused = false; $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); $('resume').classList.remove('hidden'); sound.resume(); };
-$('resume').onclick = () => { if (!G || G.preview) return; paused = false; $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); sound.resume(); };
+$('start').onclick = () => { sound.init(); newGame(); paused = false; $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); $('resume').classList.remove('hidden'); sound.resume(); layoutHud(); };
+$('resume').onclick = () => { if (!G || G.preview) return; paused = false; $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); sound.resume(); layoutHud(); };
 
 // ---------- HUD ----------
 const COMP = a => ((a % 360) + 360) % 360;
@@ -224,8 +313,10 @@ function updateTargetHUD() {
   $('tgtInfo').innerHTML = `distance ${st.dist.toFixed(0)} m · écart d'axe ${st.angDeg.toFixed(0)}°` + (st.lat !== undefined ? `<br>décalage latéral ${Math.abs(st.lat) < 10 ? (st.lat * 100).toFixed(0) + ' cm' : Math.abs(st.lat).toFixed(0) + ' m'}` : `<br>écart au ponton ${(st.off * 100).toFixed(0)} cm`) + (G.s.hits ? `<br>chocs : ${G.s.hits}` : '');
   G.st = st;
 }
+let hudLayT = 0;
 function hud(wl) {
   const s = G.s;
+  if ((hudLayT -= 1) <= 0) { hudLayT = 30; layoutHud(); }   // les largeurs varient avec le contenu
   const vx = s.u * Math.cos(s.h) - s.v * Math.sin(s.h), vy = s.u * Math.sin(s.h) + s.v * Math.cos(s.h);
   const sog = Math.hypot(vx, vy) / KN, hc = COMP(Math.atan2(Math.cos(s.h), -Math.sin(s.h)) * 180 / Math.PI);
   $('spd').textContent = (s.u < -0.02 ? '-' : '') + sog.toFixed(1); $('hdg').textContent = String(Math.round(hc)).padStart(3, '0');
@@ -239,9 +330,14 @@ function hud(wl) {
   $('gust').style.color = wl.gust > 0.45 ? '#ffd166' : '#9fd3ff';
   $('wrose').setAttribute('transform', `rotate(${COMP(wl.fromDeg - hc)})`); $('wapp').setAttribute('transform', `rotate(${appAng})`);
   $('wheel').setAttribute('transform', `rotate(${s.wheel})`); $('wdeg').textContent = Math.round(s.wheel) + '°'; $('rdeg').textContent = (s.rudder * 57.3).toFixed(0) + '°';
-  $('lever').querySelector('i').style.top = (41 - s.lever * 41) + 'px';
+  $('rlab').textContent = G.rib ? 'moteur' : 'safran';
+  $('lever').querySelector('i').style.top = (32 - s.lever * 32) + 'px';
   $('gear').textContent = s.shiftT > 0 ? '…' : s.gear > 0 ? 'AV' : s.gear < 0 ? 'AR' : 'N';
-  $('rpm').textContent = Math.round(800 + 2200 * s.n * (s.gear ? 1 : 0.35)) + ' tr/min'; $('thr').textContent = s.gear && Math.abs(s.T) > 1 ? 'poussée ' + (Math.abs(s.T) / 1000).toFixed(1) + ' kN' : '';
+  $('rpm').textContent = Math.round(G.p.rpmMax * s.n / 10) * 10 + ' tr/min'; $('thr').textContent = s.gear && Math.abs(s.T) > 1 ? 'poussée ' + (Math.abs(s.T) / 1000).toFixed(1) + ' kN' : '';
+  // propulseur d'étrave : flèche allumée = côté vers lequel l'étrave est poussée ; jauge = échauffement
+  $('btl').classList.toggle('on', s.bt < -0.05); $('btr').classList.toggle('on', s.bt > 0.05);
+  $('btheat').firstChild.style.width = Math.min(100, s.btHeat / G.p.btHeatMax * 100) + '%';
+  $('btmsg').textContent = s.btCut ? 'surchauffe : coupé' : Math.abs(s.bt) > 0.05 && Math.abs(s.u) > 1.5 ? 'peu efficace en route' : '';
 }
 
 // ---------- boucle ----------
@@ -253,7 +349,7 @@ function frame() {
   const g = G;
   const run = !paused && !g.preview;
   if (run || g.preview) {
-    const inp = run ? { steer: (keys.has('d') ? 1 : 0) - (keys.has('q') ? 1 : 0), thr: (keys.has('arrowup') ? 1 : 0) - (keys.has('arrowdown') ? 1 : 0), center: keys.has('c'), neutral: keys.has(' ') } : null;
+    const inp = run ? { steer: (keys.has('d') ? 1 : 0) - (keys.has('q') ? 1 : 0), thr: (keys.has('arrowup') ? 1 : 0) - (keys.has('arrowdown') ? 1 : 0), center: keys.has('c'), neutral: keys.has(' '), bow: (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0) } : null;
     g.acc += dt;
     while (g.acc >= DT) {
       updateWind(g.wind, DT);
@@ -269,16 +365,20 @@ function frame() {
     if (g.parkT > 2.5 && !g.parked) { g.parked = true; const lat = st.lat !== undefined ? `décalage ${(Math.abs(st.lat) * 100).toFixed(0)} cm` : `à ${(Math.abs(st.off) * 100).toFixed(0)} cm du ponton`; say(`⚓ Bien amarré ! ${lat}, angle ${st.angDeg.toFixed(0)}°, ${g.s.hits} choc(s). [R] recommencer · [N] autre place`, true); }
     if (msgT < 90000) { msgT -= dt; if (msgT < 0) $('msg').style.opacity = 0; }
     updateTargetHUD(); hud(windAt(g.wind, g.s.x, g.s.y));
-    sound.update(g.s, g.wind, dt);
+    sound.update(g.s, g.wind, dt, g.p);
   }
   syncScene(dt, run);
   renderer.info.reset(); ENV.post.render(dt);
 }
 
 function impact(ev) {
-  const g = G, s = g.s, v = ev.speed;
-  sound.thud(ev.kind === 'bateau' ? v * 0.6 : v); if (v > 0.25) sound.splash(v);
-  if (v > 0.2) say(v > 1 ? '💥 Choc violent !' : v > 0.5 ? 'Choc ' + (v / KN).toFixed(1) + ' nd' : ev.kind === 'bateau' ? 'Contact sur les défenses' : 'Contact léger');
+  const g = G, s = g.s; let v = ev.speed;
+  const soft = ev.prot === 'pare-battage' ? 0.35 : ev.prot === 'flotteur' ? 0.6 : 1;
+  sound.thud((ev.kind === 'bateau' ? v * 0.6 : v) * soft); if (v > 0.25 && soft === 1) sound.splash(v);
+  if (v > 0.2) say(ev.prot === 'pare-battage' ? (v > 0.9 ? 'Pare-battage écrasé — trop vite !' : 'Contact sur pare-battage') :
+    v > 1 ? '💥 Choc violent !' : ev.prot === 'flotteur' ? (v > 0.5 ? 'Choc sur le flotteur ' + (v / KN).toFixed(1) + ' nd' : 'Contact sur le flotteur') :
+    v > 0.5 ? 'Choc coque ' + (v / KN).toFixed(1) + ' nd' : ev.kind === 'bateau' ? 'Contact sur les défenses du voisin' : 'Contact coque léger');
+  v *= soft;
   splash.burst(T, ev.x, 0.15, ev.y, Math.round(6 + 40 * Math.min(1, v)), 0.6 + 1.6 * v);
   foam.emit(T, ev.x, ev.y, 0, 0, 0.8, 2.5, 3, Math.min(0.8, 0.3 + v));
   const c = Math.cos(s.h), sn = Math.sin(s.h), dx = ev.x - s.x, dy = ev.y - s.y, lx = dx * c + dy * sn, ly = -dx * sn + dy * c;
@@ -291,12 +391,21 @@ function syncScene(dt, run) {
   const c = Math.cos(s.h), sn = Math.sin(s.h);
   // flottaison du joueur : clapot + gîte au vent / en giration + cabrage à l'accélération
   g.accel += ((s.u - g.prevU) / Math.max(dt, 1e-3) - g.accel) * Math.min(1, dt * 4); g.prevU = s.u;
-  const heel = THREE.MathUtils.clamp(s.windFy / (p.m * 9.81 * 0.55) - 0.55 * s.u * s.r / 9.81, -0.3, 0.3);
-  const pitchExt = THREE.MathUtils.clamp(g.accel * 0.015, -0.035, 0.035) + 0.003 * s.u;
+  let heel, pitchExt;
+  if (g.rib) { // carène planante : s'incline vers l'intérieur du virage, se cabre au déjaugeage puis s'aplatit
+    heel = THREE.MathUtils.clamp(s.windFy / (p.m * 9.81 * 1.2) + 0.9 * s.u * s.r / 9.81, -0.3, 0.3);
+    pitchExt = THREE.MathUtils.clamp(g.accel * 0.006, -0.03, 0.03) + 0.075 * Math.exp(-(((s.u - 5.5) / 2.6) ** 2)) + 0.03 * THREE.MathUtils.clamp(s.u / 12, 0, 1);
+  } else {
+    heel = THREE.MathUtils.clamp(s.windFy / (p.m * 9.81 * 0.55) - 0.55 * s.u * s.r / 9.81, -0.3, 0.3);
+    pitchExt = THREE.MathUtils.clamp(g.accel * 0.015, -0.035, 0.035) + 0.003 * s.u;
+  }
   const f = g.float.update(dt, g.ws, T, s.x, s.y, s.h, heel, pitchExt);
   g.boat.position.set(s.x, f.z, s.y); g.boat.rotation.y = -s.h; g.tilt.rotation.set(f.r, 0, f.p);
   for (const wh of g.model.userData.wheels) wh.rotation.x = s.wheel * Math.PI / 180;
   if (g.model.userData.lever) g.model.userData.lever.rotation.z = -s.lever * 0.9;
+  const ud = g.model.userData;
+  if (ud.outboard) { ud.outboard.rotation.y = s.rudder; ud.prop.rotation.x += (s.gear && s.shiftT <= 0 ? s.gear : 0) * s.n * dt * 60; }
+  g.fenders.update(T, f.r);
   // bateaux amarrés
   g.dyn.boats.forEach((b, i) => g.moorFloats[i].update(dt, g.ws, T, b.x, b.y, b.h, THREE.MathUtils.clamp((b.windFy || 0) / (b.p.m * 9.81 * 0.55), -0.25, 0.25), 0));
   // eau
@@ -310,14 +419,19 @@ function syncScene(dt, run) {
     g.emitT = 0.045;
     const vx = s.u * c - s.v * sn, vy = s.u * sn + s.v * c;
     if (sp > 0.25) {
-      const a = Math.min(0.55, sp * 0.22);
-      for (const sg of [-1, 1]) { const bx = s.x + c * L * 0.42 - sn * sg * B * 0.18, by = s.y + sn * L * 0.42 + c * sg * B * 0.18;
-        foam.emit(T, bx, by, -sn * sg * sp * 0.35 + vx * 0.2, c * sg * sp * 0.35 + vy * 0.2, 0.5 + sp * 0.25, 2.2, 3.5 + sp, a); }
-      foam.emit(T, s.x - c * L * 0.5 + (Math.random() - 0.5) * B * 0.4, s.y - sn * L * 0.5 + (Math.random() - 0.5) * B * 0.4, vx * 0.15, vy * 0.15, 0.8, 2.6, 6, a * 0.7);
+      const se = Math.min(sp, 7), a = Math.min(0.55, se * 0.22), bowX = g.rib && sp > 4 ? 0.15 : 0.42;   // en planant, la gerbe part du milieu de la coque
+      for (const sg of [-1, 1]) { const bx = s.x + c * L * bowX - sn * sg * B * 0.18, by = s.y + sn * L * bowX + c * sg * B * 0.18;
+        foam.emit(T, bx, by, -sn * sg * se * 0.35 + vx * 0.2, c * sg * se * 0.35 + vy * 0.2, 0.5 + se * 0.25, 2.2, 3.5 + se, a); }
+      for (let k = 0; k < (sp > 7 ? 3 : 1); k++) foam.emit(T, s.x - c * L * 0.5 - vx * 0.045 * k + (Math.random() - 0.5) * B * 0.4, s.y - sn * L * 0.5 - vy * 0.045 * k + (Math.random() - 0.5) * B * 0.4, vx * 0.15, vy * 0.15, 0.8, 2.6, 6 + se * 0.5, a * 0.7);
     }
-    if (Math.abs(s.T) > 250) {
-      const k = Math.min(1, Math.abs(s.T) / (p.T0 || 4000)), dir = s.T > 0 ? -1 : 1, px = s.x - c * L * 0.33, py = s.y - sn * L * 0.33;
-      foam.emit(T, px + (Math.random() - 0.5) * 0.5, py + (Math.random() - 0.5) * 0.5, c * dir * (1 + 3 * k), sn * dir * (1 + 3 * k), 0.4 + 0.3 * k, 3, 2.2, 0.25 + 0.4 * k);
+    if (Math.abs(s.T) > 250) {   // remous de l'hélice / du hors-bord (orienté avec le moteur)
+      const k = Math.min(1, Math.abs(s.T) / (p.T0 || 4000)), dir = s.T > 0 ? -1 : 1, xp = p.xProp, d = g.rib ? s.rudder : 0;
+      const jx = Math.cos(s.h - d), jy = Math.sin(s.h - d), px = s.x + c * xp, py = s.y + sn * xp;
+      foam.emit(T, px + (Math.random() - 0.5) * 0.5, py + (Math.random() - 0.5) * 0.5, jx * dir * (1 + 3 * k), jy * dir * (1 + 3 * k), 0.4 + 0.3 * k, 3, 2.2, 0.25 + 0.4 * k);
+    }
+    if (Math.abs(s.bt) > 0.2) {   // propulseur d'étrave : jet d'eau sortant du bord opposé à la poussée
+      const e = Math.min(1, Math.abs(s.btF) / p.btT), j = -Math.sign(s.bt), ox = s.x + c * p.btX, oy = s.y + sn * p.btX;
+      foam.emit(T, ox - sn * j * B * 0.42, oy + c * j * B * 0.42, -sn * j * (1.5 + 2 * e), c * j * (1.5 + 2 * e), 0.35, 1.6, 2.2, 0.2 + 0.4 * e);
     }
   }
   foam.update(T, ENV.light); splash.update(T, innerHeight * renderer.getPixelRatio() * 0.9, ENV.light);
