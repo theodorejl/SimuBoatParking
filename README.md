@@ -114,6 +114,7 @@ Le modèle a 3 degrés de liberté (avance, dérive, lacet) et tourne à 120 Hz.
 - **Bord de la zone de navigation** : ce n'est pas un mur. Le bateau est freiné progressivement (6 m/s², soit 315 m depuis 120 nœuds) et s'arrête au bord sans rebondir ; il peut glisser le long du bord. Le message « Limite de la zone » s'affiche dès que le freinage commence.
 - **Léger et haut sur l'eau** : il dérive beaucoup plus au vent qu'un voilier et s'arrête plus vite.
 - **Flotteurs** : un contact modéré est amorti et n'est pas compté comme un choc.
+- **Pont autovideur** : il est visible d'en haut et ferme le fond du bateau (ses triangles étaient tournés vers le bas : on voyait l'eau à travers la coque). Un test vérifie le sens des triangles du pont.
 - Valeurs typiques de la catégorie, pas celles d'un modèle mesuré.
 
 ### Catamarans 30 à 50 ft, deux moteurs
@@ -204,11 +205,11 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 201 vérifications. Elles portent sur :
+`npm test` lance 204 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
 - navigation au large : plein gaz dans 16 directions sans sortir de la zone, limite sans choc, cap et roche solides, sortie par le chenal ;
-- semi-rigide : vitesse (1500 ch, ~120 nœuds), ralenti, pivot au moteur, dérive au vent, pas de traversée de catway ni de voisin jusqu'à 120 nœuds ; arrêt au bord de la zone depuis 120 nœuds sans rebond ;
+- semi-rigide : pont tourné vers le haut (plus d'eau visible dans le fond), vitesse (1500 ch, ~120 nœuds), ralenti, pivot au moteur, dérive au vent, pas de traversée de catway ni de voisin jusqu'à 120 nœuds ; arrêt au bord de la zone depuis 120 nœuds sans rebond ;
 - propulseur d'étrave (voiliers et semi-rigide), manette × 2 (1,04 /s), barre +50 % en réactivité et sensibilité × 3,6 (mesurées dans la simulation) ;
 - yacht : vitesse (29 nœuds), passage de la bosse, ralenti sur un ou deux moteurs, pivot, propulseur W / X sans coupure, place au ponton visiteur ;
 - homme à la mer : chute après 5 s de marche avant (voilier, semi-rigide, catamaran, yacht), dérive au vent, récupération le long du bord au point mort, échecs hélice et coque ;

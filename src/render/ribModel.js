@@ -75,7 +75,7 @@ export function createRibModel(boat, opts = {}) {
     // pont autovideur
     const dp = [], di = [], N = 30, Z = [-1, -0.5, 0, 0.5, 1];
     for (let i = 0; i <= N; i++) { const x = -L / 2 + (S.xb - 0.25 + L / 2) * i / N, hw = Math.max(0.05, S.w(x) - S.tr * 0.75), y = dk + Math.max(0, S.y(x) - 0.62) * 0.8; for (const z of Z) dp.push(x, y, z * hw); }
-    for (let i = 0; i < N; i++) for (let j = 0; j < Z.length - 1; j++) { const a = i * Z.length + j, b = a + 1, c = a + Z.length, d = c + 1; di.push(a, c, b, b, c, d); }
+    for (let i = 0; i < N; i++) for (let j = 0; j < Z.length - 1; j++) { const a = i * Z.length + j, b = a + 1, c = a + Z.length, d = c + 1; di.push(a, b, c, b, d, c); }   // normale vers le haut : le pont se voit d'en haut (avant : à l'envers, on voyait l'eau à travers)
     const deck = new THREE.BufferGeometry(); deck.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); deck.setIndex(di); deck.computeVertexNormals();
     matte.add(deck, DECK);
     // console centrale : profil extrudé (face avant inclinée), pare-brise, tableau de bord
