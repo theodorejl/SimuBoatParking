@@ -50,3 +50,15 @@ Le cœur de manœuvre 3 DDL et ses tests restent inchangés, car l'objectif d'en
 - passer à WebGPU/TSL, comme le site : trop de risque de compatibilité pour un outil local ;
 - reprendre ses modèles ou son code : on ne reprend que les techniques ;
 - moteur physique générique : il n'a pas de modèle hydrodynamique adapté.
+
+## v3 — HUD, semi-rigide, propulseur d'étrave, pare-battages
+
+Demande : HUD central affiné ; barre (degrés) et manette regroupées en bas à droite ; manette 30 % plus vive ; semi-rigide 10 m hors-bord 250 ch ; propulseur d'étrave sur tous les bateaux (← / →) ; 8 pare-battages par bateau, placés via un menu utilisable à tout moment (4 + 4 répartis à l'activation) ; code sur GitHub.
+
+Choix :
+- « +30 % de réactivité » = vitesse de course de la manette (0,4 → 0,52 /s). La dynamique du moteur ne change pas.
+- Semi-rigide : gouverne par orientation de la poussée. Carène planante (résistance de Froude avec bosse, calée pour ~40 nd). Flotteurs = contacts amortis. Valeurs typiques, pas un modèle précis.
+- Propulseur : poussée selon la taille du bateau (Side-Power SE40–SE130), montée 0,3 s, efficacité 1/(1+(u/1,2)²), coupure thermique.
+- Pare-battages : petits corps de contact souples (rayon 0,11 m, dépassant de 0,18 m, raideur progressive). Protection locale uniquement. Panneau F : vue de dessus, glisser pour placer et changer de bord, clic pour rentrer ou sortir, préréglages. Réglage gardé par bateau et à chaque essai.
+- Anti-traversée : chaque contact garde la normale d'entrée, pour qu'un bateau rapide ne passe pas à travers un catway ou un voisin.
+- HUD : le bandeau central se décale si l'écran est trop étroit. Vérifié sans chevauchement en 1280×720 et 1024×640.

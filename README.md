@@ -1,6 +1,6 @@
 # Simu Parking Bateau
 
-Entraînement aux manœuvres de port d'un voilier sous moteur, dans le navigateur.
+Entraînement aux manœuvres de port sous moteur (5 voiliers et un semi-rigide), dans le navigateur.
 La physique de manœuvre est réaliste. Le monde autour est vivant et réagit, dans l'esprit de bruno-simon.com.
 
 ## Lancer / arrêter
@@ -24,6 +24,8 @@ npm run build    # version statique dans dist/
 | **C** | Recentrer la roue |
 | **↑ / ↓** | Manette avant / arrière. Il faut passer par le point mort pour inverser. |
 | **Espace** | Point mort |
+| **← / →** | Propulseur d'étrave : étrave vers bâbord / tribord (tous les bateaux) |
+| **F** | Panneau des pare-battages : sortir, placer, rentrer (à tout moment) |
 | **1 – 9**, **V** | Changer de vue (transition douce) |
 | Souris (glisser) / molette | Regarder autour / zoom |
 | **B** | Regarder derrière (vues à bord) |
@@ -39,7 +41,7 @@ Les vues :
 2. Arrière tribord, assis
 3. Arrière bâbord, assis
 4. Étrave
-5. Haut de mât
+5. Haut de mât (haut du T-top sur le semi-rigide)
 6. Poursuite
 7. Dessus
 8. Spectateur sur le ponton
@@ -47,13 +49,30 @@ Les vues :
 
 ## Menu
 
-- **Voilier** : 30 à 50 ft, dont le Dufour 41.
-- **Hélice** : fixe ou repliable.
-- **Safrans** : 1 ou 2. L'hélice reste toujours dans l'axe.
+- **Bateau** : 5 voiliers de 30 à 50 ft, dont le Dufour 41, et un **semi-rigide de 10 m** avec un hors-bord de 250 ch.
+- **Hélice** : fixe ou repliable (voiliers).
+- **Safrans** : 1 ou 2. L'hélice reste toujours dans l'axe (voiliers).
 - **Vent** : direction, force, rafales, variation de direction.
 - **Exercice** : allée A, B, C, ou accostage au ponton visiteur.
 - **Heure** : matin, midi, fin d'après-midi, coucher.
 - **Graphismes** : Haute ou Économie.
+
+## Écran de jeu
+
+- **Bandeau central (bas)** : vent vrai et apparent, vitesse fond et dérive, cap et vitesse de giration.
+- **Coin bas droit** : roue (angle de barre et de safran, ou de moteur sur le semi-rigide), manette avec marche, régime et poussée, propulseur d'étrave (flèche allumée et jauge d'échauffement), état des pare-battages.
+- Sur un écran étroit, le bandeau central se décale vers la gauche pour ne jamais passer sous les commandes.
+
+## Pare-battages (touche F)
+
+- Chaque bateau en a **8**.
+- **Sortir** en fait apparaître 4 de chaque bord, répartis à intervalles égaux le long de la partie droite de la coque.
+- On les place sur une vue de dessus du bateau :
+  - glisser un pare-battage le long de la coque, ou de l'autre bord ;
+  - un clic le rentre ou le ressort ;
+  - préréglages : 4 + 4, 8 bâbord, 8 tribord.
+- Le panneau reste utilisable pendant la manœuvre. Le réglage est gardé quand on recommence (R).
+- Physique : chaque pare-battage est un petit corps souple qui dépasse de la coque d'environ 18 cm et se raidit quand il s'écrase. Il ne protège que là où il est. Un contact entre deux pare-battages, à l'étrave, ou du mauvais bord, reste un choc de coque.
 
 ## Ce qui est simulé
 
@@ -66,7 +85,21 @@ Le modèle a 3 degrés de liberté (avance, dérive, lacet) et tourne à 120 Hz.
 - effet d'hélice : en marche arrière, l'arrière part à bâbord ;
 - différences hélice fixe / repliable ;
 - inverseur avec passage obligatoire au point mort ;
+- manette : 0,52 /s de course, soit 30 % plus vive qu'avant (0,4 /s). La montée en régime du moteur n'a pas changé ;
+- propulseur d'étrave sur tous les bateaux :
+  - poussée selon la taille, de 40 à 130 kgf (gammes Side-Power / Sleipner) ;
+  - 0,3 s pour démarrer ;
+  - presque sans effet au-delà de 2 à 3 nœuds ;
+  - coupure thermique après environ 2,5 min d'utilisation cumulée ;
 - vent : ½ρV²·Cd·A.
+
+### Semi-rigide 10 m, hors-bord 250 ch
+
+- **On gouverne en orientant le moteur** : la poussée suit l'angle du hors-bord. On manœuvre donc aussi en marche arrière, et à l'arrêt dès qu'on met un coup de gaz. Au point mort, tourner la roue ne fait rien.
+- **Carène planante** : bosse de résistance vers 6 à 8 nœuds, puis déjaugeage. Vitesse max environ 40 nœuds.
+- **Léger et haut sur l'eau** : il dérive beaucoup plus au vent qu'un voilier et s'arrête plus vite.
+- **Flotteurs** : un contact modéré est amorti et n'est pas compté comme un choc.
+- Valeurs typiques de la catégorie, pas celles d'un modèle mesuré.
 
 ### Vent (`src/physics/wind.js`)
 
@@ -107,8 +140,11 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 41 vérifications. Elles portent sur :
-- vitesse max des 5 bateaux ;
+`npm test` lance 81 vérifications. Elles portent sur :
+- vitesse max des 6 bateaux ;
+- semi-rigide : vitesse, ralenti, pivot au moteur, dérive au vent, pas de traversée de catway ni de voisin ;
+- propulseur d'étrave (les 6 bateaux), manette +30 % ;
+- pare-battages : pas de choc compté, coque tenue écartée du ponton, mauvais bord, 4 + 4 à l'activation ;
 - effet d'hélice ;
 - 1 safran contre 2 ;
 - cercle de giration ;
@@ -122,16 +158,21 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 | Fichier | Rôle |
 |---|---|
-| `src/physics/boats.js` | 5 voiliers, paramètres (valeurs typiques de la classe, pas constructeur) |
+| `src/physics/boats.js` | 5 voiliers et le semi-rigide, paramètres (valeurs typiques de la classe, pas constructeur) |
 | `src/physics/sim.js` | Bateau du joueur et collisions |
 | `src/physics/wind.js` | Vent et rafales |
 | `src/physics/wave.js` | Clapot |
 | `src/physics/dynamics.js` | Monde dynamique |
 | `src/world/layout.js` | Plan du port, places dimensionnées selon le bateau choisi |
 | `src/world/scene.js` | Décor |
-| `src/render/*.js` | Ciel, eau, coques, écume, flottaison, post-traitement |
+| `src/render/*.js` | Ciel, eau, coques (`boatModel.js`, `ribModel.js`), pare-battages (`fenders.js`), écume, flottaison, post-traitement |
 | `src/main.js` | Boucle, caméras, HUD, menu |
 | `tests/*.mjs` | Tests de la physique |
+
+## Sources
+
+- Dimensionnement des propulseurs d'étrave : gammes Side-Power / Sleipner SE40 à SE130 (fiches produit et brochure : https://defender.ca/assets/pdf/sleipner-side-power/sidepower_brochure.pdf).
+- Semi-rigides de 10 m en mono-moteur : essais publiés (powerboatandrib.com, boattest.com). Aucun essai exact d'un 10 m avec un seul 250 ch n'a été trouvé : les ~40 nœuds sont une valeur typique.
 
 ## Sources d'inspiration
 
