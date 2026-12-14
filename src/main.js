@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOATS, makeParams, KN, isRib } from './physics/boats.js';
+import { BOATS, CATS, makeParams, KN, isRib, isCat, catGeom } from './physics/boats.js';
 import { createState, stepSim } from './physics/sim.js';
 import { createWind, updateWind, windAt, windVector } from './physics/wind.js';
 import { waveSet, waveHeight } from './physics/wave.js';
@@ -13,6 +13,7 @@ import { createFoam, createSplash } from './render/effects.js';
 import { createPost } from './render/post.js';
 import { createBoatModel } from './render/boatModel.js';
 import { createRibModel } from './render/ribModel.js';
+import { createCatModel } from './render/catModel.js';
 import { createFenders, evenLayout, presetLayout, fenderBodies, F_MIN, F_MAX } from './render/fenders.js';
 import { Sound } from './audio.js';
 
@@ -71,10 +72,12 @@ function layoutHud() {
 // ---------- menu ----------
 const mk = (parent, items, key, render) => { const el = $(parent); el.innerHTML = ''; items.forEach((it, i) => { const d = document.createElement('div'); d.className = 'opt'; d.innerHTML = render(it, i); d.onclick = () => { cfg[key] = it.v !== undefined ? it.v : i; refreshMenu(); }; d._v = it.v !== undefined ? it.v : i; d._key = key; el.appendChild(d); }); };
 function refreshMenu() {
-  const rib = isRib(BOATS[cfg.boat]);
-  document.querySelectorAll('.opt').forEach(d => { d.classList.toggle('on', cfg[d._key] === d._v); d.classList.toggle('dis', rib && (d._key === 'prop' || d._key === 'rud')); });
-  $('ribnote').textContent = rib ? '— sans objet : le semi-rigide gouverne en orientant son hors-bord' : ''; $('wdirv').textContent = cfg.wdir + '° ' + ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(cfg.wdir / 45) % 8]; $('wknv').textContent = cfg.wkn + ' nd'; $('wgustv').textContent = cfg.gust + ' %'; $('wshiftv').textContent = '± ' + cfg.shift + '°'; }
-mk('boats', BOATS, 'boat', b => `<b>${b.name}</b><span>${isRib(b) ? `${b.loa} m · flotteurs<br>largeur ${b.beam} m · ${b.disp} kg<br>hors-bord ${b.hp} ch` : `${b.ft} ft · ${b.loa} m<br>largeur ${b.beam} m · ${b.disp} kg<br>moteur ~${b.hp} ch`}</span>`);
+  const rib = isRib(BOATS[cfg.boat]), cat = isCat(BOATS[cfg.boat]);
+  document.querySelectorAll('.opt').forEach(d => { d.classList.toggle('on', cfg[d._key] === d._v); d.classList.toggle('dis', (rib && (d._key === 'prop' || d._key === 'rud')) || (cat && d._key === 'rud')); });
+  $('ribnote').textContent = rib ? '— sans objet : le semi-rigide gouverne en orientant son hors-bord' : cat ? '— des deux moteurs' : '';
+  $('rudnote').textContent = cat ? '— sans objet : un safran par coque, derrière son hélice' : ''; $('wdirv').textContent = cfg.wdir + '° ' + ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(cfg.wdir / 45) % 8]; $('wknv').textContent = cfg.wkn + ' nd'; $('wgustv').textContent = cfg.gust + ' %'; $('wshiftv').textContent = '± ' + cfg.shift + '°'; }
+mk('boats', BOATS.filter(b => !isCat(b)).map(b => ({ ...b, v: BOATS.indexOf(b) })), 'boat', b => `<b>${b.name}</b><span>${isRib(b) ? `${b.loa} m · flotteurs<br>largeur ${b.beam} m · ${b.disp} kg<br>hors-bord ${b.hp} ch` : `${b.ft} ft · ${b.loa} m<br>largeur ${b.beam} m · ${b.disp} kg<br>moteur ~${b.hp} ch`}</span>`);
+mk('cats', CATS.map(b => ({ ...b, v: BOATS.indexOf(b) })), 'boat', b => `<b>${b.name}</b><span>${b.ft} ft · ${b.loa} m<br>largeur ${b.beam} m · ${b.disp} kg<br>2 moteurs ~${b.hp} ch</span>`);
 mk('prop', [{ v: 'fixed', t: 'Fixe', d: 'Pleine efficacité en marche arrière, effet d\'hélice marqué.' }, { v: 'folding', t: 'Repliable', d: 'Marche arrière plus faible ; les pales mettent un instant à s\'ouvrir.' }], 'prop', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('rud', [{ v: 1, t: '1 safran', d: 'Dans le flux de l\'hélice : un coup de gaz fait tourner l\'arrière à l\'arrêt.' }, { v: 2, t: '2 safrans', d: 'De part et d\'autre de l\'hélice : pas de flux, peu d\'effet sans vitesse.' }], 'rud', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('ex', [{ v: 'A', t: 'Allée A — large', d: 'Allée ≈ 2 longueurs de bateau, places avec 1,4 m de jeu total. Pour débuter.' }, { v: 'B', t: 'Allée B — moyenne', d: 'Allée ≈ 1,5 longueur, places avec 1,0 m de jeu.' }, { v: 'C', t: 'Allée C — étroite', d: 'Allée ≈ 1,25 longueur, places avec 0,7 m de jeu. Pour experts.' }, { v: 'Q', t: 'Ponton visiteur', d: 'Accostage le long du ponton, sans place.' }], 'ex', o => `<b>${o.t}</b><span>${o.d}</span>`);
@@ -82,7 +85,9 @@ mk('tod', Object.entries(TOD).map(([k, t]) => ({ v: k, t: t.n, d: { matin: 'Lumi
 mk('q', [{ v: 'haut', t: 'Haute', d: 'Reflets nets, halo lumineux, 70 000 brins d\'herbe.' }, { v: 'eco', t: 'Économie', d: 'Pour un ordinateur moins puissant.' }], 'q', o => `<b>${o.t}</b><span>${o.d}</span>`);
 [['wdir', 'wdir'], ['wkn_i', 'wkn'], ['wgust', 'gust'], ['wshift', 'shift']].forEach(([id, k]) => { $(id).oninput = e => { cfg[k] = +e.target.value; refreshMenu(); }; });
 refreshMenu();
-$('help').innerHTML = `<b>Commandes</b><br><kbd>←</kbd>/<kbd>→</kbd> roue bâbord / tribord (reste en place) · <kbd>C</kbd> recentrer<br><kbd>↑</kbd>/<kbd>↓</kbd> manette · <kbd>Espace</kbd> point mort<br><kbd>Q</kbd>/<kbd>D</kbd> propulseur d'étrave (étrave vers bâbord / tribord)<br><kbd>F</kbd> pare-battages : sortir, placer, rentrer<br><kbd>1</kbd>–<kbd>9</kbd> vues · <kbd>V</kbd> vue suivante · souris : regarder · molette : zoom<br><br><b>Conseils</b><br>• En marche arrière, l'hélice pousse l'arrière vers bâbord (effet de pas).<br>• 1 safran : un coup de gaz bref, barre à fond, fait pivoter à l'arrêt.<br>• Regardez les risées (zones plus sombres) arriver sur l'eau : la rafale suit.<br>• Le propulseur n'agit bien qu'à l'arrêt ou presque ; il coupe s'il chauffe.`;
+const HELP_MONO = `<b>Commandes</b><br><kbd>←</kbd>/<kbd>→</kbd> roue bâbord / tribord (reste en place) · <kbd>C</kbd> recentrer<br><kbd>↑</kbd>/<kbd>↓</kbd> manette · <kbd>Espace</kbd> point mort<br><kbd>Q</kbd>/<kbd>D</kbd> propulseur d'étrave (étrave vers bâbord / tribord)<br><kbd>F</kbd> pare-battages : sortir, placer, rentrer<br><kbd>1</kbd>–<kbd>9</kbd> vues · <kbd>V</kbd> vue suivante · souris : regarder · molette : zoom<br><br><b>Conseils</b><br>• En marche arrière, l'hélice pousse l'arrière vers bâbord (effet de pas).<br>• 1 safran : un coup de gaz bref, barre à fond, fait pivoter à l'arrêt.<br>• Regardez les risées (zones plus sombres) arriver sur l'eau : la rafale suit.<br>• Le propulseur n'agit bien qu'à l'arrêt ou presque ; il coupe s'il chauffe.`;
+const HELP_CAT = `<b>Commandes — catamaran</b><br><kbd>←</kbd>/<kbd>→</kbd> roue (deux safrans) · <kbd>C</kbd> recentrer<br><kbd>A</kbd>/<kbd>Q</kbd> moteur bâbord : avant / arrière<br><kbd>E</kbd>/<kbd>D</kbd> moteur tribord : avant / arrière<br><kbd>↑</kbd>/<kbd>↓</kbd> les deux manettes ensemble · <kbd>Espace</kbd> points morts<br><kbd>F</kbd> pare-battages · <kbd>1</kbd>–<kbd>9</kbd> vues · <kbd>V</kbd> vue suivante<br><br><b>Conseils</b><br>• Pas de propulseur : on manœuvre aux moteurs, très écartés.<br>• Pivoter sur place vers tribord : <kbd>A</kbd> (bâbord avant) + <kbd>D</kbd> (tribord arrière), roue à tribord. Vers bâbord : <kbd>E</kbd> + <kbd>Q</kbd>, roue à bâbord.<br>• Roue au centre, les safrans freinent la rotation : mettez la barre du côté où vous tournez.<br>• Un seul moteur en avant suffit déjà à faire tourner.<br>• Beaucoup de fardage : à faible vitesse, le vent pousse fort.`;
+$('help').innerHTML = HELP_MONO;
 
 // ---------- état de jeu ----------
 const FCFG = {};   // pare-battages par bateau : { out, slots[8] } — gardés d'un essai à l'autre
@@ -123,10 +128,15 @@ function newGame(preview = false) {
   g.shore = bakeShore(layout); const U = ENV.water.material.uniforms; U.uShore.value = g.shore.tex; U.uShoreRect.value.copy(g.shore.rect);
   g.world = buildWorld(scene, layout, { tod: ENV.sky.t, sunDir: ENV.sky.dir, quality: cfg.q, target: g.target });
   g.boat = new THREE.Group(); g.tilt = new THREE.Group(); g.boat.add(g.tilt); scene.add(g.boat);
-  g.rib = isRib(boat);
-  g.model = g.rib ? createRibModel(boat, { dynamic: true }) : createBoatModel(boat, { hull: 0xf8f8f4, accent: 0xe8573a, dynamic: true, twin: cfg.rud === 2 || boat.loa >= 12 });
+  g.rib = isRib(boat); g.cat = isCat(boat); g.cg = g.cat ? catGeom(boat) : null;
+  g.model = g.rib ? createRibModel(boat, { dynamic: true }) : g.cat ? createCatModel(boat, { hull: 0xf8f8f4, accent: 0xe8573a, dynamic: true }) : createBoatModel(boat, { hull: 0xf8f8f4, accent: 0xe8573a, dynamic: true, twin: cfg.rud === 2 || boat.loa >= 12 });
   g.tilt.add(g.model);
   g.fenders = createFenders(g.model, boat.loa); g.fc = FCFG[boat.id] ||= { out: false, slots: evenLayout() };
+  // HUD et aide selon le type : catamaran = deux manettes, pas de propulseur
+  $('ctl').classList.toggle('tw', g.cat); $('lever2').classList.toggle('hidden', !g.cat); $('btcol').classList.toggle('hidden', g.cat);
+  $('levlab').innerHTML = g.cat ? 'bâbord A Q · tribord E D' : 'manette ↑ ↓';
+  $('keysline').innerHTML = g.cat ? '<kbd>←</kbd>/<kbd>→</kbd> roue · <kbd>A</kbd>/<kbd>Q</kbd> moteur bâbord · <kbd>E</kbd>/<kbd>D</kbd> tribord · <kbd>F</kbd> pare-battages' : `<kbd>←</kbd>/<kbd>→</kbd> roue · <kbd>Q</kbd>/<kbd>D</kbd> propulseur d'étrave · <kbd>F</kbd> pare-battages`;
+  $('help').innerHTML = g.cat ? HELP_CAT : HELP_MONO;
   G = g; buildFenderPanel(); resetRun(); PR.wait = 2; PR.acc = 0; PR.n = 0;   // l'image de construction est longue : ne pas la compter
   if (!preview) {
     $('tgtName').textContent = cfg.ex === 'Q' ? 'Exercice' : 'Place cible';
@@ -142,7 +152,7 @@ function resetRun() {
   g.s = createState(g.p, sp.x, sp.y, sp.h); g.s.lever = 0;
   applyFenders();
   // semi-rigide : léger et large -> mouvements plus vifs
-  g.float = new FloatMotion(boat.loa, boat.beam, g.rib ? { Th: 1.4, Tr: 2.2, Tp: 1.6, zeta: 0.3 } : { Th: 2.0 + 0.03 * boat.loa, Tr: 2.8 + 0.08 * boat.loa });
+  g.float = new FloatMotion(boat.loa, boat.beam, g.rib ? { Th: 1.4, Tr: 2.2, Tp: 1.6, zeta: 0.3 } : g.cat ? { Th: 1.8 + 0.03 * boat.loa, Tr: 2.0, Tp: 2.0 + 0.03 * boat.loa, zeta: 0.3 } : { Th: 2.0 + 0.03 * boat.loa, Tr: 2.8 + 0.08 * boat.loa });   // catamaran : roulis court et faible
   g.moorFloats = g.dyn.boats.map(b => new FloatMotion(b.boat.loa, b.boat.beam, { Th: 2.0 + 0.03 * b.boat.loa, Tr: 2.8 + 0.08 * b.boat.loa + Math.random() * 0.3 }));
   g.parkT = 0; g.parked = false; g.shake = 0; g.st = null;
   isoF.set(g.s.x, 0, g.s.y); chaseYaw = g.s.h;
@@ -253,8 +263,10 @@ function buildFenderPanel() {
   svg.setAttribute('viewBox', `${-W / 2} ${y0} ${W} ${H}`); svg.innerHTML = '';
   const el = (tag, at, parent = svg) => { const e = document.createElementNS(SVGNS, tag); for (const k in at) e.setAttribute(k, at[k]); parent.appendChild(e); return e; };
   const pts = ol.map(([x, w]) => `${w.toFixed(3)},${(-x).toFixed(3)}`), back = ol.slice().reverse().map(([x, w]) => `${(-w).toFixed(3)},${(-x).toFixed(3)}`);
-  el('polygon', { points: [...pts, ...back].join(' '), fill: 'rgba(255,255,255,.16)', stroke: 'rgba(255,255,255,.7)', 'stroke-width': 0.05 });
-  el('line', { x1: 0, y1: -L / 2 + 0.3, x2: 0, y2: L / 2 - 0.3, stroke: 'rgba(255,255,255,.18)', 'stroke-width': 0.03, 'stroke-dasharray': '0.2 0.2' });
+  const plan = g.model.userData.plan;
+  if (plan) plan.forEach(q => el('polygon', { points: q.pts.map(([z, x]) => `${z.toFixed(3)},${(-x).toFixed(3)}`).join(' '), fill: q.fill, stroke: 'rgba(255,255,255,.7)', 'stroke-width': 0.05, ...(q.dash ? { 'stroke-dasharray': '0.15 0.12', stroke: 'rgba(255,255,255,.4)' } : {}) }));
+  else el('polygon', { points: [...pts, ...back].join(' '), fill: 'rgba(255,255,255,.16)', stroke: 'rgba(255,255,255,.7)', 'stroke-width': 0.05 });
+  if (!plan) el('line', { x1: 0, y1: -L / 2 + 0.3, x2: 0, y2: L / 2 - 0.3, stroke: 'rgba(255,255,255,.18)', 'stroke-width': 0.03, 'stroke-dasharray': '0.2 0.2' });
   // zone accrochable
   for (const sg of [-1, 1]) el('line', { x1: sg * (B / 2 + 0.24), y1: -F_MAX * L, x2: sg * (B / 2 + 0.24), y2: -F_MIN * L, stroke: 'rgba(255,255,255,.12)', 'stroke-width': 0.42, 'stroke-linecap': 'round' });
   const t = (x, y, txt, anchor = 'middle') => { const e = el('text', { x, y, 'font-size': L * 0.045, fill: 'rgba(255,255,255,.65)', 'text-anchor': anchor, 'font-family': 'inherit' }); e.textContent = txt; };
@@ -330,10 +342,19 @@ function hud(wl) {
   $('gust').style.color = wl.gust > 0.45 ? '#ffd166' : '#9fd3ff';
   $('wrose').setAttribute('transform', `rotate(${COMP(wl.fromDeg - hc)})`); $('wapp').setAttribute('transform', `rotate(${appAng})`);
   $('wheel').setAttribute('transform', `rotate(${s.wheel})`); $('wdeg').textContent = Math.round(s.wheel) + '°'; $('rdeg').textContent = (s.rudder * 57.3).toFixed(0) + '°';
-  $('rlab').textContent = G.rib ? 'moteur' : 'safran';
-  $('lever').querySelector('i').style.top = (32 - s.lever * 32) + 'px';
-  $('gear').textContent = s.shiftT > 0 ? '…' : s.gear > 0 ? 'AV' : s.gear < 0 ? 'AR' : 'N';
-  $('rpm').textContent = Math.round(G.p.rpmMax * s.n / 10) * 10 + ' tr/min'; $('thr').textContent = s.gear && Math.abs(s.T) > 1 ? 'poussée ' + (Math.abs(s.T) / 1000).toFixed(1) + ' kN' : '';
+  $('rlab').textContent = G.rib ? 'moteur' : G.cat ? 'safrans' : 'safran';
+  const gl = e => e.shiftT > 0 ? '…' : e.gear > 0 ? 'AV' : e.gear < 0 ? 'AR' : 'N', rpm = e => Math.round(G.p.rpmMax * e.n / 10) * 10;
+  if (G.cat) {   // deux manettes : bâbord (rouge) | tribord (vert)
+    const [a, b] = s.eng;
+    $('lever').querySelector('i').style.top = (32 - a.lever * 32) + 'px'; $('lever2').querySelector('i').style.top = (32 - b.lever * 32) + 'px';
+    const up = keys.has('arrowup') || keys.has('arrowdown');
+    $('lever').classList.toggle('act', up || keys.has('a') || keys.has('q')); $('lever2').classList.toggle('act', up || keys.has('e') || keys.has('d'));
+    $('gear').textContent = gl(a) + ' · ' + gl(b); $('rpm').textContent = rpm(a) + ' · ' + rpm(b) + ' tr/min';
+    $('thr').textContent = (a.gear || b.gear) ? (a.T / 1000).toFixed(1) + ' · ' + (b.T / 1000).toFixed(1) + ' kN' : '';
+  } else {
+    $('lever').querySelector('i').style.top = (32 - s.lever * 32) + 'px';
+    $('gear').textContent = gl(s); $('rpm').textContent = rpm(s) + ' tr/min'; $('thr').textContent = s.gear && Math.abs(s.T) > 1 ? 'poussée ' + (Math.abs(s.T) / 1000).toFixed(1) + ' kN' : '';
+  }
   // propulseur d'étrave : flèche allumée = côté vers lequel l'étrave est poussée ; jauge = échauffement
   $('btl').classList.toggle('on', s.bt < -0.05); $('btr').classList.toggle('on', s.bt > 0.05);
   $('btheat').firstChild.style.width = Math.min(100, s.btHeat / G.p.btHeatMax * 100) + '%';
@@ -349,7 +370,9 @@ function frame() {
   const g = G;
   const run = !paused && !g.preview;
   if (run || g.preview) {
-    const inp = run ? { steer: (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0), thr: (keys.has('arrowup') ? 1 : 0) - (keys.has('arrowdown') ? 1 : 0), center: keys.has('c'), neutral: keys.has(' '), bow: (keys.has('d') ? 1 : 0) - (keys.has('q') ? 1 : 0) } : null;
+    const inp = run ? { steer: (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0), thr: (keys.has('arrowup') ? 1 : 0) - (keys.has('arrowdown') ? 1 : 0), center: keys.has('c'), neutral: keys.has(' '),
+      ...(g.cat ? { bow: 0, thrP: (keys.has('a') ? 1 : 0) - (keys.has('q') ? 1 : 0), thrS: (keys.has('e') ? 1 : 0) - (keys.has('d') ? 1 : 0) }   // catamaran : A/Q bâbord, E/D tribord
+        : { bow: (keys.has('d') ? 1 : 0) - (keys.has('q') ? 1 : 0) }) } : null;
     g.acc += dt;
     while (g.acc >= DT) {
       updateWind(g.wind, DT);
@@ -399,6 +422,9 @@ function syncScene(dt, run) {
   if (g.rib) { // carène planante : s'incline vers l'intérieur du virage, se cabre au déjaugeage puis s'aplatit
     heel = THREE.MathUtils.clamp(s.windFy / (p.m * 9.81 * 1.2) + 0.9 * s.u * s.r / 9.81, -0.3, 0.3);
     pitchExt = THREE.MathUtils.clamp(g.accel * 0.006, -0.03, 0.03) + 0.075 * Math.exp(-(((s.u - 5.5) / 2.6) ** 2)) + 0.03 * THREE.MathUtils.clamp(s.u / 12, 0, 1);
+  } else if (g.cat) { // catamaran : très raide à la gîte
+    heel = THREE.MathUtils.clamp(s.windFy / (p.m * 9.81 * 4) - 0.12 * s.u * s.r / 9.81, -0.04, 0.04);
+    pitchExt = THREE.MathUtils.clamp(g.accel * 0.01, -0.02, 0.02) + 0.002 * s.u;
   } else {
     heel = THREE.MathUtils.clamp(s.windFy / (p.m * 9.81 * 0.55) - 0.55 * s.u * s.r / 9.81, -0.3, 0.3);
     pitchExt = THREE.MathUtils.clamp(g.accel * 0.015, -0.035, 0.035) + 0.003 * s.u;
@@ -407,6 +433,7 @@ function syncScene(dt, run) {
   g.boat.position.set(s.x, f.z, s.y); g.boat.rotation.y = -s.h; g.tilt.rotation.set(f.r, 0, f.p);
   for (const wh of g.model.userData.wheels) wh.rotation.x = s.wheel * Math.PI / 180;
   if (g.model.userData.lever) g.model.userData.lever.rotation.z = -s.lever * 0.9;
+  if (s.eng && g.model.userData.levers) g.model.userData.levers.forEach((lv, i) => { lv.rotation.z = -s.eng[i].lever * 0.9; });
   const ud = g.model.userData;
   if (ud.outboard) { ud.outboard.rotation.y = s.rudder; ud.prop.rotation.x += (s.gear && s.shiftT <= 0 ? s.gear : 0) * s.n * dt * 60; }
   g.fenders.update(T, f.r);
@@ -416,7 +443,7 @@ function syncScene(dt, run) {
   const U = ENV.water.material.uniforms, th = w.cfg.fromDeg * Math.PI / 180, sp = Math.hypot(s.u, s.v);
   U.uT.value = T; U.uWindT.value.set(-Math.sin(th), Math.cos(th)); U.uAdv.value = w.t * w.cfg.kn * KN * 0.7; U.uGustAmp.value = w.cfg.gustPct / 100;
   U.uRough.value = 0.3 + Math.min(1.7, w.kn / 13); U.uLight.value = 1;
-  U.uBoat.value.set(s.x, s.y, c, sn); U.uBoatDim.value.set(L / 2, B / 2, sp);
+  U.uBoat.value.set(s.x, s.y, c, sn); U.uBoatDim.value.set(L / 2, g.cat ? g.cg.rh : B / 2, sp); U.uTwin.value = g.cat ? g.cg.d : 0;
   // écume : vague d'étrave, sillage, remous de l'hélice (vers l'avant en marche arrière)
   g.emitT -= dt;
   if (run && g.emitT <= 0) {
@@ -424,13 +451,18 @@ function syncScene(dt, run) {
     const vx = s.u * c - s.v * sn, vy = s.u * sn + s.v * c;
     if (sp > 0.25) {
       const se = Math.min(sp, 7), a = Math.min(0.55, se * 0.22), bowX = g.rib && sp > 4 ? 0.15 : 0.42;   // en planant, la gerbe part du milieu de la coque
-      for (const sg of [-1, 1]) { const bx = s.x + c * L * bowX - sn * sg * B * 0.18, by = s.y + sn * L * bowX + c * sg * B * 0.18;
-        foam.emit(T, bx, by, -sn * sg * se * 0.35 + vx * 0.2, c * sg * se * 0.35 + vy * 0.2, 0.5 + se * 0.25, 2.2, 3.5 + se, a); }
-      for (let k = 0; k < (sp > 7 ? 3 : 1); k++) foam.emit(T, s.x - c * L * 0.5 - vx * 0.045 * k + (Math.random() - 0.5) * B * 0.4, s.y - sn * L * 0.5 - vy * 0.045 * k + (Math.random() - 0.5) * B * 0.4, vx * 0.15, vy * 0.15, 0.8, 2.6, 6 + se * 0.5, a * 0.7);
+      const hz = g.cat ? [-g.cg.d, g.cg.d] : [0], hw = g.cat ? g.cg.rh * 0.6 : B * 0.18, ws = g.cat ? g.cg.rh * 1.2 : B * 0.4;   // catamaran : vague d'étrave et sillage par coque
+      for (const zc of hz) {
+        for (const sg of [-1, 1]) { const o = zc + sg * hw, bx = s.x + c * L * bowX - sn * o, by = s.y + sn * L * bowX + c * o;
+          foam.emit(T, bx, by, -sn * sg * se * 0.35 + vx * 0.2, c * sg * se * 0.35 + vy * 0.2, 0.5 + se * 0.25, 2.2, 3.5 + se, a); }
+        for (let k = 0; k < (sp > 7 ? 3 : 1); k++) { const o = zc + (Math.random() - 0.5) * ws;
+          foam.emit(T, s.x - c * L * 0.5 - vx * 0.045 * k - sn * o, s.y - sn * L * 0.5 - vy * 0.045 * k + c * o, vx * 0.15, vy * 0.15, 0.8, 2.6, 6 + se * 0.5, a * 0.7); }
+      }
     }
-    if (Math.abs(s.T) > 250) {   // remous de l'hélice / du hors-bord (orienté avec le moteur)
-      const k = Math.min(1, Math.abs(s.T) / (p.T0 || 4000)), dir = s.T > 0 ? -1 : 1, xp = p.xProp, d = g.rib ? s.rudder : 0;
-      const jx = Math.cos(s.h - d), jy = Math.sin(s.h - d), px = s.x + c * xp, py = s.y + sn * xp;
+    // remous de l'hélice / du hors-bord (orienté avec le moteur) ; catamaran : un par moteur
+    for (const [Tq, yo] of s.eng ? s.eng.map((e, i) => [e.T, p.engines[i].y]) : [[s.T, 0]]) if (Math.abs(Tq) > 250) {
+      const k = Math.min(1, Math.abs(Tq) / (p.T0 || 4000)), dir = Tq > 0 ? -1 : 1, xp = p.xProp, d = g.rib ? s.rudder : 0;
+      const jx = Math.cos(s.h - d), jy = Math.sin(s.h - d), px = s.x + c * xp - sn * yo, py = s.y + sn * xp + c * yo;
       foam.emit(T, px + (Math.random() - 0.5) * 0.5, py + (Math.random() - 0.5) * 0.5, jx * dir * (1 + 3 * k), jy * dir * (1 + 3 * k), 0.4 + 0.3 * k, 3, 2.2, 0.25 + 0.4 * k);
     }
     if (Math.abs(s.bt) > 0.2) {   // propulseur d'étrave : jet d'eau sortant du bord opposé à la poussée

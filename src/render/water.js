@@ -14,7 +14,7 @@ uniform vec2 uWindT; uniform float uAdv, uGustAmp, uRough;
 uniform vec3 uSunDir, uSunCol, uFogCol; uniform float uFogNear, uFogFar;
 uniform vec3 uDeep, uShallow; uniform float uLight;
 uniform sampler2D uShore; uniform vec4 uShoreRect;
-uniform vec4 uBoat; uniform vec3 uBoatDim;
+uniform vec4 uBoat; uniform vec3 uBoatDim; uniform float uTwin;
 varying vec4 vUv; varying vec3 vW;
 
 float gust(vec2 p){ float a = dot(p,uWindT) - uAdv; float b = -p.x*uWindT.y + p.y*uWindT.x;
@@ -56,6 +56,7 @@ void main(){
   float foam = max(edge*0.9, rip*0.45);
   // écume autour de la coque du joueur (plus forte à l'étrave et avec la vitesse)
   vec2 db = p - uBoat.xy; vec2 lc = vec2(dot(db, uBoat.zw), dot(db, vec2(-uBoat.w, uBoat.z)));
+  lc.y = abs(abs(lc.y) - uTwin);   // catamaran : distance à l'axe de la coque la plus proche (uTwin = 0 : monocoque)
   float hl = uBoatDim.x, hb = uBoatDim.y, spd = uBoatDim.z;
   float hw = hb*(lc.x > 0.0 ? max(0.02, 1.0 - pow(clamp(lc.x/hl,0.,1.), 2.2)) : 0.92);
   float ex = max(abs(lc.x) - hl, 0.0); float hd = (ex > 0.0) ? length(vec2(ex, max(abs(lc.y)-hw*0.6,0.))) : abs(lc.y) - hw;
@@ -79,7 +80,7 @@ export function createWater(quality, size) {
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uFogCol: { value: new THREE.Color() }, uFogNear: { value: 300 }, uFogFar: { value: 1800 },
       uDeep: { value: new THREE.Color() }, uShallow: { value: new THREE.Color() }, uLight: { value: 1 },
       uShore: { value: null }, uShoreRect: { value: new THREE.Vector4(0, 0, 1, 1) },
-      uBoat: { value: new THREE.Vector4(0, 0, 1, 0) }, uBoatDim: { value: new THREE.Vector3(5, 2, 0) },
+      uBoat: { value: new THREE.Vector4(0, 0, 1, 0) }, uBoatDim: { value: new THREE.Vector3(5, 2, 0) }, uTwin: { value: 0 },
     },
     vertexShader: VS, fragmentShader: FS,
   };

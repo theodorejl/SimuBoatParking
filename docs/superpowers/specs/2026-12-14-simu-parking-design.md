@@ -67,3 +67,13 @@ Choix :
   - hors-bord 3 fois plus puissant : 750 ch. La carène reste calée sur la référence 250 ch / 40 nd. La poussée statique suit P^(2/3), l'hélice est au pas adapté, et la vitesse max sort de l'équilibre poussée = résistance (≈ 60 nd). Le ralenti embrayé passe à ≈ 4,6 nd ;
   - sensibilité de la barre +80 % (`HELM_SENS`) : degrés de safran par degré de roue × 1,8, la butée de roue est réduite d'autant, et le suivi du safran est × 1,8 pour ne pas brider l'effet ;
   - touches inversées : ← / → pour la roue, Q / D pour le propulseur d'étrave.
+
+## v4 — navigation au large, catamarans
+
+Demande : étendre la carte pour naviguer plus loin hors du port (surtout en semi-rigide) ; ajouter des catamarans des mêmes tailles que les voiliers, sans propulseur, avec Q/A pour le moteur bâbord et D/E pour le moteur tribord.
+
+Choix :
+- Touches lues ainsi (AZERTY, A au-dessus de Q, E au-dessus de D) : A = bâbord avant, Q = bâbord arrière, E = tribord avant, D = tribord arrière. ↑ / ↓ manœuvrent les deux manettes ensemble, Espace met les deux au point mort, ← / → restent la roue.
+- Catamarans : 2 moteurs à ±0,39 B, chacun avec manette, inverseur, effet d'hélice (hélices tournant vers l'extérieur) ; un safran par coque dans le flux de son moteur ; pas de propulseur. Le pivot se fait moteurs opposés, barre du côté où l'on tourne (roue au centre, les safrans freinent la rotation : comportement conservé, il est réaliste). Valeurs typiques (Lagoon 40, Leopard 45, Lagoon 50) ; le 30 ft est extrapolé.
+- Carte : zone navigable d'environ 1,5 km × 1 km au sud du port, bordée d'un mur souple (sans choc compté, avec message d'alerte). Côtes rocheuses, cap, îlot au phare, roche balisée (cardinale sud) et chenal balisé sont des obstacles rectangulaires qui servent aussi de contours au décor. La collision de la digue est ramenée au pied de l'enrochement visible.
+- Rendu : le plan d'eau suit la caméra par pas de 50 m (vagues en coordonnées monde, pas de saut). L'écume de coque est plafonnée en largeur (à 60 nd, elle faisait une tache blanche). Catamaran : écume par coque, remous par moteur, deux manettes dans le HUD et dans le modèle 3D.

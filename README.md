@@ -1,6 +1,6 @@
 # Simu Parking Bateau
 
-Entraînement aux manœuvres de port sous moteur (5 voiliers et un semi-rigide), dans le navigateur.
+Entraînement aux manœuvres de port sous moteur (5 voiliers, 5 catamarans et un semi-rigide), dans le navigateur, avec une zone de navigation au large du port.
 La physique de manœuvre est réaliste. Le monde autour est vivant et réagit, dans l'esprit de bruno-simon.com.
 
 ## Lancer / arrêter
@@ -22,9 +22,11 @@ npm run build    # version statique dans dist/
 |---|---|
 | **← / →** | Roue à bâbord / tribord. La roue reste où on la laisse. |
 | **C** | Recentrer la roue |
-| **↑ / ↓** | Manette avant / arrière. Il faut passer par le point mort pour inverser. |
-| **Espace** | Point mort |
-| **Q / D** | Propulseur d'étrave : étrave vers bâbord / tribord (tous les bateaux) |
+| **↑ / ↓** | Manette avant / arrière. Il faut passer par le point mort pour inverser. Sur un catamaran : les deux manettes ensemble. |
+| **Espace** | Point mort (les deux moteurs sur un catamaran) |
+| **Q / D** | Propulseur d'étrave : étrave vers bâbord / tribord (voiliers et semi-rigide) |
+| **A / Q** | Catamaran : moteur bâbord avant / arrière |
+| **E / D** | Catamaran : moteur tribord avant / arrière |
 | **F** | Panneau des pare-battages : sortir, placer, rentrer (à tout moment) |
 | **1 – 9**, **V** | Changer de vue (transition douce) |
 | Souris (glisser) / molette | Regarder autour / zoom |
@@ -50,8 +52,9 @@ Les vues :
 ## Menu
 
 - **Bateau** : 5 voiliers de 30 à 50 ft, dont le Dufour 41, et un **semi-rigide de 10 m** avec un hors-bord de 750 ch.
+- **Catamaran** : 5 catamarans de croisière de 30 à 50 ft (mêmes longueurs que les voiliers), deux moteurs, sans propulseur.
 - **Hélice** : fixe ou repliable (voiliers).
-- **Safrans** : 1 ou 2. L'hélice reste toujours dans l'axe (voiliers).
+- **Safrans** : 1 ou 2. L'hélice reste toujours dans l'axe (voiliers). Sans objet sur un catamaran : un safran par coque, derrière son hélice.
 - **Vent** : direction, force, rafales, variation de direction.
 - **Exercice** : allée A, B, C, ou accostage au ponton visiteur.
 - **Heure** : matin, midi, fin d'après-midi, coucher.
@@ -61,6 +64,7 @@ Les vues :
 
 - **Bandeau central (bas)** : vent vrai et apparent, vitesse fond et dérive, cap et vitesse de giration.
 - **Coin bas droit** : roue (angle de barre et de safran, ou de moteur sur le semi-rigide), manette avec marche, régime et poussée, propulseur d'étrave (flèche allumée et jauge d'échauffement), état des pare-battages.
+- Sur un catamaran : deux manettes (bâbord rouge, tribord verte), marche, régime et poussée de chaque moteur. La manette qu'on actionne est soulignée. Pas de propulseur.
 - Sur un écran étroit, le bandeau central se décale vers la gauche pour ne jamais passer sous les commandes.
 
 ## Pare-battages (touche F)
@@ -106,6 +110,23 @@ Le modèle a 3 degrés de liberté (avance, dérive, lacet) et tourne à 120 Hz.
 - **Flotteurs** : un contact modéré est amorti et n'est pas compté comme un choc.
 - Valeurs typiques de la catégorie, pas celles d'un modèle mesuré.
 
+### Catamarans 30 à 50 ft, deux moteurs
+
+- **Deux moteurs indépendants**, un dans chaque coque, écartés de ±0,39 × la largeur. Chaque moteur a sa manette, son inverseur (passage au point mort obligatoire) et son effet d'hélice ; les hélices tournent vers l'extérieur.
+- **Un safran par coque**, chacun dans le flux de son hélice.
+- **Pas de propulseur d'étrave** : on manœuvre aux moteurs.
+- **Pivot sur place** : un moteur en avant, l'autre en arrière. Pour tourner vers tribord : bâbord avant (**A**) et tribord arrière (**D**), roue à tribord. Roue au centre, les safrans dans les flux d'hélice freinent la rotation ; barre du côté où l'on tourne, un 41 ft pivote à environ 10°/s en se déplaçant de 1 à 3 m.
+- **Fardage important** : au vent de travers, un catamaran dérive nettement plus qu'un voilier de même longueur (environ 12 m contre 8 m en 20 s par 20 nœuds pour le 41 ft).
+- **Faible gîte**, roulis court.
+- Valeurs typiques de la catégorie (Lagoon 40, Leopard 45, Lagoon 50 pour l'ordre de grandeur), pas celles d'un modèle mesuré. Les catamarans de croisière de 30 ft sont rares : le 30 ft est extrapolé.
+
+### Zone de navigation (`src/world/layout.js`)
+
+- Le port ouvre au sud sur une zone d'environ 1,5 km d'est en ouest et 1 km vers le large, surtout pour le semi-rigide.
+- Côtes rocheuses de part et d'autre du port, un cap à l'est, un îlot avec un phare, une roche à fleur d'eau balisée par une cardinale sud, un chenal d'approche balisé (IALA A).
+- Côtes, cap, îlot et roche sont solides : un contact compte comme un choc (« Sur les rochers ! »).
+- Au bord de la zone, un mur souple arrête le bateau sans compter de choc ; un message prévient à l'approche.
+
 ### Vent (`src/physics/wind.js`)
 
 Les rafales forment un **champ qui se déplace avec le vent**. La même formule sert :
@@ -130,12 +151,13 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Rendu (`src/render/`, `src/world/scene.js`)
 
-- **Eau** : reflets réels distordus par les vagues, Fresnel, reflets du soleil. Écume et rides le long des pontons, calculées à partir d'un champ de distance pré-calculé. Écume d'étrave, sillage, remous d'hélice (vers l'avant en marche arrière).
+- **Eau** : reflets réels distordus par les vagues, Fresnel, reflets du soleil. Écume et rides le long des pontons, calculées à partir d'un champ de distance pré-calculé. Écume d'étrave, sillage, remous d'hélice (vers l'avant en marche arrière), par coque et par moteur sur un catamaran. Le plan d'eau suit la caméra, ce qui permet d'aller loin.
 - **Ciel** : dégradé stylisé. Lumière, brouillard et couleur de l'eau selon l'heure. Nuages qui dérivent avec le vent, sans reflet.
 - **Décor** :
   - pontons en bois, quais pavés ;
   - capitainerie, terrasses, village méditerranéen, collines, montagnes ;
   - phares d'entrée au balisage IALA A : rouge à bâbord en entrant ;
+  - au large : côtes rocheuses avec pins et villas, cap, îlot avec phare, roche et cardinale sud, chenal balisé ;
   - 70 000 brins d'herbe (22 000 en Économie) et palmiers qui ploient au vent ;
   - arbres en feuillage « billboard » ;
   - manches à air et drapeaux orientés par le vent **local** ;
@@ -145,10 +167,12 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 88 vérifications. Elles portent sur :
-- vitesse max des 6 bateaux ;
+`npm test` lance 137 vérifications. Elles portent sur :
+- vitesse max des 11 bateaux ;
+- catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
+- navigation au large : plein gaz dans 16 directions sans sortir de la zone, limite sans choc, cap et roche solides, sortie par le chenal ;
 - semi-rigide : vitesse (750 ch), ralenti, pivot au moteur, dérive au vent, pas de traversée de catway ni de voisin jusqu'à 55 nœuds ;
-- propulseur d'étrave (les 6 bateaux), manette +30 %, barre +50 % en réactivité et +80 % en sensibilité (mesurées dans la simulation) ;
+- propulseur d'étrave (voiliers et semi-rigide), manette +30 %, barre +50 % en réactivité et +80 % en sensibilité (mesurées dans la simulation) ;
 - pare-battages : pas de choc compté, coque tenue écartée du ponton, mauvais bord, 4 + 4 à l'activation ;
 - effet d'hélice ;
 - 1 safran contre 2 ;
@@ -163,20 +187,21 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 | Fichier | Rôle |
 |---|---|
-| `src/physics/boats.js` | 5 voiliers et le semi-rigide, paramètres (valeurs typiques de la classe, pas constructeur) |
+| `src/physics/boats.js` | 5 voiliers, 5 catamarans et le semi-rigide, paramètres (valeurs typiques de la classe, pas constructeur) |
 | `src/physics/sim.js` | Bateau du joueur et collisions |
 | `src/physics/wind.js` | Vent et rafales |
 | `src/physics/wave.js` | Clapot |
 | `src/physics/dynamics.js` | Monde dynamique |
-| `src/world/layout.js` | Plan du port, places dimensionnées selon le bateau choisi |
+| `src/world/layout.js` | Plan du port (places dimensionnées selon le bateau choisi) et zone de navigation au large |
 | `src/world/scene.js` | Décor |
-| `src/render/*.js` | Ciel, eau, coques (`boatModel.js`, `ribModel.js`), pare-battages (`fenders.js`), écume, flottaison, post-traitement |
+| `src/render/*.js` | Ciel, eau, coques (`boatModel.js`, `ribModel.js`, `catModel.js`), pare-battages (`fenders.js`), écume, flottaison, post-traitement |
 | `src/main.js` | Boucle, caméras, HUD, menu |
 | `tests/*.mjs` | Tests de la physique |
 
 ## Sources
 
 - Dimensionnement des propulseurs d'étrave : gammes Side-Power / Sleipner SE40 à SE130 (fiches produit et brochure : https://defender.ca/assets/pdf/sleipner-side-power/sidepower_brochure.pdf).
+- Catamarans (ordres de grandeur : longueur, largeur, déplacement, motorisation) : Lagoon 40 (https://en.wikipedia.org/wiki/Lagoon_40, https://catamaranguru.com/wp-content/uploads/2018/03/lagoon-40-specifications-october-2018.pdf), Leopard 45 (https://www.boat-specs.com/sailing/sailboats/robertson-and-caine/leopard-45, https://www.leopardcatamarans.com/wp-content/uploads/2025/08/2025-Leopard-45-46-Comparison-Chart-NEW.pdf), Lagoon 50 (https://multihulls-world.com/technical-specifications/lagoon-catamarans/lagoon-50).
 - Semi-rigides de 10 m en mono-moteur : essais publiés (powerboatandrib.com, boattest.com). Aucun essai exact d'un 10 m avec un seul 250 ch n'a été trouvé : les ~40 nœuds de référence sont une valeur typique, et les ~60 nœuds à 750 ch en sont déduits par le calcul.
 
 ## Sources d'inspiration
