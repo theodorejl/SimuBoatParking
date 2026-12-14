@@ -1,4 +1,4 @@
-import { BOATS, makeParams, KN } from '../src/physics/boats.js';
+import { BOATS, SAILBOATS, makeParams, KN } from '../src/physics/boats.js';
 import { createState, stepSim } from '../src/physics/sim.js';
 const dt = 1 / 120, calm = { x: 0, y: 0 };
 const deg = r => r * 180 / Math.PI;
@@ -28,8 +28,8 @@ const burst = (rud) => run(d41, { rudders: rud }, 0.9, t => ({}), calm, s => { s
 const a = burst(1), b = burst(2);
 ok('1 safran : giration au coup de gaz', a.h > 0.008, 'cap ' + deg(a.h).toFixed(1) + '° (r=' + deg(a.r).toFixed(1) + '°/s)');
 ok('2 safrans : peu de giration à 0 nd', Math.abs(b.h) < a.h * 0.33, 'cap ' + deg(b.h).toFixed(1) + '° vs ' + deg(a.h).toFixed(1));
-// 4. cercle d'évolution à plein régime, barre à fond
-for (const b of BOATS) {
+// 4. cercle d'évolution à plein régime, barre à fond (voiliers ; semi-rigide : tests/rib.test.mjs)
+for (const b of SAILBOATS) {
   const p = makeParams(b, {}), s = createState(p, 0, 0, 0); s.lever = 1; s.u = b.vmaxKn * KN; s.wheel = 330; s.rudder = 35 * Math.PI / 180;
   let minx = 0, maxx = 0, miny = 0, maxy = 0;
   for (let t = 0; t < 40; t += dt) { stepSim(s, p, { }, calm, [], dt); if (t > 12) { minx = Math.min(minx, s.x); maxx = Math.max(maxx, s.x); miny = Math.min(miny, s.y); maxy = Math.max(maxy, s.y); } }

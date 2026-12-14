@@ -1,6 +1,6 @@
 // Géométrie de la marina (données pures, partagées par la physique et le rendu).
 // Repère : X est, Y sud (le nord est en haut de la carte, Y=0 au nord).
-import { BOATS } from '../physics/boats.js';
+import { BOATS, SAILBOATS } from '../physics/boats.js';
 
 export const WORLD = { x0: 0, y0: 0, x1: 180, y1: 175 };
 const FW = 0.5; // largeur d'un catway
@@ -20,8 +20,8 @@ export function buildLayout(seed = 7, player = BOATS[2]) {
   const obstacles = [], spines = [], fingers = [], berths = [], fairways = [];
   let x = 8.8;
   const ob = (x0, y0, x1, y1, kind) => obstacles.push({ x0, y0, x1, y1, kind });
-  const pi = BOATS.indexOf(player);
-  const near = BOATS.filter((_, i) => Math.abs(i - pi) <= 1);
+  // voisins : des voiliers de longueur proche de celle du bateau du joueur (aussi quand il pilote le semi-rigide)
+  const near = SAILBOATS.filter(b => Math.abs(b.loa - player.loa) <= 2.0);
   const yEnd = Y_BERTH0 + Math.max(...FAIRWAYS.map(f => f.n * (player.beam + f.margin + FW))) + 4;
 
   for (let i = 0; i <= FAIRWAYS.length; i++) {

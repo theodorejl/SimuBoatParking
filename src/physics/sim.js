@@ -3,13 +3,18 @@
 // r > 0 = le bateau tourne vers tribord. Corps : x avant, y tribord.
 import { RHO_W, RHO_A } from './boats.js';
 
+export const LEVER_RATE = 0.52;   // course de la manette par seconde (0,4 auparavant : +30 % de réactivité)
+export const FENDER = 0.18;       // épaisseur d'un pare-battage gonflé (m) : écarte la coque du ponton
+
 export function createState(p, x, y, h) {
   return {
     x, y, h, u: 0, v: 0, r: 0,
     wheel: 0, rudder: 0, lever: 0, blockDir: 0, steerHold: 0,
-    n: 0.3, gear: 0, shiftT: 0, open: p.prop === 'fixed' ? 1 : 0.5,
+    n: p.nIdle ?? 0.3, gear: 0, shiftT: 0, open: p.prop === 'fixed' ? 1 : 0.5,
     T: 0, rudFy: 0, windFy: 0, windFx: 0,
-    inContact: new Set(), events: [], hits: 0, maxImpact: 0, contactNow: false,
+    bt: 0, btF: 0, btHeat: 0, btCut: false,           // propulseur d'étrave : consigne réelle -1..1, force, échauffement
+    fenders: [],                                      // pare-battages sortis : [{ side: ±1, x: position le long de la coque }]
+    inContact: new Set(), cN: new Map(), events: [], hits: 0, maxImpact: 0, contactNow: false,
   };
 }
 
@@ -25,7 +30,7 @@ function CL(alpha, rev) {
 function rudderForces(s, p, T, out) {
   let Fx = 0, Fy = 0, N = 0;
   const uu = Math.max(s.u, 0);
-  const dv = T > 0 ? p.washK * (Math.sqrt(uu * uu + 2 * T / (RHO_W * p.Ad)) - uu) : 0;
+  const dv = T > 0 && p.washK > 0 ? p.washK * (Math.sqrt(uu * uu + 2 * T / (RHO_W * p.Ad)) - uu) : 0;
   for (const rd of p.rudders) {
     const up = s.u - s.r * rd.y, vq = s.v + s.r * rd.x;
     const flow = fw => {
@@ -65,8 +70,11 @@ function hullForces(s, p, out, gearNeutral) {
     const f = -ws[i] * (p.Cq * Math.abs(vi) * vi + p.Kl * (0.4 + cu) * vi);
     Fy += f; N += xs[i] * f;
   }
-  const extra = (gearNeutral && p.prop === 'fixed') ? 0.1 : 0;
-  out.Fx += -(p.Cx * (1 + extra)) * s.u * cu - p.Rlin * s.u;
+  if (p.resist) out.Fx += -p.resist(s.u);                    // carène planante (semi-rigide)
+  else {
+    const extra = (gearNeutral && p.prop === 'fixed') ? 0.1 : 0;
+    out.Fx += -(p.Cx * (1 + extra)) * s.u * cu - p.Rlin * s.u;
+  }
   out.Fy += Fy; out.N += N;
 }
 
@@ -75,11 +83,12 @@ function propForces(s, p, out) {
   const l = s.lever, al = Math.abs(l);
   const want = al < 0.05 ? 0 : sgn(l);
   if (want !== s.gear) {
-    if (s.gear !== 0) { s.gear = 0; s.shiftT = 0.7; }
+    if (s.gear !== 0) { s.gear = 0; s.shiftT = p.shiftTime ?? 0.7; }
     else if (s.shiftT <= 0) s.gear = want;
   }
-  const nTarget = 0.3 + 0.7 * (al < 0.05 ? 0 : al);
-  const rate = nTarget > s.n ? 1 / 1.4 : 1 / 0.9;
+  const n0 = p.nIdle ?? 0.3;
+  const nTarget = n0 + (1 - n0) * (al < 0.05 ? 0 : al);
+  const rate = nTarget > s.n ? 1 / (p.spoolUp ?? 1.4) : 1 / (p.spoolDown ?? 0.9);
   s.n += clamp(nTarget - s.n, -rate * s.dt, rate * s.dt);
   // hélice repliable
   if (p.prop === 'folding') {
@@ -93,7 +102,12 @@ function propForces(s, p, out) {
     T = g * p.T0 * eff * s.n * s.n * f;
   }
   s.T = T;
-  out.Fx += T;
+  if (p.outboard) {
+    // hors-bord : la poussée suit l'orientation du moteur (barre à tribord -> poupe poussée vers bâbord en avant,
+    // vers tribord en arrière) — on gouverne aussi en marche arrière et à l'arrêt, dès qu'il y a de la poussée
+    const fy = -T * Math.sin(s.rudder);
+    out.Fx += T * Math.cos(s.rudder); out.Fy += fy; out.N += p.xProp * fy;
+  } else out.Fx += T;
   // effet d'hélice (transversal), fort en marche arrière et à faible vitesse d'eau
   if (T !== 0) {
     const fade = 1 / (1 + Math.pow(Math.abs(s.u) / 1.0, 2));
@@ -103,48 +117,95 @@ function propForces(s, p, out) {
   }
 }
 
+// Propulseur d'étrave électrique : ~0,3 s pour monter en régime, perd l'essentiel de son effet au-delà de 2–3 nd,
+// protection thermique (coupure après ~2 min 30 cumulées, réarmement une fois refroidi).
+function bowThrusterForces(s, p, want, out) {
+  if (s.btCut && s.btHeat < p.btHeatMax * 0.8) s.btCut = false;
+  const target = s.btCut ? 0 : want;
+  s.bt += clamp(target - s.bt, -s.dt / 0.3, s.dt / 0.3);
+  const on = Math.abs(s.bt) > 0.05;
+  s.btHeat = on ? s.btHeat + s.dt * Math.abs(s.bt) : Math.max(0, s.btHeat - s.dt * 0.25);
+  if (s.btHeat > p.btHeatMax) s.btCut = true;
+  const eff = 1 / (1 + Math.pow(s.u / 1.2, 2));
+  const Fy = p.btT * s.bt * eff;
+  s.btF = Fy; out.Fy += Fy; out.N += p.btX * Fy;
+}
+
+// Demi-largeur de la coque à l'abscisse x : bordé lissé (interpolation des sommets des cercles de collision),
+// pas le festonnage entre cercles. 0 au-delà de l'étrave et du tableau.
+export function hullHalfBeam(p, x) {
+  const cs = p.circles;
+  if (x <= cs[0].x) return Math.max(0, cs[0].r - (cs[0].x - x));
+  for (let i = 1; i < cs.length; i++) if (x <= cs[i].x) {
+    const a = cs[i - 1], b = cs[i], t = (x - a.x) / (b.x - a.x);
+    return Math.abs(a.y) + a.r + t * (Math.abs(b.y) + b.r - Math.abs(a.y) - a.r);
+  }
+  const l = cs[cs.length - 1]; return Math.max(0, l.r - (x - l.x));
+}
+const FENDER_R = 0.11, FENDER_K = 60000;   // pare-battage vu de dessus (rayon) et raideur initiale à l'écrasement (N/m), progressive
+// un pare-battage se raidit fortement quand il est écrasé (air comprimé) : F = k·x·(1 + 4·(x / 0,6·épaisseur)²)
+const fenderSpring = pen => FENDER_K * pen * (1 + 4 * (pen / (0.6 * FENDER)) ** 2);
+// profondeur du centre au-delà de la face d'entrée (normale n) d'un rectangle
+function depthIn(o, px, py, nx, ny) {
+  if (Math.abs(nx) >= Math.abs(ny)) return nx < 0 ? px - o.x0 : o.x1 - px;
+  return ny < 0 ? py - o.y0 : o.y1 - py;
+}
+
+// Contacts : cercles de coque + pare-battages sortis (petits corps souples qui dépassent de la coque de FENDER).
+// Un pare-battage ne protège que là où il est : entre deux, ou à l'étrave, c'est la coque qui touche.
 function collide(s, p, obstacles, out, dyn) {
   const c = Math.cos(s.h), sn = Math.sin(s.h);
   const now = new Set();
   const kN = p.m * 70, ceff = 2 * 0.5 * Math.sqrt(kN * p.m / p.circles.length * 2);
   const vx = s.u * c - s.v * sn, vy = s.u * sn + s.v * c;
-  const apply = (ci, fwx, fwy) => {           // force monde appliquée au cercle ci du joueur
-    const cc = p.circles[ci], fxb = fwx * c + fwy * sn, fyb = -fwx * sn + fwy * c;
-    out.Fx += fxb; out.Fy += fyb; out.N += cc.x * fyb - cc.y * fxb;
+  const P = p.circles.map(cc => ({ bx: cc.x, by: cc.y, r: cc.r, fender: false }));
+  for (const f of s.fenders) { const hb = hullHalfBeam(p, f.x); if (hb > 0.3) P.push({ bx: f.x, by: f.side * (hb + FENDER - FENDER_R), r: FENDER_R, fender: true }); }
+  for (const C of P) {
+    const rx = C.bx * c - C.by * sn, ry = C.bx * sn + C.by * c;
+    C.px = s.x + rx; C.py = s.y + ry; C.vx = vx - s.r * ry; C.vy = vy + s.r * rx;
+  }
+  const apply = (C, fwx, fwy) => {            // force monde appliquée au point de contact C du joueur
+    const fxb = fwx * c + fwy * sn, fyb = -fwx * sn + fwy * c;
+    out.Fx += fxb; out.Fy += fyb; out.N += C.bx * fyb - C.by * fxb;
   };
-  const hit = (key, vn, kind, x, y) => {
+  const hit = (key, vn, kind, x, y, pr) => {
     now.add(key);
     if (!s.inContact.has(key) && vn < -0.12) {
-      s.events.push({ speed: -vn, kind, x, y });
+      s.events.push({ speed: -vn, kind, x, y, prot: pr });
       if (-vn > s.maxImpact) s.maxImpact = -vn;
-      if (-vn > 0.35) s.hits++;
+      if (pr !== 'pare-battage' && -vn > (pr ? 0.9 : 0.35)) s.hits++;   // les flotteurs d'un semi-rigide encaissent un contact modéré
     }
   };
-  const P = p.circles.map(cc => {
-    const rx = cc.x * c - cc.y * sn, ry = cc.x * sn + cc.y * c;
-    return { r: cc.r, px: s.x + rx, py: s.y + ry, vx: vx - s.r * ry, vy: vy + s.r * rx };
-  });
+  const cFend = 2 * 0.6 * Math.sqrt(FENDER_K * p.m * 0.25);
   // obstacles fixes (pontons, catways, quais, digue)
   for (let ci = 0; ci < P.length; ci++) {
-    const { r, px, py, vx: cvx, vy: cvy } = P[ci];
+    const C = P[ci], r = C.r, px = C.px, py = C.py, pr = C.fender ? 'pare-battage' : p.softHull ? 'flotteur' : null;
     for (let oi = 0; oi < obstacles.length; oi++) {
-      const o = obstacles[oi];
-      if (px < o.x0 - r || px > o.x1 + r || py < o.y0 - r || py > o.y1 + r) continue;
+      const o = obstacles[oi], key = oi * 32 + ci, n0 = s.cN.get(key);
+      if (!n0 && (px < o.x0 - r || px > o.x1 + r || py < o.y0 - r || py > o.y1 + r)) continue;
       const qx = clamp(px, o.x0, o.x1), qy = clamp(py, o.y0, o.y1);
       const dx = px - qx, dy = py - qy, d = Math.hypot(dx, dy);
-      let nx, ny, pen;
-      if (d > 1e-6) { nx = dx / d; ny = dy / d; pen = r - d; }
-      else { // centre à l'intérieur : sortir par la face la plus proche
+      let nx, ny, dist, flipped = false;
+      if (d > 1e-6) {
+        nx = dx / d; ny = dy / d; dist = d;
+        // traversée à grande vitesse : le centre est ressorti de l'autre côté -> on garde la face d'entrée
+        if (n0 && nx * n0[0] + ny * n0[1] < 0) { nx = n0[0]; ny = n0[1]; dist = -depthIn(o, px, py, nx, ny); flipped = true; }
+      } else if (n0) { nx = n0[0]; ny = n0[1]; dist = -depthIn(o, px, py, nx, ny); flipped = true; }
+      else { // centre à l'intérieur sans historique : sortir par la face la plus proche
         const dl = px - o.x0, dr = o.x1 - px, dt = py - o.y0, db = o.y1 - py, m = Math.min(dl, dr, dt, db);
         if (m === dl) { nx = -1; ny = 0; } else if (m === dr) { nx = 1; ny = 0; } else if (m === dt) { nx = 0; ny = -1; } else { nx = 0; ny = 1; }
-        pen = r + m;
+        dist = -m;
       }
+      const pen = r - dist;
       if (pen <= 0) continue;
-      const vn = cvx * nx + cvy * ny;
-      const Fn = Math.max(0, kN / p.circles.length * 2 * pen + (vn < 0 ? -vn * ceff : 0));
-      const vt = -cvx * ny + cvy * nx, Ft = -clamp(vt * 8000, -0.3 * Fn, 0.3 * Fn);
-      apply(ci, Fn * nx - Ft * ny, Fn * ny + Ft * nx);
-      hit(oi * 16 + ci, vn, o.kind || 'obstacle', px - nx * r, py - ny * r);
+      if (!flipped) s.cN.set(key, [nx, ny]);
+      const vn = C.vx * nx + C.vy * ny;
+      const Fn = C.fender
+        ? Math.max(0, fenderSpring(pen) + (vn < 0 ? -vn * cFend : 0))
+        : Math.max(0, kN / p.circles.length * 2 * (pr ? 0.3 : 1) * pen + (vn < 0 ? -vn * ceff * (pr ? 0.8 : 1) : 0));
+      const vt = -C.vx * ny + C.vy * nx, Ft = -clamp(vt * 8000, -0.3 * Fn, 0.3 * Fn);
+      apply(C, Fn * nx - Ft * ny, Fn * ny + Ft * nx);
+      hit(key, vn, o.kind || 'obstacle', px - nx * r, py - ny * r, pr);
     }
   }
   // corps dynamiques : bateaux amarrés (défenses) et bouées — action / réaction
@@ -152,7 +213,7 @@ function collide(s, p, obstacles, out, dyn) {
     const bodies = [...dyn.boats, ...dyn.buoys];
     for (let bi = 0; bi < bodies.length; bi++) {
       const b = bodies[bi], isBoat = b.kind === 'bateau';
-      const reach = p.L / 2 + (isBoat ? b.R : b.r) + 1;
+      const reach = p.L / 2 + (isBoat ? b.R : b.r) + 1.5;
       if ((b.x - s.x) ** 2 + (b.y - s.y) ** 2 > reach * reach) continue;
       const mB = isBoat ? b.p.m : b.m, mred = p.m * mB / (p.m + mB);
       const kF = isBoat ? 60000 : 20000, cF = 2 * 0.45 * Math.sqrt(kF * mred);
@@ -163,32 +224,42 @@ function collide(s, p, obstacles, out, dyn) {
         const bx = b.x + qx, by = b.y + qy, w = isBoat ? b.w : 0;
         const bvx = b.vx - w * qy, bvy = b.vy + w * qx;
         for (let ci = 0; ci < P.length; ci++) {
-          const C = P[ci], dx = C.px - bx, dy = C.py - by, d = Math.hypot(dx, dy), pen = C.r + q.r - d;
-          if (pen <= 0 || d < 1e-6) continue;
-          const nx = dx / d, ny = dy / d, rvx = C.vx - bvx, rvy = C.vy - bvy, vn = rvx * nx + rvy * ny;
-          const Fn = Math.max(0, kF * pen + (vn < 0 ? -vn * cF : 0));
+          const C = P[ci], key = 1e6 + bi * 1000 + cj * 32 + ci, n0 = s.cN.get(key);
+          const pr = C.fender ? 'pare-battage' : p.softHull ? 'flotteur' : null;
+          const dx = C.px - bx, dy = C.py - by, d = Math.hypot(dx, dy);
+          if (!n0 && d >= C.r + q.r) continue;
+          let nx, ny, dist, flipped = false;
+          if (d > 1e-6) { nx = dx / d; ny = dy / d; dist = d; } else if (n0) { nx = n0[0]; ny = n0[1]; dist = 0; } else continue;
+          if (n0 && nx * n0[0] + ny * n0[1] < 0) { nx = n0[0]; ny = n0[1]; dist = dx * nx + dy * ny; flipped = true; }
+          const pen = C.r + q.r - dist;
+          if (pen <= 0) continue;
+          if (!flipped) s.cN.set(key, [nx, ny]);
+          const rvx = C.vx - bvx, rvy = C.vy - bvy, vn = rvx * nx + rvy * ny;
+          const Fn = Math.max(0, (C.fender ? Math.min(kF * pen, fenderSpring(pen)) : kF * (pr ? 0.6 : 1) * pen) + (vn < 0 ? -vn * cF : 0));
           const vt = -rvx * ny + rvy * nx, Ft = -clamp(vt * 3000, -0.2 * Fn, 0.2 * Fn);
           const fwx = Fn * nx - Ft * ny, fwy = Fn * ny + Ft * nx;
-          apply(ci, fwx, fwy);
+          apply(C, fwx, fwy);
           b.fx -= fwx; b.fy -= fwy;
           if (isBoat) b.n += qx * (-fwy) - qy * (-fwx); else b.hitT = 1.2;
-          hit(1e6 + bi * 1000 + cj * 16 + ci, vn, isBoat ? 'bateau' : 'bouée', bx + nx * q.r, by + ny * q.r);
+          hit(key, vn, isBoat ? 'bateau' : 'bouée', bx + nx * q.r, by + ny * q.r, pr);
         }
       }
     }
   }
+  for (const k of s.cN.keys()) if (!now.has(k)) s.cN.delete(k);
   s.inContact = now; s.contactNow = now.size > 0;
 }
 
-// input: { steer: -1|0|1 (bâbord=-1/Q, tribord=+1/D), thr: -1|0|1 (haut=+1), center, neutral }
+// input: { steer: -1|0|1 (bâbord=-1/Q, tribord=+1/D), thr: -1|0|1 (haut=+1), center, neutral, bow: -1|0|1 (←/→) }
 export function stepSim(s, p, inp, wv, obstacles, dt, dyn) {
   s.dt = dt;
   // --- roue : tourne tant que la touche est tenue, ne revient PAS au milieu ---
-  if (inp.steer) { s.steerHold += dt; const rate = 45 + 90 * Math.min(s.steerHold / 1.5, 1); s.wheel = clamp(s.wheel + inp.steer * rate * dt, -p.wheelLock, p.wheelLock); }
+  const wr = p.wheelLock / 330;   // direction plus démultipliée (semi-rigide) : la roue tourne plus vite en degrés
+  if (inp.steer) { s.steerHold += dt; const rate = (45 + 90 * Math.min(s.steerHold / 1.5, 1)) * wr; s.wheel = clamp(s.wheel + inp.steer * rate * dt, -p.wheelLock, p.wheelLock); }
   else s.steerHold = 0;
   if (inp.center) s.wheel = 0;
   const rt = s.wheel / p.wheelLock * p.rudderMax * Math.PI / 180;
-  const rmax = 12 * Math.PI / 180 * dt;
+  const rmax = (p.rudderRate ?? 12) * Math.PI / 180 * dt;
   s.rudder += clamp(rt - s.rudder, -rmax, rmax);
   // --- manette : butée au point mort lors du changement de sens ---
   if (inp.neutral) { s.lever = 0; s.blockDir = 0; }
@@ -196,7 +267,7 @@ export function stepSim(s, p, inp, wv, obstacles, dt, dyn) {
     if (s.blockDir === inp.thr) { /* il faut relâcher puis réappuyer */ }
     else {
       const prev = s.lever;
-      s.lever = clamp(s.lever + inp.thr * 0.4 * dt, -1, 1);
+      s.lever = clamp(s.lever + inp.thr * LEVER_RATE * dt, -1, 1);
       if (prev * s.lever < 0) { s.lever = 0; s.blockDir = inp.thr; }
     }
   } else s.blockDir = 0;
@@ -204,6 +275,7 @@ export function stepSim(s, p, inp, wv, obstacles, dt, dyn) {
 
   const out = { Fx: 0, Fy: 0, N: 0 };
   propForces(s, p, out);
+  bowThrusterForces(s, p, inp.bow || 0, out);
   hullForces(s, p, out, s.gear === 0);
   rudderForces(s, p, s.T, out);
   windForces(s, p, wv, out);

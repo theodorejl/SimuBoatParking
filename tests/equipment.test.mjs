@@ -1,0 +1,36 @@
+// Propulseur d'étrave (tous les bateaux), manette (+30 %), pare-battages.
+import { BOATS, makeParams, KN } from '../src/physics/boats.js';
+import { createState, stepSim, LEVER_RATE, FENDER } from '../src/physics/sim.js';
+const dt = 1 / 120, calm = { x: 0, y: 0 }, deg = r => r * 180 / Math.PI;
+let fail = 0; const ok = (n, c, i) => { console.log((c ? 'OK   ' : 'FAIL ') + n + ' ' + i); if (!c) fail++; };
+const run = (boat, secs, setup, inp = () => ({}), obs = []) => { const p = makeParams(boat, {}), s = createState(p, 0, 0, 0); setup && setup(s); for (let t = 0; t < secs; t += dt) stepSim(s, p, inp(t, s), calm, obs, dt); return s; };
+
+ok('manette +30 %', Math.abs(LEVER_RATE - 0.52) < 1e-9, LEVER_RATE + ' /s (0,4 avant)');
+for (const b of BOATS) {
+  const l = run(b, 10, null, () => ({ bow: -1 })), r = run(b, 10, null, () => ({ bow: 1 })), z = run(b, 10, null, () => ({}));
+  ok('propulseur ← ' + b.name, deg(l.h) < -8, 'cap ' + deg(l.h).toFixed(1) + '° en 10 s');
+  ok('propulseur → ' + b.name, deg(r.h) > 8 && Math.abs(deg(z.h)) < 0.01, 'cap ' + deg(r.h).toFixed(1) + '° (sans commande ' + deg(z.h).toFixed(3) + '°)');
+}
+{ const b = BOATS[2], p = makeParams(b, {});
+  const f0 = run(b, 1, null, () => ({ bow: 1 })).btF, f5 = run(b, 1, s => { s.u = 5 * KN; }, (t, s) => { s.u = 5 * KN; return { bow: 1 }; }).btF;
+  ok('propulseur inefficace à 5 nd', Math.abs(f5) < 0.25 * Math.abs(f0), (f5 / f0 * 100).toFixed(0) + ' % de la poussée à l\'arrêt');
+  const h = run(b, 170, null, () => ({ bow: 1 })); ok('coupure thermique', h.btCut, 'après 170 s en continu');
+}
+// pare-battages : accostage latéral à 0,5 m/s contre un ponton, puis plaqué 20 s par 20 nd de vent de travers
+{ const b = BOATS[2], pont = [{ x0: -10, x1: 10, y0: 3, y1: 5, kind: 'ponton' }];   // ponton sur tribord (y > 0)
+  const go = fenders => { const p = makeParams(b, {}), s = createState(p, 0, 3 - b.beam / 2 - 0.4, 0); s.v = 0.5;
+    if (fenders) s.fenders = fenders;
+    let gap = 9, held = 9; const wind = { x: 0, y: 20 * KN };
+    for (let t = 0; t < 20; t += dt) { stepSim(s, p, {}, t < 3 ? calm : wind, pont, dt);
+      const c = Math.cos(s.h), sn = Math.sin(s.h);
+      for (const q of p.circles) { const g = 3 - (s.y + q.x * sn + q.y * c + q.r); gap = Math.min(gap, g); if (t > 15) held = Math.min(held, g); } }
+    return { hits: s.hits, gap, held }; };
+  const four = [-0.3, -0.1, 0.1, 0.3].map(f => ({ side: 1, x: f * b.loa }));
+  const a = go(four), n = go(null), w = go([-0.3, 0.3].map(f => ({ side: -1, x: f * b.loa })));
+  ok('pare-battages : pas de choc compté', a.hits === 0, 'chocs ' + a.hits + ' (sans : ' + n.hits + ')');
+  ok('sans pare-battages : choc compté', n.hits >= 1, 'chocs ' + n.hits);
+  ok('pare-battages : coque jamais au contact', a.gap > 0, 'écart mini ' + (a.gap * 100).toFixed(1) + ' cm');
+  ok('pare-battages : plaqué par 20 nd, coque écartée', a.held > 0.08, 'écart ' + (a.held * 100).toFixed(0) + ' cm (épaisseur ' + FENDER * 100 + ' cm)');
+  ok('sans pare-battages : coque au contact', n.gap < 0.01, 'écart mini ' + (n.gap * 100).toFixed(0) + ' cm');
+  ok('pare-battages du mauvais bord : choc', w.hits >= 1, 'chocs ' + w.hits); }
+process.exit(fail ? 1 : 0);
