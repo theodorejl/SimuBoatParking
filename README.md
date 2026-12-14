@@ -56,8 +56,8 @@ Les vues :
 - **Hélice** : fixe ou repliable (voiliers).
 - **Safrans** : 1 ou 2. L'hélice reste toujours dans l'axe (voiliers). Sans objet sur un catamaran : un safran par coque, derrière son hélice.
 - **Vent** : direction, force, rafales, variation de direction.
-- **Exercice** : allée A, B, C, ou accostage au ponton visiteur.
-- **Heure** : matin, midi, fin d'après-midi, coucher.
+- **Exercice** : allée A, B, C, accostage au ponton visiteur, ou **homme à la mer**.
+- **Heure** : matin, midi, fin d'après-midi, coucher, nuit.
 - **Graphismes** : Haute ou Économie.
 
 ## Écran de jeu
@@ -126,7 +126,17 @@ Le modèle a 3 degrés de liberté (avance, dérive, lacet) et tourne à 120 Hz.
 - Le port ouvre au sud sur une zone d'environ 1,5 km d'est en ouest et 1 km vers le large, surtout pour le semi-rigide.
 - Côtes rocheuses de part et d'autre du port, un cap à l'est, un îlot avec un phare, une roche à fleur d'eau balisée par une cardinale sud, un chenal d'approche balisé (IALA A).
 - Côtes, cap, îlot et roche sont solides : un contact compte comme un choc (« Sur les rochers ! »).
-- Au bord de la zone, un mur souple arrête le bateau sans compter de choc ; un message prévient à l'approche.
+- Au bord de la zone, un frein progressif arrête le bateau sans choc ni rebond ; un message prévient dès que le freinage commence.
+
+### Exercice « homme à la mer » (`src/physics/mob.js`)
+
+- Départ au large, devant l'entrée du port, étrave vers le large (entre le port et l'îlot). Consigne : accélérer et attendre.
+- Après **5 s de marche avant** (manette à plus de 20 %), un équipier tombe à l'eau à l'arrière, d'un côté au hasard. Le chrono démarre.
+- La personne dérive sous le vent à environ 1,5 % de la vitesse du vent (gilet gonflé). Le bateau dérive plus vite qu'elle : le côté par lequel on revient compte.
+- Le panneau en haut à gauche donne le chrono, la distance et le relèvement (« 30° tribord », « droit derrière »). Une étiquette « MOB » reste visible de loin. La nuit, le feu à éclats du gilet clignote.
+- **Récupérée** quand elle est le long du bord (à moins de 2 m de la coque), bateau presque arrêté (moins de 1 nœud), **moteur au point mort**, pendant 2 s.
+- **Échec** si une hélice embrayée passe à moins de 3 m d'elle (avertissement à 7 m), ou si la coque la percute à plus de 1 nœud. Les 3 premières secondes après la chute ne comptent pas pour l'hélice : le bateau s'éloigne.
+- Vue 8 : ce que voit la personne dans l'eau, les yeux à 40 cm de la surface. R recommence.
 
 ### Vent (`src/physics/wind.js`)
 
@@ -168,12 +178,13 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 137 vérifications. Elles portent sur :
+`npm test` lance 159 vérifications. Elles portent sur :
 - vitesse max des 11 bateaux ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
 - navigation au large : plein gaz dans 16 directions sans sortir de la zone, limite sans choc, cap et roche solides, sortie par le chenal ;
-- semi-rigide : vitesse (750 ch), ralenti, pivot au moteur, dérive au vent, pas de traversée de catway ni de voisin jusqu'à 120 nœuds ; arrêt au bord de la zone depuis 120 nœuds sans rebond ;
-- propulseur d'étrave (voiliers et semi-rigide), manette +30 %, barre +50 % en réactivité et +80 % en sensibilité (mesurées dans la simulation) ;
+- semi-rigide : vitesse (1500 ch, ~120 nœuds), ralenti, pivot au moteur, dérive au vent, pas de traversée de catway ni de voisin jusqu'à 120 nœuds ; arrêt au bord de la zone depuis 120 nœuds sans rebond ;
+- propulseur d'étrave (voiliers et semi-rigide), manette × 2 (1,04 /s), barre +50 % en réactivité et sensibilité × 3,6 (mesurées dans la simulation) ;
+- homme à la mer : chute après 5 s de marche avant (voilier, semi-rigide, catamaran), dérive au vent, récupération le long du bord au point mort, échecs hélice et coque ;
 - pare-battages : pas de choc compté, coque tenue écartée du ponton, mauvais bord, 4 + 4 à l'activation ;
 - effet d'hélice ;
 - 1 safran contre 2 ;
@@ -193,6 +204,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 | `src/physics/wind.js` | Vent et rafales |
 | `src/physics/wave.js` | Clapot |
 | `src/physics/dynamics.js` | Monde dynamique |
+| `src/physics/mob.js` | Exercice homme à la mer |
 | `src/world/layout.js` | Plan du port (places dimensionnées selon le bateau choisi) et zone de navigation au large |
 | `src/world/scene.js` | Décor |
 | `src/render/*.js` | Ciel, eau, coques (`boatModel.js`, `ribModel.js`, `catModel.js`), pare-battages (`fenders.js`), écume, flottaison, post-traitement |

@@ -16,6 +16,7 @@ import { createRibModel } from './render/ribModel.js';
 import { createCatModel } from './render/catModel.js';
 import { createFenders, evenLayout, presetLayout, fenderBodies, F_MIN, F_MAX } from './render/fenders.js';
 import { Sound } from './audio.js';
+import { createMob, stepMob, mobBearing, MOB } from './physics/mob.js';
 
 const $ = id => document.getElementById(id);
 const cfg = { boat: 2, prop: 'fixed', rud: 1, wdir: 200, wkn: 12, gust: 35, shift: 10, ex: 'B', tod: 'soir', q: 'haut' };
@@ -81,7 +82,7 @@ mk('boats', BOATS.filter(b => !isCat(b)).map(b => ({ ...b, v: BOATS.indexOf(b) }
 mk('cats', CATS.map(b => ({ ...b, v: BOATS.indexOf(b) })), 'boat', b => `<b>${b.name}</b><span>${b.ft} ft · ${b.loa} m<br>largeur ${b.beam} m · ${b.disp} kg<br>2 moteurs ~${b.hp} ch</span>`);
 mk('prop', [{ v: 'fixed', t: 'Fixe', d: 'Pleine efficacité en marche arrière, effet d\'hélice marqué.' }, { v: 'folding', t: 'Repliable', d: 'Marche arrière plus faible ; les pales mettent un instant à s\'ouvrir.' }], 'prop', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('rud', [{ v: 1, t: '1 safran', d: 'Dans le flux de l\'hélice : un coup de gaz fait tourner l\'arrière à l\'arrêt.' }, { v: 2, t: '2 safrans', d: 'De part et d\'autre de l\'hélice : pas de flux, peu d\'effet sans vitesse.' }], 'rud', o => `<b>${o.t}</b><span>${o.d}</span>`);
-mk('ex', [{ v: 'A', t: 'Allée A — large', d: 'Allée ≈ 2 longueurs de bateau, places avec 1,4 m de jeu total. Pour débuter.' }, { v: 'B', t: 'Allée B — moyenne', d: 'Allée ≈ 1,5 longueur, places avec 1,0 m de jeu.' }, { v: 'C', t: 'Allée C — étroite', d: 'Allée ≈ 1,25 longueur, places avec 0,7 m de jeu. Pour experts.' }, { v: 'Q', t: 'Ponton visiteur', d: 'Accostage le long du ponton, sans place.' }], 'ex', o => `<b>${o.t}</b><span>${o.d}</span>`);
+mk('ex', [{ v: 'A', t: 'Allée A — large', d: 'Allée ≈ 2 longueurs de bateau, places avec 1,4 m de jeu total. Pour débuter.' }, { v: 'B', t: 'Allée B — moyenne', d: 'Allée ≈ 1,5 longueur, places avec 1,0 m de jeu.' }, { v: 'C', t: 'Allée C — étroite', d: 'Allée ≈ 1,25 longueur, places avec 0,7 m de jeu. Pour experts.' }, { v: 'Q', t: 'Ponton visiteur', d: 'Accostage le long du ponton, sans place.' }, { v: 'M', t: 'Homme à la mer', d: 'Au large, devant le port : accélérez, un équipier tombe à l\'eau. Revenez le récupérer le long du bord, moteur au point mort.' }], 'ex', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('tod', Object.entries(TOD).map(([k, t]) => ({ v: k, t: t.n, d: { matin: 'Lumière rasante et fraîche.', midi: 'Soleil haut, ombres courtes.', soir: 'Lumière dorée, ombres longues.', coucher: 'Ciel orangé, lampadaires allumés.', nuit: 'Clair de lune, feux de navigation, phares à éclats, projecteur de pont.' }[k] })), 'tod', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('q', [{ v: 'haut', t: 'Haute', d: 'Reflets nets, halo lumineux, 70 000 brins d\'herbe.' }, { v: 'eco', t: 'Économie', d: 'Pour un ordinateur moins puissant.' }], 'q', o => `<b>${o.t}</b><span>${o.d}</span>`);
 [['wdir', 'wdir'], ['wkn_i', 'wkn'], ['wgust', 'gust'], ['wshift', 'shift']].forEach(([id, k]) => { $(id).oninput = e => { cfg[k] = +e.target.value; refreshMenu(); }; });
@@ -102,9 +103,10 @@ const VIEWS = [
   { id: 'iso', n: 'Maquette 3/4' },
 ];
 
-function say(t, ok) { const m = $('msg'); m.textContent = t; m.style.opacity = 1; m.style.borderColor = ok ? '#35e08a' : 'rgba(255,255,255,.14)'; msgT = ok ? 99999 : 3; }
+function say(t, ok, dur = ok ? 99999 : 3) { const m = $('msg'); m.textContent = t; m.style.opacity = 1; m.style.borderColor = ok ? '#35e08a' : 'rgba(255,255,255,.14)'; msgT = dur; }
 
 function pickTarget(g, ex) {
+  if (ex === 'M') return null;   // homme à la mer : pas de place
   if (ex === 'Q') return { ...g.layout.quayTarget, alongside: true };
   const free = g.layout.berths.filter(b => b.fairway === ex && b.free);
   const fit = free.filter(b => b.clear >= g.p.boat.beam + 0.5);
@@ -113,7 +115,7 @@ function pickTarget(g, ex) {
 }
 
 function disposeGame(g) {
-  g.world.dispose(); scene.remove(g.boat); g.fenders.dispose();
+  g.world.dispose(); scene.remove(g.boat, g.mobMesh); g.fenders.dispose(); g.mobMesh.userData.tag.material.map.dispose();
   if (g.shore) g.shore.tex.dispose();
 }
 
@@ -132,6 +134,7 @@ function newGame(preview = false) {
   g.rib = isRib(boat); g.cat = isCat(boat); g.cg = g.cat ? catGeom(boat) : null;
   g.model = g.rib ? createRibModel(boat, { dynamic: true }) : g.cat ? createCatModel(boat, { hull: 0xf8f8f4, accent: 0xe8573a, dynamic: true }) : createBoatModel(boat, { hull: 0xf8f8f4, accent: 0xe8573a, dynamic: true, twin: cfg.rud === 2 || boat.loa >= 12 });
   g.tilt.add(g.model);
+  g.mobMesh = makePerson(); scene.add(g.mobMesh);
   if (ENV.night) {   // projecteur de pont : éclaire l'eau et les pontons devant l'étrave (sans ombre portée)
     // posé devant l'étrave (rien du bateau dans le cône : pas d'éblouissement sur l'étai ou le balcon)
     const sp = new THREE.SpotLight(0xfff1dc, 450, 90, 0.4, 0.6, 1.4), Lh = boat.loa / 2, y = (g.model.userData.fb || 1) + 0.5;
@@ -145,8 +148,8 @@ function newGame(preview = false) {
   $('help').innerHTML = g.cat ? HELP_CAT : HELP_MONO;
   G = g; buildFenderPanel(); resetRun(); PR.wait = 2; PR.acc = 0; PR.n = 0;   // l'image de construction est longue : ne pas la compter
   if (!preview) {
-    $('tgtName').textContent = cfg.ex === 'Q' ? 'Exercice' : 'Place cible';
-    if (cfg.ex !== 'Q') say(`Place ${g.target.label} : ${(g.target.clear - boat.beam).toFixed(1)} m de jeu au total · allée ${g.layout.fairways.find(f => f.id === cfg.ex).fw.toFixed(0)} m`);
+    $('tgtName').textContent = cfg.ex === 'Q' || cfg.ex === 'M' ? 'Exercice' : 'Place cible';
+    if (cfg.ex !== 'Q' && cfg.ex !== 'M') say(`Place ${g.target.label} : ${(g.target.clear - boat.beam).toFixed(1)} m de jeu au total · allée ${g.layout.fairways.find(f => f.id === cfg.ex).fw.toFixed(0)} m`);
   }
 }
 // Remet le bateau au départ (même place, même port) ; voisins et bouées reprennent leur position.
@@ -154,8 +157,11 @@ function resetRun() {
   const g = G, boat = g.p.boat;
   g.wind = createWind({ fromDeg: cfg.wdir, kn: cfg.wkn, gustPct: cfg.gust, shiftDeg: cfg.shift }); updateWind(g.wind, 0.01);
   g.dyn = createDyn(g.layout);
-  const sp = cfg.ex === 'Q' ? { x: 78, y: 122, h: Math.PI } : g.layout.spawn(cfg.ex);
+  // homme à la mer : au large, devant l'entrée du port, étrave vers le large (sud), entre le port et l'îlot
+  const sp = cfg.ex === 'Q' ? { x: 78, y: 122, h: Math.PI } : cfg.ex === 'M' ? { x: (g.layout.gap[0] + g.layout.gap[1]) / 2, y: 260, h: Math.PI / 2 } : g.layout.spawn(cfg.ex);
   g.s = createState(g.p, sp.x, sp.y, sp.h); g.s.lever = 0;
+  g.mob = cfg.ex === 'M' ? createMob() : null; g.mobLast = '';
+  if (g.mob && !g.preview) say('Homme à la mer : accélérez cap au large (↑) et attendez — un équipier va tomber à l\'eau.', false, 99999);
   applyFenders();
   // semi-rigide : léger et large -> mouvements plus vifs
   g.float = new FloatMotion(boat.loa, boat.beam, g.rib ? { Th: 1.4, Tr: 2.2, Tp: 1.6, zeta: 0.3 } : g.cat ? { Th: 1.8 + 0.03 * boat.loa, Tr: 2.0, Tp: 2.0 + 0.03 * boat.loa, zeta: 0.3 } : { Th: 2.0 + 0.03 * boat.loa, Tr: 2.8 + 0.08 * boat.loa });   // catamaran : roulis court et faible
@@ -174,7 +180,7 @@ function setView(i, instant) {
   viewIdx = ((i % VIEWS.length) + VIEWS.length) % VIEWS.length; const v = VIEWS[viewIdx];
   lookYaw = 0; lookPitch = v.pitch || 0; zoom = 1;
   trans.k = instant ? 1 : 0; trans.pos.copy(camera.position); trans.quat.copy(camera.quaternion); trans.fov = camera.fov;
-  $('viewName').textContent = `${viewIdx + 1} · ${v.id === 'mast' && G && G.rib ? 'Haut du T-top' : v.n}`;
+  $('viewName').textContent = `${viewIdx + 1} · ${v.id === 'mast' && G && G.rib ? 'Haut du T-top' : v.id === 'dock' && G && G.mob ? 'Vue de la personne à l\'eau' : v.n}`;
 }
 function lookFrom(eye, target, up = UP) { camT.pos.copy(eye); M.lookAt(eye, target, up); camT.quat.setFromRotationMatrix(M); }
 
@@ -198,8 +204,13 @@ function cameras(dt) {
     lookFrom(V1.set(s.x, hh, s.y + 0.001), V2.set(s.x, 0, s.y), topNorth ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(Math.cos(s.h), 0, Math.sin(s.h))); camT.fov = 50;
   } else if (v.id === 'dock') {
     const t = G.target; let px, pz;
-    if (t.alongside) { px = t.x - 6; pz = 138.8; } else { px = t.tipX - t.dir * 3.5; pz = t.yc + (t.clear / 2 + 0.3); }
-    lookFrom(V1.set(px, 2.0, pz), V2.set(s.x, 1, s.y)); camT.fov = THREE.MathUtils.clamp(60 / zoom, 15, 90);
+    if (!t) {   // homme à la mer : vue de la personne dans l'eau (ou du musoir avant la chute)
+      const m = G.mob, inW = m && m.phase !== 'wait';
+      lookFrom(inW ? V1.set(m.x, waveHeight(G.ws, m.x, m.y, T) + 0.38, m.y) : V1.set(G.layout.gap[0] - 2, 9, 170), V2.set(s.x, 1, s.y));   // yeux à 40 cm de l'eau, au rythme du clapot
+    } else {
+      if (t.alongside) { px = t.x - 6; pz = 138.8; } else { px = t.tipX - t.dir * 3.5; pz = t.yc + (t.clear / 2 + 0.3); }
+      lookFrom(V1.set(px, 2.0, pz), V2.set(s.x, 1, s.y));
+    } camT.fov = THREE.MathUtils.clamp(60 / zoom, 15, 90);
   } else { // vue « maquette » 3/4 : angle fixe sur le monde, téléobjectif, suivi amorti avec anticipation
     const vx = s.u * Math.cos(s.h) - s.v * Math.sin(s.h), vy = s.u * Math.sin(s.h) + s.v * Math.cos(s.h);
     isoF.lerp(V2.set(s.x + vx * 1.5, 0.8, s.y + vy * 1.5), 1 - Math.exp(-dt * 2.5));
@@ -222,12 +233,13 @@ addEventListener('keydown', e => {
   keys.add(k);
   if (k === 'escape') { toggleMenu(); return; }
   if (paused || !G || G.preview) return;
+  if (k === ' ') G.neutralReq = true;   // un appui très bref (entre deux images) compte quand même
   const dg = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
   if (dg) setView(+dg[1] - 1);
   else if (k === 'v') setView(viewIdx + 1);
   else if (k === 't') topNorth = !topNorth;
-  else if (k === 'r') { resetRun(); say('Nouvelle tentative — même place'); }
-  else if (k === 'n' && cfg.ex !== 'Q') { G.target = pickTarget(G, cfg.ex); G.world.setTarget(G.target); updateTargetHUD(); G.parked = false; $('msg').style.opacity = 0; }
+  else if (k === 'r') { resetRun(); if (!G.mob) say('Nouvelle tentative — même place'); }
+  else if (k === 'n' && cfg.ex !== 'Q' && cfg.ex !== 'M') { G.target = pickTarget(G, cfg.ex); G.world.setTarget(G.target); updateTargetHUD(); G.parked = false; $('msg').style.opacity = 0; }
   else if (k === 'm') sound.toggle();
   else if (k === 'h') { showHelp = !showHelp; $('help').classList.toggle('hidden', !showHelp); if (showHelp) showFenders(false); }
   else if (k === 'f') showFenders($('fpanel').classList.contains('hidden'));
@@ -323,8 +335,18 @@ $('resume').onclick = () => { if (!G || G.preview) return; paused = false; $('me
 
 // ---------- HUD ----------
 const COMP = a => ((a % 360) + 360) % 360;
+const fmtT = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+function mobHUD() {
+  const m = G.mob; $('tgtLabel').textContent = 'Homme à la mer'; G.st = null;
+  if (m.phase === 'wait') { $('tgtInfo').innerHTML = 'accélérez cap au large<br>et attendez la chute…'; return; }
+  const b = mobBearing(m, G.s), a = Math.abs(b.rel), side = b.rel > 0 ? 'tribord' : 'bâbord';
+  const rel = a < 8 ? 'droit devant' : a > 172 ? 'droit derrière' : `${a.toFixed(0)}° ${side}` + (a > 100 ? ' (sur l\'arrière)' : '');
+  const res = m.result === 'saved' ? '<br><b style="color:#35e08a">récupéré</b> · [R] recommencer' : m.result ? '<br><b style="color:#ff8a7a">échec</b> · [R] recommencer' : '';
+  $('tgtInfo').innerHTML = `chrono <b>${fmtT(m.t)}</b> · distance ${b.dist < 10 ? b.dist.toFixed(1) : b.dist.toFixed(0)} m<br>relèvement ${rel}${res}`;
+}
 function updateTargetHUD() {
   if (!G || G.preview) return;
+  if (G.mob) { mobHUD(); return; }
   const st = parkingStatus(G.s, G.p, G.target);
   $('tgtLabel').textContent = G.target.label || G.target.id;
   if (!st) return;
@@ -376,13 +398,14 @@ function frame() {
   const g = G;
   const run = !paused && !g.preview;
   if (run || g.preview) {
-    const inp = run ? { steer: (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0), thr: (keys.has('arrowup') ? 1 : 0) - (keys.has('arrowdown') ? 1 : 0), center: keys.has('c'), neutral: keys.has(' '),
+    const inp = run ? { steer: (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0), thr: (keys.has('arrowup') ? 1 : 0) - (keys.has('arrowdown') ? 1 : 0), center: keys.has('c'), neutral: keys.has(' ') || !!g.neutralReq,
       ...(g.cat ? { bow: 0, thrP: (keys.has('a') ? 1 : 0) - (keys.has('q') ? 1 : 0), thrS: (keys.has('e') ? 1 : 0) - (keys.has('d') ? 1 : 0) }   // catamaran : A/Q bâbord, E/D tribord
         : { bow: (keys.has('d') ? 1 : 0) - (keys.has('q') ? 1 : 0) }) } : null;
-    g.acc += dt;
+    g.acc += dt; g.neutralReq = false;
     while (g.acc >= DT) {
       updateWind(g.wind, DT);
       if (run) stepSim(g.s, g.p, inp, windVector(windAt(g.wind, g.s.x, g.s.y)), g.layout.obstacles, DT, g.dyn);
+      if (run && g.mob) { const m = g.mob, e = stepMob(m, g.s, g.p, windVector(windAt(g.wind, m.phase === 'wait' ? g.s.x : m.x, m.phase === 'wait' ? g.s.y : m.y)), DT); if (e && e !== g.mobLast) mobEvent(e); g.mobLast = e; }
       stepDyn(g.dyn, g.wind, DT);
       g.acc -= DT;
     }
@@ -401,6 +424,39 @@ function frame() {
   }
   syncScene(dt, run);
   renderer.info.reset(); ENV.post.render(dt);
+}
+
+// ---------- homme à la mer ----------
+function mobEvent(e) {
+  const m = G.mob;
+  if (e === 'fall') {
+    splash.burst(T, m.x, 0.2, m.y, 46, 2.2); foam.emit(T, m.x, m.y, 0, 0, 1.2, 3, 4, 0.8); sound.splash(1.6);
+    say('🆘 Un homme à la mer ! Chrono lancé : revenez le récupérer.', false, 6);
+  } else if (e === 'warn') say('Hélice embrayée près de la personne — point mort !', false, 3);
+  else if (e === 'hold') say('Bateau arrêté le long de la personne… on la hisse à bord', false, MOB.holdS + 0.5);
+  else if (e === 'saved') say(`✅ Équipier récupéré en ${fmtT(m.t)} · [R] recommencer`, true);
+  else if (e === 'fail-prop') say('❌ Échec : hélice embrayée à moins de 3 m de la personne · [R] recommencer', false, 99999);
+  else if (e === 'fail-hit') say('❌ Échec : la coque a percuté la personne · [R] recommencer', false, 99999);
+}
+// la personne à l'eau : gilet orange gonflé, tête, un bras qui fait signe ; feu à éclats du gilet la nuit ; étiquette lisible de loin
+function makePerson() {
+  const g = new THREE.Group(), std = (c, e = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, emissive: c, emissiveIntensity: e });
+  const vest = std(0xff6a13, 0.15), skin = std(0xd9a47c), sleeve = std(0x23395b);
+  const add = (geo, mat, x, y, z, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.z = rz; g.add(m); return m; };
+  add(new THREE.CylinderGeometry(0.2, 0.25, 0.4, 14), vest, 0, -0.05, 0);
+  const collar = add(new THREE.TorusGeometry(0.15, 0.075, 8, 18), vest, 0, 0.17, 0); collar.rotation.x = Math.PI / 2;
+  add(new THREE.SphereGeometry(0.105, 14, 10), skin, 0, 0.32, 0);
+  const arm = new THREE.Group(); arm.position.set(0, 0.16, 0.2); g.add(arm);
+  const up = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.55, 8), sleeve); up.position.y = 0.27; arm.add(up);
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), skin); hand.position.y = 0.56; arm.add(hand);
+  const strobe = add(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0.12, 0.24, -0.1);
+  const c = document.createElement('canvas'); c.width = 160; c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = '#ff6a13'; x.beginPath(); x.roundRect(4, 6, 152, 52, 26); x.fill();
+  x.fillStyle = '#fff'; x.font = 'bold 30px "Avenir Next", system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('MOB', 80, 33);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthWrite: false, depthTest: false, sizeAttenuation: false, transparent: true }));
+  tag.scale.set(0.075, 0.03, 1); tag.position.y = 2.2; tag.layers.set(1); tag.renderOrder = 10; g.add(tag);
+  g.userData = { arm, strobe, tag }; g.visible = false; return g;
 }
 
 function impact(ev) {
@@ -443,6 +499,12 @@ function syncScene(dt, run) {
   const ud = g.model.userData;
   if (ud.outboard) { ud.outboard.rotation.y = s.rudder; ud.prop.rotation.x += (s.gear && s.shiftT <= 0 ? s.gear : 0) * s.n * dt * 60; }
   g.fenders.update(T, f.r);
+  // homme à la mer : flotte sur le clapot, fait signe ; étiquette « MOB » qui s'efface de près
+  { const m = g.mob, P = g.mobMesh, on = !!m && (m.phase === 'water' || (m.phase === 'done' && m.result !== 'saved'));
+    P.visible = on && !(VIEWS[viewIdx].id === 'dock' && m.phase !== 'wait');   // pas de corps devant la caméra quand on voit par ses yeux
+    if (on) { const z = waveHeight(g.ws, m.x, m.y, T); P.position.set(m.x, z - 0.04 + 0.03 * Math.sin(T * 1.9), m.y); P.rotation.y = Math.atan2(s.x - m.x, s.y - m.y);
+      P.userData.arm.rotation.x = -0.35 + 0.45 * Math.sin(T * 4.5); P.userData.strobe.visible = ENV.night && T % 1 < 0.12;
+      P.userData.tag.material.opacity = THREE.MathUtils.clamp((camera.position.distanceTo(P.position) - 10) / 15, 0, 1); } }
   // bateaux amarrés
   g.dyn.boats.forEach((b, i) => g.moorFloats[i].update(dt, g.ws, T, b.x, b.y, b.h, THREE.MathUtils.clamp((b.windFy || 0) / (b.p.m * 9.81 * 0.55), -0.25, 0.25), 0));
   // eau
