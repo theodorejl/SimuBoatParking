@@ -57,9 +57,19 @@ export function buildLayout(seed = 7, player = BOATS[2]) {
   ob(-30, -30, 260, 8, 'quai'); ob(-30, -30, 1.5, 220, 'quai'); const xEast = x + SPINE_W + 12; ob(xEast, -30, xEast + 40, 220, 'quai');
   // digue sud avec passage (entrée du port) — roches
   const gap = [78, 112];
-  ob(-30, 150, gap[0], 190, 'digue'); ob(gap[1], 150, 260, 190, 'digue');
-  // limites de la mer
-  ob(-30, 205, 260, 240, 'limite');
+  ob(-30, 150, gap[0], 168, 'digue'); ob(gap[1], 150, 260, 168, 'digue');   // jusqu'au pied de l'enrochement visible
+  // ---------- au large : côte de part et d'autre du port, cap, îlot au phare, roche balisée, limites de la zone ----------
+  // (rectangles alignés : ce sont aussi les contours du décor)
+  const sea = { x0: -700, x1: xEast + 700, y1: 1150 };
+  ob(-80, -30, -30, 230, 'côte'); ob(-30, 150, 1.5, 230, 'côte'); ob(xEast, -30, xEast + 80, 230, 'côte');   // terre autour du port
+  ob(sea.x0, -30, -80, 200, 'côte'); ob(xEast + 80, -30, sea.x1, 200, 'côte');                               // côte ouest / est
+  const mid = xEast / 2;
+  const cape = { x0: xEast + 300, y0: 195, x1: xEast + 420, y1: 430 };
+  const islet = { x0: mid + 120, y0: 720, x1: mid + 178, y1: 762 };
+  const rock = { x0: mid - 262, y0: 556, x1: mid - 250, y1: 566 };
+  ob(cape.x0, cape.y0, cape.x1, cape.y1, 'côte'); ob(islet.x0, islet.y0, islet.x1, islet.y1, 'côte'); ob(rock.x0, rock.y0, rock.x1, rock.y1, 'roche');
+  // bord de la zone de navigation (mur « doux », sans choc compté)
+  ob(sea.x0 - 60, 150, sea.x0, sea.y1 + 60, 'limite'); ob(sea.x1, 150, sea.x1 + 60, sea.y1 + 60, 'limite'); ob(sea.x0 - 60, sea.y1, sea.x1 + 60, sea.y1 + 60, 'limite');
 
   // bateaux amarrés : de taille voisine du bateau du joueur ; au moins 3 places libres par allée
   const moored = [];
@@ -96,9 +106,13 @@ export function buildLayout(seed = 7, player = BOATS[2]) {
   // bouées : têtes de pontons (jaunes) et chenal d'entrée (IALA A : rouge à bâbord en entrant, vert à tribord)
   const buoys = spines.map(sp => ({ x: (sp.x0 + sp.x1) / 2, y: sp.y1 + 7, type: 'jaune', r: 0.45 }));
   buoys.push({ x: gap[0] + 6, y: 145, type: 'rouge', r: 0.55 }, { x: gap[1] - 6, y: 145, type: 'verte', r: 0.55 });
+  // chenal d'approche (rouge à l'ouest = bâbord en entrant) et cardinale sud au sud de la roche
+  buoys.push({ x: gap[0] + 4, y: 232, type: 'rouge', r: 0.6, m: 300 }, { x: gap[1] - 4, y: 232, type: 'verte', r: 0.6, m: 300 },
+    { x: gap[0] - 2, y: 330, type: 'rouge', r: 0.6, m: 300 }, { x: gap[1] + 2, y: 330, type: 'verte', r: 0.6, m: 300 },
+    { x: (rock.x0 + rock.x1) / 2, y: rock.y1 + 40, type: 'cardinaleS', r: 0.8, m: 500 });
 
   const quayTarget = { id: 'Q', label: 'Ponton visiteur (accostage)', x: 46, y: 136.0, axis: 0, len: 13, wid: 4.4, alongside: true };
-  return { world: { ...WORLD, x1: xEast }, obstacles, spines, fingers, berths, fairways, visitor, moored, buoys, quayTarget, gap, spawn: (fid) => {
+  return { world: { ...WORLD, x1: xEast }, sea, cape, islet, rock, obstacles, spines, fingers, berths, fairways, visitor, moored, buoys, quayTarget, gap, spawn: (fid) => {
     const f = fairways.find(q => q.id === fid) || fairways[0];
     return { x: f.xc, y: 128, h: -Math.PI / 2 };
   } };

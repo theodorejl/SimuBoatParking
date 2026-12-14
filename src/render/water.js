@@ -59,7 +59,7 @@ void main(){
   float hl = uBoatDim.x, hb = uBoatDim.y, spd = uBoatDim.z;
   float hw = hb*(lc.x > 0.0 ? max(0.02, 1.0 - pow(clamp(lc.x/hl,0.,1.), 2.2)) : 0.92);
   float ex = max(abs(lc.x) - hl, 0.0); float hd = (ex > 0.0) ? length(vec2(ex, max(abs(lc.y)-hw*0.6,0.))) : abs(lc.y) - hw;
-  float ring = (1.0 - smoothstep(0.0, 0.18 + spd*0.35, hd)) * step(-0.05, hd);
+  float ring = (1.0 - smoothstep(0.0, 0.18 + min(spd, 4.0)*0.35, hd)) * step(-0.05, hd);   // largeur plafonnée (semi-rigide à 60 nd)
   float bowK = 0.25 + 0.75*smoothstep(-0.2*hl, hl, lc.x);
   foam = max(foam, ring * clamp(0.18 + spd*0.55*bowK, 0.0, 1.0) * (0.6 + 0.6*vnoise(p*3.0 + uT)));
   col = mix(col, vec3(0.93,0.97,1.0)*uLight*1.15, clamp(foam,0.,1.)*0.85);
@@ -97,7 +97,7 @@ export function setWaves(water, ws) {
 
 // Champ de distance (m, 0..12) aux obstacles fixes et aux coques amarrées, pour l'écume et la couleur près des bords.
 export function bakeShore(layout, res = 0.5) {
-  const x0 = -30, y0 = -20, x1 = layout.world.x1 + 30, y1 = 215, MAX = 12;
+  const x0 = -200, y0 = -20, x1 = layout.world.x1 + 200, y1 = 300, MAX = 12;   // port + côtes proches + entrée du chenal
   const nx = Math.ceil((x1 - x0) / res), ny = Math.ceil((y1 - y0) / res);
   const D = new Float32Array(nx * ny).fill(MAX);
   const rect = (rx0, ry0, rx1, ry1) => {

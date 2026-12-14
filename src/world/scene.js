@@ -213,6 +213,52 @@ export function buildWorld(scene, L, opts) {
   };
   tower(L.gap[0] - 4, 0xd1343a, 0xff4040); tower(L.gap[1] + 4, 0x2a9d4f, 0x40ff80);
 
+  // ---------- au large : côtes rocheuses, collines, pins, villas, cap, îlot au phare, roche ----------
+  // (les contours suivent les rectangles d'obstacles de layout.js : ce qu'on voit est ce qu'on touche)
+  if (L.sea) {
+    const SEA = L.sea, cp = L.cape, il = L.islet, rk = L.rock, FAR = 1600;   // au-delà de FAR : brouillard complet
+    const rockCol = () => new THREE.Color().setHSL(0.08 + R(0, 0.03), 0.07 + R(0, 0.07), 0.42 + R(-0.06, 0.12));
+    // enrochement naturel le long d'un bord ; (ix, iz) = un point côté terre : les blocs débordent d'au plus ~1,5 m dans l'eau
+    const rockLine = (x0, z0, x1, z1, ix, iz, step = 3.2) => {
+      const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / step));
+      let nx = -(z1 - z0) / len, nz = (x1 - x0) / len; if (nx * (ix - x0) + nz * (iz - z0) < 0) { nx = -nx; nz = -nz; }
+      for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+        for (const [off, sc] of [[0.4, 1], [2.6, 1.2]]) S.add(rockG, rockCol(), mat4(x + nx * off + R(-0.8, 0.8), R(-0.8, 0.9), z + nz * off + R(-0.8, 0.8), R(0, 3), R(0, 3), R(0, 3), R(1.3, 2.2) * sc, R(0.9, 2.0) * sc, R(1.3, 2.2) * sc)); }
+    };
+    // terre : côtes ouest et est (prolongent la terre du port jusque dans le brouillard), arrière-pays, cap
+    land(-FAR, -1000, -80, 200); land(X1 + 80, -1000, X1 + FAR, 200); land(-80, -1000, X1 + 80, -160); land(cp.x0, cp.y0, cp.x1, cp.y1);
+    topPlane(GRASS, -FAR, -160, -80, 197, 1.0, 1 / 6, 1 / 6); topPlane(GRASS, X1 + 80, -160, X1 + FAR, 197, 1.0, 1 / 6, 1 / 6);
+    topPlane(GRASS, cp.x0 + 3, cp.y0, cp.x1 - 3, cp.y1 - 3, 1.0, 1 / 6, 1 / 6);
+    rockLine(SEA.x0 - 300, 200, -80, 200, 0, 0); rockLine(-80, 200, -80, 230, -200, 0); rockLine(-80, 230, 1.5, 230, 0, 0); rockLine(1.5, 168, 1.5, 230, -50, 200);
+    rockLine(X1, 168, X1, 230, X1 + 50, 200); rockLine(X1, 230, X1 + 80, 230, X1, 0); rockLine(X1 + 80, 230, X1 + 80, 200, X1 + 200, 0);
+    rockLine(X1 + 80, 200, cp.x0, 200, X1, 0); rockLine(cp.x1, 200, SEA.x1 + 300, 200, X1, 0);
+    const cc = [(cp.x0 + cp.x1) / 2, (cp.y0 + cp.y1) / 2];
+    rockLine(cp.x0, 200, cp.x0, cp.y1, ...cc); rockLine(cp.x0, cp.y1, cp.x1, cp.y1, ...cc); rockLine(cp.x1, cp.y1, cp.x1, 200, ...cc);
+    // collines (en arrière de la côte), pins, villas
+    const side = (r = 0) => (Math.random() < 0.5 ? R(SEA.x0 - 200 + r, -90 - r) : R(X1 + 90 + r, SEA.x1 + 200 - r));
+    for (let i = 0; i < 18; i++) { const r = R(50, 95), hx = side(r), hz = R(-140, 60 - 0.76 * r);
+      FL.add(hillG, (x, y) => new THREE.Color().setHSL(0.2 + R(-0.03, 0.04), 0.35 + R(0, 0.15), 0.32 + Math.max(0, y) * 0.002 + R(0, 0.08)), mat4(hx, -r * 0.55, hz, 0, R(0, 6), 0, r, r * 0.85, r)); }
+    const pine = (x, z, s) => { S.add(new THREE.CylinderGeometry(0.15 * s, 0.25 * s, 2 * s, 6), 0x5a4030, mat4(x, 1 + s, z)); S.add(new THREE.ConeGeometry(1.6 * s, 4.5 * s, 8), pick([0x2f4f2a, 0x36572e, 0x2a4626, 0x3b5e33]), mat4(x, 1 + 4 * s, z)); };
+    for (let i = 0; i < 190; i++) pine(side(), R(70, 188), R(0.8, 1.4));
+    for (let i = 0; i < 30; i++) pine(R(cp.x0 + 10, cp.x1 - 10), R(cp.y0 + 10, cp.y1 - 15), R(0.8, 1.3));
+    for (let i = 0; i < 22; i++) { const x = side(10), z = R(95, 165); box(S, x - 4, 1, z - 3.5, x + 4, 6.5, z + 3.5, pick([0xf8f4ea, 0xf3e3c7, 0xf6eee0]));
+      const rg = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4); rg.rotateY(Math.PI / 4); S.add(rg, 0xc4643f, mat4(x, 7.4, z, 0, 0, 0, 8.6, 1.8, 7.6));
+      for (let k = 0; k < 3; k++) box(GL, x - 3 + k * 2.4, 2.5, z + 3.48, x - 1.8 + k * 2.4, 5, z + 3.54, 0x24384a); }
+    // îlot rocheux et son phare (tour blanche, haut rouge, feu allumé)
+    const ic = [(il.x0 + il.x1) / 2, (il.y0 + il.y1) / 2];
+    box(S, il.x0 + 2, -2.5, il.y0 + 2, il.x1 - 2, 2.0, il.y1 - 2, 0xa89a82);
+    rockLine(il.x0, il.y0, il.x1, il.y0, ...ic, 2.6); rockLine(il.x1, il.y0, il.x1, il.y1, ...ic, 2.6); rockLine(il.x1, il.y1, il.x0, il.y1, ...ic, 2.6); rockLine(il.x0, il.y1, il.x0, il.y0, ...ic, 2.6);
+    for (let i = 0; i < 40; i++) S.add(rockG, rockCol(), mat4(R(il.x0 + 5, il.x1 - 5), R(1, 3), R(il.y0 + 5, il.y1 - 5), R(0, 3), R(0, 3), R(0, 3), R(1.5, 3.5)));
+    const [lx, lz] = ic;
+    box(S, lx - 4, 2, lz - 4, lx + 4, 3, lz + 4, 0xe9e0cf);
+    S.add(new THREE.CylinderGeometry(1.5, 2.1, 17, 18), 0xf6f2e9, mat4(lx, 11.5, lz)); S.add(new THREE.CylinderGeometry(1.55, 1.6, 2.4, 18), 0xd1343a, mat4(lx, 18.6, lz));
+    SH.add(new THREE.CylinderGeometry(2.2, 2.2, 0.2, 18), 0x2a2a2a, mat4(lx, 20, lz));
+    { const lm = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 1.6, 14), new THREE.MeshStandardMaterial({ color: 0xfff4d0, emissive: 0xffe08a, emissiveIntensity: 1.0 + tod.lamps * 2 })); lm.position.set(lx, 21, lz); root.add(lm); }
+    S.add(new THREE.ConeGeometry(1.3, 1.2, 14), 0xd1343a, mat4(lx, 22.4, lz));
+    // roche à fleur d'eau (balisée par la cardinale sud)
+    for (let i = 0; i < 6; i++) S.add(rockG, new THREE.Color().setHSL(0.08, 0.06, 0.3 + R(0, 0.08)), mat4(R(rk.x0 + 2, rk.x1 - 2), R(-0.6, 0.3), R(rk.y0 + 2, rk.y1 - 2), R(0, 3), R(0, 3), R(0, 3), R(1.6, 2.6), R(0.8, 1.4), R(1.6, 2.6)));
+  }
+
   // ---------- maillages statiques fusionnés ----------
   const add = m => { if (m) root.add(m); return m; };
   add(S.build(matV)); add(SH.build(shinyV)); add(GL.build(glassV)); add(FL.build(flatV, { cast: false })); add(LP.build(lampM, { cast: false }));
@@ -339,6 +385,10 @@ export function buildWorld(scene, L, opts) {
     const b = new Batch();
     if (q.type === 'jaune') { b.add(new THREE.SphereGeometry(q.r, 16, 12), 0xf2c14e); b.add(new THREE.TorusGeometry(q.r * 0.35, 0.05, 6, 12), 0x333333, mat4(0, q.r * 0.95, 0, Math.PI / 2)); }
     else if (q.type === 'rouge') { b.add(new THREE.CylinderGeometry(q.r, q.r * 1.1, 1.6, 14), 0xd1343a, mat4(0, 0.5, 0)); b.add(new THREE.CylinderGeometry(0.25, 0.25, 0.4, 10), 0xd1343a, mat4(0, 1.6, 0)); }
+    else if (q.type === 'cardinaleS') { // cardinale sud : jaune sur noir, deux cônes pointe en bas
+      b.add(new THREE.CylinderGeometry(q.r, q.r * 1.1, 1.0, 14), 0x1d1d1f, mat4(0, 0.2, 0)); b.add(new THREE.CylinderGeometry(q.r * 0.5, q.r * 0.8, 1.7, 14), 0xf2c14e, mat4(0, 1.55, 0));
+      b.add(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 6), 0x1d1d1f, mat4(0, 2.9, 0));
+      for (const y of [2.75, 3.35]) b.add(new THREE.ConeGeometry(0.32, 0.45, 12), 0x1d1d1f, mat4(0, y, 0, Math.PI)); }
     else { b.add(new THREE.CylinderGeometry(q.r, q.r * 1.1, 1.0, 14), 0x2a9d4f, mat4(0, 0.2, 0)); b.add(new THREE.ConeGeometry(q.r, 1.1, 14), 0x2a9d4f, mat4(0, 1.25, 0)); }
     const m = b.build(matV); root.add(m); return m;
   });

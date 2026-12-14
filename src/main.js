@@ -360,6 +360,9 @@ function frame() {
   }
   if (run) {
     for (const ev of g.s.events.splice(0)) impact(ev);
+    // bord de la zone de navigation (mur doux au large) : prévenir avant d'y être
+    const sea = g.layout.sea; g.limT = Math.max(0, (g.limT || 0) - dt);
+    if (sea && g.limT === 0 && g.s.y > 150 && Math.min(g.s.x - sea.x0, sea.x1 - g.s.x, sea.y1 - g.s.y) < 60) { say('Limite de la zone de navigation — faites demi-tour'); g.limT = 8; }
     const st = g.st, sp = Math.hypot(g.s.u, g.s.v);
     if (st && st.inside && sp < 0.15 && Math.abs(g.s.r) < 0.02) g.parkT += dt; else g.parkT = 0;
     if (g.parkT > 2.5 && !g.parked) { g.parked = true; const lat = st.lat !== undefined ? `décalage ${(Math.abs(st.lat) * 100).toFixed(0)} cm` : `à ${(Math.abs(st.off) * 100).toFixed(0)} cm du ponton`; say(`⚓ Bien amarré ! ${lat}, angle ${st.angDeg.toFixed(0)}°, ${g.s.hits} choc(s). [R] recommencer · [N] autre place`, true); }
@@ -376,6 +379,7 @@ function impact(ev) {
   const soft = ev.prot === 'pare-battage' ? 0.35 : ev.prot === 'flotteur' ? 0.6 : 1;
   sound.thud((ev.kind === 'bateau' ? v * 0.6 : v) * soft); if (v > 0.25 && soft === 1) sound.splash(v);
   if (v > 0.2) say(ev.prot === 'pare-battage' ? (v > 0.9 ? 'Pare-battage écrasé — trop vite !' : 'Contact sur pare-battage') :
+    (ev.kind === 'côte' || ev.kind === 'roche') && !ev.prot ? (v > 0.5 ? '💥 Sur les rochers ! ' + (v / KN).toFixed(1) + ' nd' : 'Touché les rochers') :
     v > 1 ? '💥 Choc violent !' : ev.prot === 'flotteur' ? (v > 0.5 ? 'Choc sur le flotteur ' + (v / KN).toFixed(1) + ' nd' : 'Contact sur le flotteur') :
     v > 0.5 ? 'Choc coque ' + (v / KN).toFixed(1) + ' nd' : ev.kind === 'bateau' ? 'Contact sur les défenses du voisin' : 'Contact coque léger');
   v *= soft;
@@ -439,6 +443,8 @@ function syncScene(dt, run) {
   const focus = V2.set(s.x, 0, s.y);
   g.world.update({ t: T, wind: w, dyn: g.dyn, moorFloats: g.moorFloats, buoyBob: (x, y) => waveHeight(g.ws, x, y, T), focus, light: ENV.light, cam: camera.position });
   cameras(dt);
+  // le plan d'eau (3 km) suit la caméra par pas de 50 m : vagues et écume sont calculées en coordonnées monde, pas de saut visible
+  ENV.water.position.set(Math.round(camera.position.x / 50) * 50, 0, Math.round(camera.position.z / 50) * 50);
   const fc = g.preview ? new THREE.Vector3(g.layout.world.x1 / 2, 0, 85) : VIEWS[viewIdx].id === 'iso' ? isoF : focus;
   ENV.sky.update(camera.position, fc, U.uWindT.value, w.kn * KN, T);
 }
