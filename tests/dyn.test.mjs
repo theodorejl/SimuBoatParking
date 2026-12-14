@@ -11,7 +11,9 @@ const drift = b => Math.hypot(b.x - b.x0, b.y - b.y0);
   for (let t = 0; t < 30; t += dt) { updateWind(w, dt); stepDyn(dyn, w, dt); }
   const m = Math.max(...dyn.boats.map(drift)); ok('voisins immobiles sans vent', m < 0.15, 'dérive max ' + m.toFixed(3) + ' m'); }
 // 2. 25 nd avec rafales : tenus par leurs amarres
-{ const L = buildLayout(5, BOATS[2]), dyn = createDyn(L), w = createWind({ fromDeg: 90, kn: 25, gustPct: 60, shiftDeg: 15 });
+// rafales tirées d'un générateur à graine fixe : le résultat ne varie plus d'un lancement à l'autre (0,66 à 0,78 m au hasard)
+const seeded = (a = 12345) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+{ const L = buildLayout(5, BOATS[2]), dyn = createDyn(L), w = createWind({ fromDeg: 90, kn: 25, gustPct: 60, shiftDeg: 15 }, seeded());
   let m = 0; for (let t = 0; t < 40; t += dt) { updateWind(w, dt); stepDyn(dyn, w, dt); m = Math.max(m, ...dyn.boats.map(drift)); }
   ok('voisins tenus par 25 nd', m < 0.8 && isFinite(m), 'dérive max ' + m.toFixed(2) + ' m'); }
 // 3. on percute un voisin à ~1 nd : il bouge puis revient

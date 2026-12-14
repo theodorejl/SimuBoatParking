@@ -89,11 +89,11 @@ Le modèle a 3 degrés de liberté (avance, dérive, lacet) et tourne à 120 Hz.
 - effet d'hélice : en marche arrière, l'arrière part à bâbord ;
 - différences hélice fixe / repliable ;
 - inverseur avec passage obligatoire au point mort ;
-- manette : 0,52 /s de course, soit 30 % plus vive qu'avant (0,4 /s). La montée en régime du moteur n'a pas changé ;
+- manette : 1,04 /s de course (0,4 /s à l'origine, 0,52 /s ensuite, puis doublée) : de point mort à plein avant en moins d'une seconde. La montée en régime du moteur n'a pas changé ;
 - barre :
   - réactivité +50 % : la roue tourne 50 % plus vite sous ← / →, et le safran (ou le hors-bord) suit 50 % plus vite ;
-  - sensibilité +80 % : chaque degré de roue donne 1,8 fois plus de safran. La roue va donc moins loin (±183° sur les voiliers, ±333° sur le semi-rigide) ;
-  - au total, la butée du safran est atteinte en environ 1,4 s, contre 3,2 s à l'origine ;
+  - sensibilité × 3,6 par rapport à l'origine (+80 %, puis doublée) : chaque degré de roue donne 3,6 fois plus de safran. La roue va donc moins loin (±92° sur les voiliers, ±167° sur le semi-rigide) ;
+  - au total, la butée du safran est atteinte en environ 0,9 s, contre 3,2 s à l'origine ;
 - propulseur d'étrave sur tous les bateaux :
   - poussée selon la taille, de 40 à 130 kgf (gammes Side-Power / Sleipner) ;
   - 0,3 s pour démarrer ;

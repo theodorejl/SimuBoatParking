@@ -3,9 +3,9 @@
 // r > 0 = le bateau tourne vers tribord. Corps : x avant, y tribord.
 import { RHO_W, RHO_A } from './boats.js';
 
-export const LEVER_RATE = 0.52;   // course de la manette par seconde (0,4 auparavant : +30 % de réactivité)
+export const LEVER_RATE = 1.04;   // course de la manette par seconde (0,4 à l'origine, 0,52 ensuite, puis × 2 : butée avant en moins d'une seconde)
 export const HELM_K = 1.5;        // réactivité de la barre : roue et safran 50 % plus vifs qu'à l'origine
-export const HELM_SENS = 1.8;     // sensibilité de la barre : 80 % de safran en plus par degré de roue (butée atteinte 1,8 fois plus tôt)
+export const HELM_SENS = 3.6;     // sensibilité de la barre : safran par degré de roue × 3,6 par rapport à l'origine (1,8 puis × 2)
 export const FENDER = 0.18;       // épaisseur d'un pare-battage gonflé (m) : écarte la coque du ponton
 
 export function createState(p, x, y, h) {

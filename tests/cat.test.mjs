@@ -19,11 +19,11 @@ for (const b of CATS) {
   ok('moteur bâbord seul en arrière : étrave vers bâbord', deg(Pr.h) < -3, 'cap ' + deg(Pr.h).toFixed(1) + '°');
   // manettes indépendantes : thrP ne bouge que la bâbord ; thr bouge les deux ; point mort pour les deux
   const p = makeParams(b, {}), s = createState(p, 0, 0, 0);
-  for (let t = 0; t < 1; t += dt) stepSim(s, p, { thrP: 1 }, calm, [], dt);
+  for (let i = 0; i < 60; i++) stepSim(s, p, { thrP: 1 }, calm, [], dt);   // 1,04 /s : 0,5 s = 0,52
   const a1 = s.eng.map(e => e.lever.toFixed(2)).join('/');
-  for (let t = 0; t < 1; t += dt) stepSim(s, p, { thrS: -1 }, calm, [], dt);
+  for (let i = 0; i < 60; i++) stepSim(s, p, { thrS: -1 }, calm, [], dt);
   const a2 = s.eng.map(e => e.lever.toFixed(2)).join('/');
-  for (let t = 0; t < 0.5; t += dt) stepSim(s, p, { thr: 1 }, calm, [], dt);
+  for (let i = 0; i < 30; i++) stepSim(s, p, { thr: 1 }, calm, [], dt);
   const a3 = s.eng.map(e => e.lever.toFixed(2)).join('/');
   stepSim(s, p, { neutral: true }, calm, [], dt);
   ok('manettes indépendantes A/Q (bâbord), E/D (tribord), ↑↓ les deux', a1 === '0.52/0.00' && a2 === '0.52/-0.52' && a3 === '0.78/-0.26' && s.eng.every(e => e.lever === 0), a1 + ' → ' + a2 + ' → ' + a3 + ' → point mort');
