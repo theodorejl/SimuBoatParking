@@ -4,6 +4,7 @@
 import { RHO_W, RHO_A } from './boats.js';
 
 export const LEVER_RATE = 0.52;   // course de la manette par seconde (0,4 auparavant : +30 % de réactivité)
+export const HELM_K = 1.5;        // réactivité de la barre : roue et safran 50 % plus vifs qu'à l'origine
 export const FENDER = 0.18;       // épaisseur d'un pare-battage gonflé (m) : écarte la coque du ponton
 
 export function createState(p, x, y, h) {
@@ -255,11 +256,11 @@ export function stepSim(s, p, inp, wv, obstacles, dt, dyn) {
   s.dt = dt;
   // --- roue : tourne tant que la touche est tenue, ne revient PAS au milieu ---
   const wr = p.wheelLock / 330;   // direction plus démultipliée (semi-rigide) : la roue tourne plus vite en degrés
-  if (inp.steer) { s.steerHold += dt; const rate = (45 + 90 * Math.min(s.steerHold / 1.5, 1)) * wr; s.wheel = clamp(s.wheel + inp.steer * rate * dt, -p.wheelLock, p.wheelLock); }
+  if (inp.steer) { s.steerHold += dt; const rate = (45 + 90 * Math.min(s.steerHold / 1.5, 1)) * wr * HELM_K; s.wheel = clamp(s.wheel + inp.steer * rate * dt, -p.wheelLock, p.wheelLock); }
   else s.steerHold = 0;
   if (inp.center) s.wheel = 0;
   const rt = s.wheel / p.wheelLock * p.rudderMax * Math.PI / 180;
-  const rmax = (p.rudderRate ?? 12) * Math.PI / 180 * dt;
+  const rmax = (p.rudderRate ?? 12) * HELM_K * Math.PI / 180 * dt;
   s.rudder += clamp(rt - s.rudder, -rmax, rmax);
   // --- manette : butée au point mort lors du changement de sens ---
   if (inp.neutral) { s.lever = 0; s.blockDir = 0; }

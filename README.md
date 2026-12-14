@@ -86,6 +86,7 @@ Le modèle a 3 degrés de liberté (avance, dérive, lacet) et tourne à 120 Hz.
 - différences hélice fixe / repliable ;
 - inverseur avec passage obligatoire au point mort ;
 - manette : 0,52 /s de course, soit 30 % plus vive qu'avant (0,4 /s). La montée en régime du moteur n'a pas changé ;
+- barre : la roue tourne 50 % plus vite sous Q / D, et le safran (ou le hors-bord) suit 50 % plus vite. Butée atteinte en environ 2,3 s au lieu de 3,2 s ;
 - propulseur d'étrave sur tous les bateaux :
   - poussée selon la taille, de 40 à 130 kgf (gammes Side-Power / Sleipner) ;
   - 0,3 s pour démarrer ;
@@ -140,10 +141,10 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 82 vérifications. Elles portent sur :
+`npm test` lance 83 vérifications. Elles portent sur :
 - vitesse max des 6 bateaux ;
 - semi-rigide : vitesse, ralenti, pivot au moteur, dérive au vent, pas de traversée de catway ni de voisin ;
-- propulseur d'étrave (les 6 bateaux), manette +30 % (mesurée dans la simulation) ;
+- propulseur d'étrave (les 6 bateaux), manette +30 % et barre +50 % (mesurées dans la simulation) ;
 - pare-battages : pas de choc compté, coque tenue écartée du ponton, mauvais bord, 4 + 4 à l'activation ;
 - effet d'hélice ;
 - 1 safran contre 2 ;

@@ -62,3 +62,4 @@ Choix :
 - Pare-battages : petits corps de contact souples (rayon 0,11 m, dépassant de 0,18 m, raideur progressive). Protection locale uniquement. Panneau F : vue de dessus, glisser pour placer et changer de bord, clic pour rentrer ou sortir, préréglages. Réglage gardé par bateau et à chaque essai.
 - Anti-traversée : chaque contact garde la normale d'entrée, pour qu'un bateau rapide ne passe pas à travers un catway ou un voisin.
 - HUD : le bandeau central se décale si l'écran est trop étroit. Vérifié sans chevauchement en 1280×720 et 1024×640.
+- Barre +50 % (demande suivante) : vitesse de rotation de la roue et vitesse de suivi du safran (ou du hors-bord) × 1,5 (`HELM_K`). Les butées et la démultiplication ne changent pas.
