@@ -52,6 +52,7 @@ Les vues :
 
 ## Menu
 
+- **Vignettes** : chaque bateau a sa vignette dans le menu (vue trois-quarts avant, flottaison nette, lumière du jour neutre). Elles sont dessinées une fois au chargement, hors écran, avec les mêmes modèles 3D que le jeu (`src/render/thumbs.js`) : le mât des voiliers sort du cadre pour que la coque reste grande.
 - **Bateau** : 5 voiliers de 30 à 50 ft, dont le Dufour 41, et un **semi-rigide de 10 m** avec un hors-bord de 1500 ch (environ 120 nœuds).
 - **Catamaran** : 5 catamarans de croisière de 30 à 50 ft (mêmes longueurs que les voiliers), deux moteurs, sans propulseur.
 - **Yacht** : un yacht de 30 m, deux moteurs et un propulseur d'étrave, avec un hélicoptère posé sur le pont supérieur arrière. Il ne tient pas dans les places des allées : exercices ponton visiteur et homme à la mer seulement (A, B, C grisés).
@@ -232,6 +233,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 | `src/physics/wave.js` | Clapot |
 | `src/physics/dynamics.js` | Monde dynamique |
 | `src/physics/mob.js` | Exercice homme à la mer |
+| `src/render/thumbs.js` | Vignettes des bateaux du menu (rendu hors écran des modèles 3D) |
 | `src/help.js` | Aide en jeu (H) : touches par type de bateau et règles par exercice |
 | `src/world/layout.js` | Plan du port (places dimensionnées selon le bateau choisi) et zone de navigation au large |
 | `src/world/scene.js` | Décor |
