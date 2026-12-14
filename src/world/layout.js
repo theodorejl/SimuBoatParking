@@ -1,0 +1,125 @@
+// Géométrie de la marina (données pures, partagées par la physique et le rendu).
+// Repère : X est, Y sud (le nord est en haut de la carte, Y=0 au nord).
+import { BOATS } from '../physics/boats.js';
+
+export const WORLD = { x0: 0, y0: 0, x1: 180, y1: 175 };
+const FW = 0.5; // largeur d'un catway
+
+// Trois allées dimensionnées selon le bateau choisi : largeur d'allée en multiples de la longueur,
+// places = largeur + marge (A large, B moyenne, C étroite). Pontons-mères communs à deux allées.
+const FAIRWAYS = [
+  { id: 'A', name: 'Allée A — large',   fwK: 2.0,  margin: 1.4, n: 7 },
+  { id: 'B', name: 'Allée B — moyenne', fwK: 1.5,  margin: 1.0, n: 8 },
+  { id: 'C', name: 'Allée C — étroite', fwK: 1.25, margin: 0.7, n: 9 },
+];
+const SPINE_W = 2.4, Y_BERTH0 = 20;
+
+export function buildLayout(seed = 7, player = BOATS[2]) {
+  let st = seed >>> 0;
+  const rng = () => { st = (st + 0x6D2B79F5) >>> 0; let t = st; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const obstacles = [], spines = [], fingers = [], berths = [], fairways = [];
+  let x = 8.8;
+  const ob = (x0, y0, x1, y1, kind) => obstacles.push({ x0, y0, x1, y1, kind });
+  const pi = BOATS.indexOf(player);
+  const near = BOATS.filter((_, i) => Math.abs(i - pi) <= 1);
+  const yEnd = Y_BERTH0 + Math.max(...FAIRWAYS.map(f => f.n * (player.beam + f.margin + FW))) + 4;
+
+  for (let i = 0; i <= FAIRWAYS.length; i++) {
+    const sp = { x0: x, x1: x + SPINE_W, y0: 14, y1: yEnd };
+    spines.push(sp); ob(sp.x0, sp.y0, sp.x1, sp.y1, 'ponton');
+    if (i === FAIRWAYS.length) break;
+    const f0 = FAIRWAYS[i];
+    const f = { ...f0, fw: f0.fwK * player.loa, fl: player.loa + 0.5, clear: player.beam + f0.margin };
+    f.pitch = f.clear + FW;
+    const xa = sp.x1, xb = xa + f.fl + f.fw, spineNext = xb + f.fl;
+    const ys = []; for (let k = 0; k <= f.n; k++) ys.push(Y_BERTH0 + k * f.pitch);
+    for (const yk of ys) {
+      fingers.push({ x0: xa, x1: xa + f.fl, y0: yk - FW / 2, y1: yk + FW / 2, side: 'W' });
+      fingers.push({ x0: xb, x1: spineNext, y0: yk - FW / 2, y1: yk + FW / 2, side: 'E' });
+      ob(xa, yk - FW / 2, xa + f.fl, yk + FW / 2, 'catway');
+      ob(xb, yk - FW / 2, spineNext, yk + FW / 2, 'catway');
+    }
+    fairways.push({ ...f, x0: xa + f.fl, x1: xb, xc: (xa + f.fl + xb) / 2, yTop: Y_BERTH0, yBot: ys[ys.length - 1] });
+    for (let k = 0; k < f.n; k++) {
+      const yc = Y_BERTH0 + (k + 0.5) * f.pitch;
+      for (const side of ['W', 'E']) {
+        const dir = side === 'W' ? 1 : -1, xs = side === 'W' ? xa : spineNext;
+        berths.push({ id: `${f.id}${side}${k + 1}`, label: `${f.id}${side === 'W' ? 'O' : 'E'}${k + 1}`, fairway: f.id, xs, yc, dir, fl: f.fl, clear: f.clear, tipX: xs + dir * f.fl, axis: dir > 0 ? 0 : Math.PI });
+      }
+    }
+    x = spineNext;
+  }
+
+  // ponton visiteur (accostage le long du bord) + quais
+  const visitor = { x0: 14, x1: 64, y0: 138, y1: 140.4 };
+  ob(visitor.x0, visitor.y0, visitor.x1, visitor.y1, 'ponton');
+  // quai nord (terre) , quai ouest, quai est
+  ob(-30, -30, 260, 8, 'quai'); ob(-30, -30, 1.5, 220, 'quai'); const xEast = x + SPINE_W + 12; ob(xEast, -30, xEast + 40, 220, 'quai');
+  // digue sud avec passage (entrée du port) — roches
+  const gap = [78, 112];
+  ob(-30, 150, gap[0], 190, 'digue'); ob(gap[1], 150, 260, 190, 'digue');
+  // limites de la mer
+  ob(-30, 205, 260, 240, 'limite');
+
+  // bateaux amarrés : de taille voisine du bateau du joueur ; au moins 3 places libres par allée
+  const moored = [];
+  for (const fw of fairways) {
+    const mine = berths.filter(b => b.fairway === fw.id);
+    mine.forEach(b => { b.free = rng() < 0.4; });
+    const nfree = () => mine.filter(b => b.free).length;
+    for (const b of mine) { if (nfree() >= 3) break; b.free = true; }
+  }
+  const HULLS = [[0xf6f5f0, 0x1d3557], [0xf3f1ea, 0x8d1e2c], [0xf5f5f2, 0x0f6b5c], [0x1d3557, 0xf1efe6], [0xf4f2ec, 0x2b2d42], [0xf7f6f1, 0xc98a1b], [0xeef2f4, 0x3a86c8], [0xf2efe6, 0xd1495b]];
+  const pickCol = () => HULLS[Math.floor(rng() * HULLS.length)];
+  for (const b of berths) {
+    if (b.free) continue;
+    const fit = near.filter(bt => bt.beam + 0.4 <= b.clear && bt.loa <= b.fl + 1.2);
+    if (!fit.length) { b.free = true; continue; }
+    const bt = fit[Math.floor(rng() * fit.length)], bowIn = rng() < 0.55;
+    const along = Math.max(bt.loa / 2 + 0.5, b.fl - bt.loa / 2 + 0.3);
+    const cx = b.xs + b.dir * along, cy = b.yc + (rng() - 0.5) * 0.16, h = b.axis + (bowIn ? 0 : Math.PI);
+    // 4 amarres vers les deux catways (avant et arrière, croisées pour tenir aussi en longitudinal)
+    const c = Math.cos(h), sn = Math.sin(h), L = bt.loa, B = bt.beam;
+    const fx0 = Math.min(b.xs, b.tipX) + 0.3, fx1 = Math.max(b.xs, b.tipX) - 0.3;
+    const anchors = [[0.40 * L, 0.30 * B, 1], [0.40 * L, -0.30 * B, 1], [-0.44 * L, 0.42 * B, -1], [-0.44 * L, -0.42 * B, -1]].map(([lx, ly, e]) => {
+      const px = cx + lx * c - ly * sn, py = cy + lx * sn + ly * c, side = py >= b.yc ? 1 : -1;
+      return { lx, ly, ax: Math.max(fx0, Math.min(fx1, px + e * c * 1.8)), ay: b.yc + side * b.clear / 2, slack: 0.1 };
+    });
+    moored.push({ boat: bt, x: cx, y: cy, h, beam: B, loa: L, anchors, colors: pickCol(), berth: b.id });
+  }
+  // ponton visiteur : un bateau à couple (côté sud), amarré bâbord au ponton
+  { const bt = BOATS[1], L = bt.loa, B = bt.beam, x0 = 30, y0 = 140.4 + B / 2 + 0.35;
+    const anchors = [[0.45 * L, -0.25 * B, 0.45 * L + 2], [-0.45 * L, -0.38 * B, -0.45 * L - 2], [0.05 * L, -0.5 * B, -0.25 * L], [-0.05 * L, -0.5 * B, 0.25 * L]]
+      .map(([lx, ly, axo]) => ({ lx, ly, ax: x0 + axo, ay: 140.4, slack: 0.1 }));
+    moored.push({ boat: bt, x: x0, y: y0, h: 0, beam: B, loa: L, anchors, colors: [0xf5f5f2, 0x0f6b5c] }); }
+
+  // bouées : têtes de pontons (jaunes) et chenal d'entrée (IALA A : rouge à bâbord en entrant, vert à tribord)
+  const buoys = spines.map(sp => ({ x: (sp.x0 + sp.x1) / 2, y: sp.y1 + 7, type: 'jaune', r: 0.45 }));
+  buoys.push({ x: gap[0] + 6, y: 145, type: 'rouge', r: 0.55 }, { x: gap[1] - 6, y: 145, type: 'verte', r: 0.55 });
+
+  const quayTarget = { id: 'Q', label: 'Ponton visiteur (accostage)', x: 46, y: 136.0, axis: 0, len: 13, wid: 4.4, alongside: true };
+  return { world: { ...WORLD, x1: xEast }, obstacles, spines, fingers, berths, fairways, visitor, moored, buoys, quayTarget, gap, spawn: (fid) => {
+    const f = fairways.find(q => q.id === fid) || fairways[0];
+    return { x: f.xc, y: 128, h: -Math.PI / 2 };
+  } };
+}
+
+// Évalue si le bateau est « bien amarré » dans une place (ou le long du ponton visiteur)
+export function parkingStatus(s, p, tgt) {
+  if (!tgt) return null;
+  const c = Math.cos(s.h), sn = Math.sin(s.h);
+  if (tgt.alongside) {
+    const dx = s.x - tgt.x, dy = s.y - tgt.y;
+    const ang = Math.abs(wrapPi(s.h - tgt.axis)); const angD = Math.min(ang, Math.PI - ang);
+    const gapToPontoon = 138 - (s.y + p.boat.beam / 2);
+    return { dist: Math.hypot(dx, dy), angDeg: angD * 57.3, off: gapToPontoon, inside: Math.abs(dx) < 12 && gapToPontoon < 0.9 && gapToPontoon > -0.2 && angD < 0.12 };
+  }
+  const ax = Math.cos(tgt.axis), ay = Math.sin(tgt.axis);
+  const rx = s.x - (tgt.xs + tgt.dir * tgt.fl * 0.5), ry = s.y - tgt.yc;
+  const along = rx * ax + ry * ay, lat = -rx * ay + ry * ax;
+  const ang = Math.abs(wrapPi(s.h - tgt.axis)); const angD = Math.min(ang, Math.PI - ang);
+  const bowEnd = Math.abs(along) + p.L / 2;       // débord par rapport au centre de la place
+  const fits = bowEnd <= tgt.fl / 2 + 2.4;
+  return { dist: Math.hypot(rx, ry), angDeg: angD * 57.3, lat, along, inside: Math.abs(lat) < Math.max(0.5, (tgt.clear - p.boat.beam) / 2 + 0.25) && angD < 0.1 && fits && Math.abs(along) < tgt.fl * 0.5 + 1 };
+}
+export function wrapPi(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
