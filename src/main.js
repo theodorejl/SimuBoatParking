@@ -82,7 +82,7 @@ mk('tod', Object.entries(TOD).map(([k, t]) => ({ v: k, t: t.n, d: { matin: 'Lumi
 mk('q', [{ v: 'haut', t: 'Haute', d: 'Reflets nets, halo lumineux, 70 000 brins d\'herbe.' }, { v: 'eco', t: 'Économie', d: 'Pour un ordinateur moins puissant.' }], 'q', o => `<b>${o.t}</b><span>${o.d}</span>`);
 [['wdir', 'wdir'], ['wkn_i', 'wkn'], ['wgust', 'gust'], ['wshift', 'shift']].forEach(([id, k]) => { $(id).oninput = e => { cfg[k] = +e.target.value; refreshMenu(); }; });
 refreshMenu();
-$('help').innerHTML = `<b>Commandes</b><br><kbd>Q</kbd>/<kbd>D</kbd> roue bâbord / tribord (reste en place) · <kbd>C</kbd> recentrer<br><kbd>↑</kbd>/<kbd>↓</kbd> manette · <kbd>Espace</kbd> point mort<br><kbd>←</kbd>/<kbd>→</kbd> propulseur d'étrave (étrave vers bâbord / tribord)<br><kbd>F</kbd> pare-battages : sortir, placer, rentrer<br><kbd>1</kbd>–<kbd>9</kbd> vues · <kbd>V</kbd> vue suivante · souris : regarder · molette : zoom<br><br><b>Conseils</b><br>• En marche arrière, l'hélice pousse l'arrière vers bâbord (effet de pas).<br>• 1 safran : un coup de gaz bref, barre à fond, fait pivoter à l'arrêt.<br>• Regardez les risées (zones plus sombres) arriver sur l'eau : la rafale suit.<br>• Le propulseur n'agit bien qu'à l'arrêt ou presque ; il coupe s'il chauffe.`;
+$('help').innerHTML = `<b>Commandes</b><br><kbd>←</kbd>/<kbd>→</kbd> roue bâbord / tribord (reste en place) · <kbd>C</kbd> recentrer<br><kbd>↑</kbd>/<kbd>↓</kbd> manette · <kbd>Espace</kbd> point mort<br><kbd>Q</kbd>/<kbd>D</kbd> propulseur d'étrave (étrave vers bâbord / tribord)<br><kbd>F</kbd> pare-battages : sortir, placer, rentrer<br><kbd>1</kbd>–<kbd>9</kbd> vues · <kbd>V</kbd> vue suivante · souris : regarder · molette : zoom<br><br><b>Conseils</b><br>• En marche arrière, l'hélice pousse l'arrière vers bâbord (effet de pas).<br>• 1 safran : un coup de gaz bref, barre à fond, fait pivoter à l'arrêt.<br>• Regardez les risées (zones plus sombres) arriver sur l'eau : la rafale suit.<br>• Le propulseur n'agit bien qu'à l'arrêt ou presque ; il coupe s'il chauffe.`;
 
 // ---------- état de jeu ----------
 const FCFG = {};   // pare-battages par bateau : { out, slots[8] } — gardés d'un essai à l'autre
@@ -349,7 +349,7 @@ function frame() {
   const g = G;
   const run = !paused && !g.preview;
   if (run || g.preview) {
-    const inp = run ? { steer: (keys.has('d') ? 1 : 0) - (keys.has('q') ? 1 : 0), thr: (keys.has('arrowup') ? 1 : 0) - (keys.has('arrowdown') ? 1 : 0), center: keys.has('c'), neutral: keys.has(' '), bow: (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0) } : null;
+    const inp = run ? { steer: (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0), thr: (keys.has('arrowup') ? 1 : 0) - (keys.has('arrowdown') ? 1 : 0), center: keys.has('c'), neutral: keys.has(' '), bow: (keys.has('d') ? 1 : 0) - (keys.has('q') ? 1 : 0) } : null;
     g.acc += dt;
     while (g.acc >= DT) {
       updateWind(g.wind, DT);

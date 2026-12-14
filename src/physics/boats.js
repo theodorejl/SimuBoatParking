@@ -11,8 +11,10 @@ export const BOATS = [
   { id: 'd41', type: 'voilier', name: 'Dufour 41',   ft: 41, loa: 12.4, beam: 4.0, draft: 1.90, disp: 8400,  hp: 40, vmaxKn: 7.0, mast: 17.5, btKgf: 80 },
   { id: 'c45', type: 'voilier', name: 'Croiseur 45', ft: 45, loa: 13.7, beam: 4.3, draft: 2.00, disp: 11500, hp: 55, vmaxKn: 7.3, mast: 19.5, btKgf: 100 },
   { id: 'c50', type: 'voilier', name: 'Croiseur 50', ft: 50, loa: 15.2, beam: 4.6, draft: 2.20, disp: 15500, hp: 75, vmaxKn: 7.7, mast: 21.5, btKgf: 130 },
-  // Semi-rigide 10 m, un hors-bord 250 ch : coque planante en V, flotteurs, direction par orientation du moteur.
-  { id: 'rib10', type: 'semi-rigide', name: 'Semi-rigide 10 m', ft: 33, loa: 10.0, beam: 3.4, draft: 0.65, disp: 3600, hp: 250, vmaxKn: 40, mast: 0, btKgf: 40 },
+  // Semi-rigide 10 m : coque planante en V, flotteurs, direction par orientation du moteur.
+  // Motorisation 750 ch (3 fois la référence). La carène est calée sur la référence typique 250 ch -> 40 nd ;
+  // vmaxKn est calculée à partir de cette carène (voir ribHull).
+  { id: 'rib10', type: 'semi-rigide', name: 'Semi-rigide 10 m', ft: 33, loa: 10.0, beam: 3.4, draft: 0.65, disp: 3600, hp: 750, ref: { hp: 250, kn: 40 }, vmaxKn: 0, mast: 0, btKgf: 40 },
 ];
 export const SAILBOATS = BOATS.filter(b => b.type === 'voilier');
 export const isRib = b => b.type === 'semi-rigide';
@@ -70,16 +72,27 @@ export function makeParams(boat, opts = {}) {
 
 // Semi-rigide : la poussée est ORIENTÉE avec le moteur (pas de safran) ; seule l'embase donne un peu de portance.
 // Résistance de carène planante : déplacement -> bosse (Fn≈0,5) -> déjaugeage, calée pour atteindre vmax.
-function ribParams(boat) {
-  const L = boat.loa, m = boat.disp, W = m * G, vmax = boat.vmaxKn * KN, sqgL = Math.sqrt(G * L);
-  const T0 = 70 * boat.hp;                          // poussée statique d'une hélice de hors-bord rapide
-  const vpitch = 1.6 * 1.12 * vmax;
+// Carène : calée pour que la motorisation de référence (250 ch) donne 40 nd, valeur typique d'un 10 m.
+// Motorisation réelle : poussée statique ∝ P^(2/3) (même diamètre d'hélice), hélice au pas adapté à la nouvelle vitesse ;
+// la vitesse max sort de l'équilibre poussée = résistance sur cette même carène.
+const PITCH = 1.6 * 1.12;                            // vitesse de pas / vitesse max
+function ribHull(boat) {
+  const L = boat.loa, W = boat.disp * G, sqgL = Math.sqrt(G * L), ref = boat.ref || { hp: boat.hp, kn: boat.vmaxKn };
   const fn0 = Fn => 0.23 * Fn * Fn / (1 + Math.pow(Fn / 0.55, 4)) + 0.075 * Math.exp(-Math.pow((Fn - 0.5) / 0.2, 2));
-  const FnMax = vmax / sqgL, Rlin = 60;
-  const Arud = 0.0025 * L * L, Afront = 0.04 * L * L;
-  const Dapp = 0.015 * 0.5 * RHO_W * vmax * vmax * Arud + 0.5 * RHO_A * 0.8 * Afront * vmax * vmax;   // embase + fardage à vmax
-  const kFric = (T0 * (1 - vmax / vpitch) - Rlin * vmax - Dapp - W * fn0(FnMax)) / (W * FnMax * FnMax);
+  const Rlin = 60, Arud = 0.0025 * L * L, Afront = 0.04 * L * L;
+  const app = v => 0.015 * 0.5 * RHO_W * v * v * Arud + 0.5 * RHO_A * 0.8 * Afront * v * v;   // embase + fardage
+  const vr = ref.kn * KN, T0r = 70 * ref.hp, FnR = vr / sqgL, kT = 1 - 1 / PITCH;
+  const kFric = (T0r * kT - Rlin * vr - app(vr) - W * fn0(FnR)) / (W * FnR * FnR);
   const resist = u => { const Fn = Math.abs(u) / sqgL; return W * (fn0(Fn) + kFric * Fn * Fn) * (u < 0 ? 1.6 : 1) * Math.sign(u) + Rlin * u; };
+  const T0 = T0r * Math.pow(boat.hp / ref.hp, 2 / 3);
+  let lo = 0.5, hi = 80;
+  for (let i = 0; i < 60; i++) { const v = (lo + hi) / 2; if (resist(v) + app(v) < T0 * kT) lo = v; else hi = v; }
+  return { L, W, sqgL, Rlin, Arud, Afront, resist, T0, vmax: lo, vpitch: PITCH * lo };
+}
+for (const b of BOATS) if (isRib(b)) b.vmaxKn = Math.round(ribHull(b).vmax / KN * 10) / 10;
+
+function ribParams(boat) {
+  const { L, resist, T0, vmax, vpitch, Rlin, Arud, Afront } = ribHull(boat), m = boat.disp;
   const Iz = m * Math.pow(0.27 * L, 2);
   const Aside = 0.5 * L * boat.draft;
   return {

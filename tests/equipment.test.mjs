@@ -1,15 +1,19 @@
 // Propulseur d'étrave (tous les bateaux), manette (+30 %), pare-battages.
 import { BOATS, makeParams, KN } from '../src/physics/boats.js';
-import { createState, stepSim, LEVER_RATE, FENDER, HELM_K } from '../src/physics/sim.js';
+import { createState, stepSim, LEVER_RATE, FENDER, HELM_K, HELM_SENS } from '../src/physics/sim.js';
 import { evenLayout, presetLayout, fenderBodies, FENDER_COUNT, F_MIN, F_MAX } from '../src/render/fenders.js';
 const dt = 1 / 120, calm = { x: 0, y: 0 }, deg = r => r * 180 / Math.PI;
 let fail = 0; const ok = (n, c, i) => { console.log((c ? 'OK   ' : 'FAIL ') + n + ' ' + i); if (!c) fail++; };
 const run = (boat, secs, setup, inp = () => ({}), obs = []) => { const p = makeParams(boat, {}), s = createState(p, 0, 0, 0); setup && setup(s); for (let t = 0; t < secs; t += dt) stepSim(s, p, inp(t, s), calm, obs, dt); return s; };
 
 ok('manette +30 %', Math.abs(LEVER_RATE - 0.52) < 1e-9, LEVER_RATE + ' /s (0,4 avant)');
-// barre +50 % : roue et safran 1,5 fois plus vifs (référence d'origine : roue 76°, safran 8,1° après 1 s de D sur le Dufour 41)
+// barre : réactivité +50 % (roue 1,5 fois plus rapide) puis sensibilité +80 % (1,8 fois plus de safran par degré de roue).
+// Référence d'origine sur le Dufour 41 après 1 s de roue à tribord : roue 76°, safran 8,1°.
 { const h = run(BOATS[2], 1.0, null, () => ({ steer: 1 }));
-  ok('barre +50 %', HELM_K === 1.5 && Math.abs(h.wheel / 76 - 1.5) < 0.03 && Math.abs(h.rudder * 57.3 / 8.1 - 1.5) < 0.05, 'roue ' + h.wheel.toFixed(0) + '° · safran ' + (h.rudder * 57.3).toFixed(1) + '° après 1 s (76° · 8,1° avant)'); }
+  ok('barre : réactivité +50 %', HELM_K === 1.5 && Math.abs(h.wheel / 76 - 1.5) < 0.03, 'roue ' + h.wheel.toFixed(0) + '° après 1 s (76° à l\'origine)');
+  ok('barre : sensibilité +80 %', HELM_SENS === 1.8 && Math.abs(h.rudder * 57.3 / (8.1 * 1.5 * 1.8) - 1) < 0.04, 'safran ' + (h.rudder * 57.3).toFixed(1) + '° après 1 s (8,1° à l\'origine, 12,1° avec +50 %)');
+  const p = makeParams(BOATS[2], {}), sl = createState(p, 0, 0, 0); sl.wheel = 999; stepSim(sl, p, {}, calm, [], dt);
+  ok('barre : safran plafonné à sa butée', Math.abs(sl.rudder * 57.3) <= p.rudderMax + 1e-6, 'butée ' + p.rudderMax + '°'); }
 { const m = run(BOATS[2], 1.0, s => { s.lever = 0; }, () => ({ thr: 1 })); ok('manette : course mesurée en 1 s', Math.abs(m.lever - 0.52) < 0.01, 'levier ' + m.lever.toFixed(3) + ' après 1 s'); }
 for (const b of BOATS) {
   const l = run(b, 10, null, () => ({ bow: -1 })), r = run(b, 10, null, () => ({ bow: 1 })), z = run(b, 10, null, () => ({}));

@@ -63,3 +63,7 @@ Choix :
 - Anti-traversée : chaque contact garde la normale d'entrée, pour qu'un bateau rapide ne passe pas à travers un catway ou un voisin.
 - HUD : le bandeau central se décale si l'écran est trop étroit. Vérifié sans chevauchement en 1280×720 et 1024×640.
 - Barre +50 % (demande suivante) : vitesse de rotation de la roue et vitesse de suivi du safran (ou du hors-bord) × 1,5 (`HELM_K`). Les butées et la démultiplication ne changent pas.
+- Demande suivante :
+  - hors-bord 3 fois plus puissant : 750 ch. La carène reste calée sur la référence 250 ch / 40 nd. La poussée statique suit P^(2/3), l'hélice est au pas adapté, et la vitesse max sort de l'équilibre poussée = résistance (≈ 60 nd). Le ralenti embrayé passe à ≈ 4,6 nd ;
+  - sensibilité de la barre +80 % (`HELM_SENS`) : degrés de safran par degré de roue × 1,8, la butée de roue est réduite d'autant, et le suivi du safran est × 1,8 pour ne pas brider l'effet ;
+  - touches inversées : ← / → pour la roue, Q / D pour le propulseur d'étrave.

@@ -20,11 +20,11 @@ npm run build    # version statique dans dist/
 
 | Touche | Action |
 |---|---|
-| **Q / D** | Roue à bâbord / tribord. La roue reste où on la laisse. |
+| **← / →** | Roue à bâbord / tribord. La roue reste où on la laisse. |
 | **C** | Recentrer la roue |
 | **↑ / ↓** | Manette avant / arrière. Il faut passer par le point mort pour inverser. |
 | **Espace** | Point mort |
-| **← / →** | Propulseur d'étrave : étrave vers bâbord / tribord (tous les bateaux) |
+| **Q / D** | Propulseur d'étrave : étrave vers bâbord / tribord (tous les bateaux) |
 | **F** | Panneau des pare-battages : sortir, placer, rentrer (à tout moment) |
 | **1 – 9**, **V** | Changer de vue (transition douce) |
 | Souris (glisser) / molette | Regarder autour / zoom |
@@ -49,7 +49,7 @@ Les vues :
 
 ## Menu
 
-- **Bateau** : 5 voiliers de 30 à 50 ft, dont le Dufour 41, et un **semi-rigide de 10 m** avec un hors-bord de 250 ch.
+- **Bateau** : 5 voiliers de 30 à 50 ft, dont le Dufour 41, et un **semi-rigide de 10 m** avec un hors-bord de 750 ch.
 - **Hélice** : fixe ou repliable (voiliers).
 - **Safrans** : 1 ou 2. L'hélice reste toujours dans l'axe (voiliers).
 - **Vent** : direction, force, rafales, variation de direction.
@@ -86,7 +86,10 @@ Le modèle a 3 degrés de liberté (avance, dérive, lacet) et tourne à 120 Hz.
 - différences hélice fixe / repliable ;
 - inverseur avec passage obligatoire au point mort ;
 - manette : 0,52 /s de course, soit 30 % plus vive qu'avant (0,4 /s). La montée en régime du moteur n'a pas changé ;
-- barre : la roue tourne 50 % plus vite sous Q / D, et le safran (ou le hors-bord) suit 50 % plus vite. Butée atteinte en environ 2,3 s au lieu de 3,2 s ;
+- barre :
+  - réactivité +50 % : la roue tourne 50 % plus vite sous ← / →, et le safran (ou le hors-bord) suit 50 % plus vite ;
+  - sensibilité +80 % : chaque degré de roue donne 1,8 fois plus de safran. La roue va donc moins loin (±183° sur les voiliers, ±333° sur le semi-rigide) ;
+  - au total, la butée du safran est atteinte en environ 1,4 s, contre 3,2 s à l'origine ;
 - propulseur d'étrave sur tous les bateaux :
   - poussée selon la taille, de 40 à 130 kgf (gammes Side-Power / Sleipner) ;
   - 0,3 s pour démarrer ;
@@ -94,10 +97,11 @@ Le modèle a 3 degrés de liberté (avance, dérive, lacet) et tourne à 120 Hz.
   - coupure thermique après environ 2,5 min d'utilisation cumulée ;
 - vent : ½ρV²·Cd·A.
 
-### Semi-rigide 10 m, hors-bord 250 ch
+### Semi-rigide 10 m, hors-bord 750 ch
 
 - **On gouverne en orientant le moteur** : la poussée suit l'angle du hors-bord. On manœuvre donc aussi en marche arrière, et à l'arrêt dès qu'on met un coup de gaz. Au point mort, tourner la roue ne fait rien.
-- **Carène planante** : bosse de résistance vers 9 à 11 nœuds, puis déjaugeage (la résistance retombe vers 15 nœuds). Vitesse max environ 40 nœuds.
+- **Carène planante** : bosse de résistance vers 9 à 11 nœuds, puis déjaugeage (la résistance retombe vers 15 nœuds).
+- **Puissance** : 750 ch, soit 3 fois la motorisation de référence (250 ch). La carène est calée pour 40 nœuds avec 250 ch, valeur typique d'un 10 m. Avec 750 ch sur la même carène, la vitesse max calculée est d'environ 60 nœuds. La poussée à l'arrêt est multipliée par environ 2,1 (hélice de même diamètre, au pas adapté). Le ralenti embrayé passe d'environ 3,3 à 4,6 nœuds.
 - **Léger et haut sur l'eau** : il dérive beaucoup plus au vent qu'un voilier et s'arrête plus vite.
 - **Flotteurs** : un contact modéré est amorti et n'est pas compté comme un choc.
 - Valeurs typiques de la catégorie, pas celles d'un modèle mesuré.
@@ -141,10 +145,10 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 83 vérifications. Elles portent sur :
+`npm test` lance 88 vérifications. Elles portent sur :
 - vitesse max des 6 bateaux ;
-- semi-rigide : vitesse, ralenti, pivot au moteur, dérive au vent, pas de traversée de catway ni de voisin ;
-- propulseur d'étrave (les 6 bateaux), manette +30 % et barre +50 % (mesurées dans la simulation) ;
+- semi-rigide : vitesse (750 ch), ralenti, pivot au moteur, dérive au vent, pas de traversée de catway ni de voisin jusqu'à 55 nœuds ;
+- propulseur d'étrave (les 6 bateaux), manette +30 %, barre +50 % en réactivité et +80 % en sensibilité (mesurées dans la simulation) ;
 - pare-battages : pas de choc compté, coque tenue écartée du ponton, mauvais bord, 4 + 4 à l'activation ;
 - effet d'hélice ;
 - 1 safran contre 2 ;
@@ -173,7 +177,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 ## Sources
 
 - Dimensionnement des propulseurs d'étrave : gammes Side-Power / Sleipner SE40 à SE130 (fiches produit et brochure : https://defender.ca/assets/pdf/sleipner-side-power/sidepower_brochure.pdf).
-- Semi-rigides de 10 m en mono-moteur : essais publiés (powerboatandrib.com, boattest.com). Aucun essai exact d'un 10 m avec un seul 250 ch n'a été trouvé : les ~40 nœuds sont une valeur typique.
+- Semi-rigides de 10 m en mono-moteur : essais publiés (powerboatandrib.com, boattest.com). Aucun essai exact d'un 10 m avec un seul 250 ch n'a été trouvé : les ~40 nœuds de référence sont une valeur typique, et les ~60 nœuds à 750 ch en sont déduits par le calcul.
 
 ## Sources d'inspiration
 
