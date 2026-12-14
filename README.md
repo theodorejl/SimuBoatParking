@@ -37,7 +37,7 @@ npm run build    # version statique dans dist/
 | **R** | Recommencer, même place |
 | **Échap** | Menu |
 | **M** | Son |
-| **H** | Aide |
+| **H** | Aide : règles de l'exercice et liste complète des touches du bateau (la partie est en pause tant qu'elle est ouverte). H, Échap ou un clic ailleurs la referme. |
 
 Les vues :
 1. Poste de barre (timonerie sur le yacht)
@@ -64,6 +64,7 @@ Les vues :
 
 ## Écran de jeu
 
+- **Coin haut droit** : le nom de la vue et le bouton **H** (aide). Le bouton **clignote en jaune pendant 5 secondes au début de chaque partie** (à « Appareiller » et à chaque R), puis s'arrête ; avec « réduire les animations » activé dans le système, il reste jaune fixe pendant 5 secondes. Un clic dessus, ou la touche H, ouvre l'aide : à gauche les règles de l'exercice choisi (garage, ponton visiteur, homme à la mer), à droite toutes les touches du bateau choisi (voilier, semi-rigide, catamaran, yacht). Le texte de l'aide est généré depuis une table unique (`src/help.js`).
 - **Bandeau central (bas)** : vent vrai et apparent, vitesse fond et dérive, cap et vitesse de giration.
 - **Coin bas droit** : roue (angle de barre et de safran, ou de moteur sur le semi-rigide), manette avec marche, régime et poussée, propulseur d'étrave (flèche allumée et jauge d'échauffement), état des pare-battages.
 - Sur un catamaran : deux manettes (bâbord rouge, tribord verte), marche, régime et poussée de chaque moteur. La manette qu'on actionne est soulignée. Pas de propulseur.
@@ -202,7 +203,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 178 vérifications. Elles portent sur :
+`npm test` lance 201 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
 - navigation au large : plein gaz dans 16 directions sans sortir de la zone, limite sans choc, cap et roche solides, sortie par le chenal ;
@@ -210,6 +211,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 - propulseur d'étrave (voiliers et semi-rigide), manette × 2 (1,04 /s), barre +50 % en réactivité et sensibilité × 3,6 (mesurées dans la simulation) ;
 - yacht : vitesse (29 nœuds), passage de la bosse, ralenti sur un ou deux moteurs, pivot, propulseur W / X sans coupure, place au ponton visiteur ;
 - homme à la mer : chute après 5 s de marche avant (voilier, semi-rigide, catamaran, yacht), dérive au vent, récupération le long du bord au point mort, échecs hélice et coque ;
+- aide (H) : table des touches sans doublon et identique aux touches lues par le jeu, règles par exercice liées aux constantes de l'exercice homme à la mer ;
 - pare-battages : pas de choc compté, coque tenue écartée du ponton, mauvais bord, 4 + 4 à l'activation ;
 - effet d'hélice ;
 - 1 safran contre 2 ;
@@ -230,6 +232,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 | `src/physics/wave.js` | Clapot |
 | `src/physics/dynamics.js` | Monde dynamique |
 | `src/physics/mob.js` | Exercice homme à la mer |
+| `src/help.js` | Aide en jeu (H) : touches par type de bateau et règles par exercice |
 | `src/world/layout.js` | Plan du port (places dimensionnées selon le bateau choisi) et zone de navigation au large |
 | `src/world/scene.js` | Décor |
 | `src/render/*.js` | Ciel, eau, coques (`boatModel.js`, `ribModel.js`, `catModel.js`, `yachtModel.js`), pare-battages (`fenders.js`), écume, flottaison, post-traitement |
