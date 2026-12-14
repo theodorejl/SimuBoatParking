@@ -212,6 +212,7 @@ function collide(s, p, obstacles, out, dyn) {
     const C = P[ci], r = C.r, px = C.px, py = C.py, pr = C.fender ? 'pare-battage' : p.softHull ? 'flotteur' : null;
     for (let oi = 0; oi < obstacles.length; oi++) {
       const o = obstacles[oi], key = oi * 32 + ci, n0 = s.cN.get(key);
+      if (o.kind === 'limite') continue;   // bord de la zone de navigation : frein progressif (limitBrake), pas un mur
       if (!n0 && (px < o.x0 - r || px > o.x1 + r || py < o.y0 - r || py > o.y1 + r)) continue;
       const qx = clamp(px, o.x0, o.x1), qy = clamp(py, o.y0, o.y1);
       const dx = px - qx, dy = py - qy, d = Math.hypot(dx, dy);
@@ -235,8 +236,7 @@ function collide(s, p, obstacles, out, dyn) {
         : Math.max(0, kN / nC * 2 * (pr ? 0.3 : 1) * pen + (vn < 0 ? -vn * ceff * (pr ? 0.8 : 1) : 0));
       const vt = -C.vx * ny + C.vy * nx, Ft = -clamp(vt * 8000, -0.3 * Fn, 0.3 * Fn);
       apply(C, Fn * nx - Ft * ny, Fn * ny + Ft * nx);
-      if (o.kind === 'limite') now.add(key);   // bord de la zone de navigation : on est arrêté, sans « choc »
-      else hit(key, vn, o.kind || 'obstacle', px - nx * r, py - ny * r, pr);
+      hit(key, vn, o.kind || 'obstacle', px - nx * r, py - ny * r, pr);
     }
   }
   // corps dynamiques : bateaux amarrés (défenses) et bouées — action / réaction
@@ -279,6 +279,28 @@ function collide(s, p, obstacles, out, dyn) {
   }
   for (const k of s.cN.keys()) if (!now.has(k)) s.cN.delete(k);
   s.inContact = now; s.contactNow = now.size > 0;
+}
+
+// Bord de la zone de navigation : pas un mur (à 120 nd un ressort renverrait le bateau en tête-à-queue) mais un frein
+// progressif : la vitesse d'approche est limitée à √(2·a·écart), nulle au bord ; le glissement le long du bord reste libre.
+export const LIM_DECEL = 6;   // m/s² : freinage de 120 nd sur ~315 m, imperceptible à 6 nd (0,8 m)
+function limitBrake(s, p, obstacles) {
+  const c = Math.cos(s.h), sn = Math.sin(s.h);
+  let vx = s.u * c - s.v * sn, vy = s.u * sn + s.v * c, touched = false;
+  for (const o of obstacles) {
+    if (o.kind !== 'limite') continue;
+    const qx = clamp(s.x, o.x0, o.x1), qy = clamp(s.y, o.y0, o.y1);
+    let nx = s.x - qx, ny = s.y - qy, d = Math.hypot(nx, ny);
+    if (d > 1e-6) { nx /= d; ny /= d; }
+    else {   // centre dans la bande interdite : sortir par la face la plus proche
+      const dl = s.x - o.x0, dr = o.x1 - s.x, dtp = s.y - o.y0, db = o.y1 - s.y, m = Math.min(dl, dr, dtp, db);
+      [nx, ny] = m === dl ? [-1, 0] : m === dr ? [1, 0] : m === dtp ? [0, -1] : [0, 1]; d = -m;
+    }
+    const gap = d - p.L / 2 - 0.5, vn = vx * nx + vy * ny, vIn = Math.sqrt(2 * LIM_DECEL * Math.max(0, gap));
+    if (-vn > vIn) { const dv = -vn - vIn; vx += dv * nx; vy += dv * ny; touched = true; }
+    if (gap < 0) { s.x -= gap * nx; s.y -= gap * ny; }
+  }
+  if (touched) { s.u = vx * c + vy * sn; s.v = -vx * sn + vy * c; }
 }
 
 // manette : butée au point mort lors du changement de sens (il faut relâcher puis réappuyer)
@@ -331,6 +353,7 @@ export function stepSim(s, p, inp, wv, obstacles, dt, dyn) {
   s.u += du * dt; s.v += dvv * dt; s.r += dr * dt;
   // amortissement visqueux de rotation faible à l'arrêt (eau)
   s.r -= s.r * Math.min(1, 0.04 * dt);
+  limitBrake(s, p, obstacles);
   const c = Math.cos(s.h), sn = Math.sin(s.h);
   s.x += (s.u * c - s.v * sn) * dt;
   s.y += (s.u * sn + s.v * c) * dt;

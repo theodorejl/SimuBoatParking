@@ -12,9 +12,10 @@ export const BOATS = [
   { id: 'c45', type: 'voilier', name: 'Croiseur 45', ft: 45, loa: 13.7, beam: 4.3, draft: 2.00, disp: 11500, hp: 55, vmaxKn: 7.3, mast: 19.5, btKgf: 100 },
   { id: 'c50', type: 'voilier', name: 'Croiseur 50', ft: 50, loa: 15.2, beam: 4.6, draft: 2.20, disp: 15500, hp: 75, vmaxKn: 7.7, mast: 21.5, btKgf: 130 },
   // Semi-rigide 10 m : coque planante en V, flotteurs, direction par orientation du moteur.
-  // Motorisation 750 ch (3 fois la référence). La carène est calée sur la référence typique 250 ch -> 40 nd ;
-  // vmaxKn est calculée à partir de cette carène (voir ribHull).
-  { id: 'rib10', type: 'semi-rigide', name: 'Semi-rigide 10 m', ft: 33, loa: 10.0, beam: 3.4, draft: 0.65, disp: 3600, hp: 750, ref: { hp: 250, kn: 40 }, vmaxKn: 0, mast: 0, btKgf: 40 },
+  // Motorisation 1500 ch (6 fois la référence 250 ch -> 40 nd ; 750 ch -> 59,8 nd auparavant, puis × 2).
+  // Vitesse max voulue : le double de la version 750 ch, 119,6 nd (vTarget) ; ce n'est plus un semi-rigide réaliste
+  // mais un bateau de record. La poussée suit la référence (∝ P^(2/3)), la carène est recalée pour vTarget (voir ribHull).
+  { id: 'rib10', type: 'semi-rigide', name: 'Semi-rigide 10 m', ft: 33, loa: 10.0, beam: 3.4, draft: 0.65, disp: 3600, hp: 1500, ref: { hp: 250, kn: 40 }, vTarget: 119.6, vmaxKn: 0, mast: 0, btKgf: 40 },
   // Catamarans de croisière, mêmes longueurs que les monocoques. Deux moteurs (hp = par moteur), pas de propulseur d'étrave.
   // Repères réels : Lagoon 40 (11,74 × 6,76 m, 10,9 t, 2 × 29 ch), Leopard 45 (13,7 × 7,36 m, ~15 t, 2 × 45 ch),
   // Lagoon 50 (14,75 × 8,10 m, ~21 t). Les 30 pieds de croisière sont rares : valeurs extrapolées.
@@ -138,13 +139,14 @@ function ribHull(boat) {
   const fn0 = Fn => 0.23 * Fn * Fn / (1 + Math.pow(Fn / 0.55, 4)) + 0.075 * Math.exp(-Math.pow((Fn - 0.5) / 0.2, 2));
   const Rlin = 60, Arud = 0.0025 * L * L, Afront = 0.04 * L * L;
   const app = v => 0.015 * 0.5 * RHO_W * v * v * Arud + 0.5 * RHO_A * 0.8 * Afront * v * v;   // embase + fardage
-  const vr = ref.kn * KN, T0r = 70 * ref.hp, FnR = vr / sqgL, kT = 1 - 1 / PITCH;
-  const kFric = (T0r * kT - Rlin * vr - app(vr) - W * fn0(FnR)) / (W * FnR * FnR);
+  const T0r = 70 * ref.hp, kT = 1 - 1 / PITCH, T0 = T0r * Math.pow(boat.hp / ref.hp, 2 / 3);
+  // carène calée sur la référence (poussée T0r à ref.kn), ou sur la vitesse voulue vTarget avec la poussée réelle T0
+  const [Tc, vr] = boat.vTarget ? [T0, boat.vTarget * KN] : [T0r, ref.kn * KN], FnR = vr / sqgL;
+  const kFric = (Tc * kT - Rlin * vr - app(vr) - W * fn0(FnR)) / (W * FnR * FnR);
   const resist = u => { const Fn = Math.abs(u) / sqgL; return W * (fn0(Fn) + kFric * Fn * Fn) * (u < 0 ? 1.6 : 1) * Math.sign(u) + Rlin * u; };
-  const T0 = T0r * Math.pow(boat.hp / ref.hp, 2 / 3);
-  let lo = 0.5, hi = 80;
+  let lo = 0.5, hi = 120;
   for (let i = 0; i < 60; i++) { const v = (lo + hi) / 2; if (resist(v) + app(v) < T0 * kT) lo = v; else hi = v; }
-  return { L, W, sqgL, Rlin, Arud, Afront, resist, T0, vmax: lo, vpitch: PITCH * lo };
+  return { L, W, sqgL, Rlin, Arud, Afront, resist, T0, vmax: lo, vpitch: PITCH * lo, kFric };
 }
 for (const b of BOATS) if (isRib(b)) b.vmaxKn = Math.round(ribHull(b).vmax / KN * 10) / 10;
 

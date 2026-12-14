@@ -51,7 +51,7 @@ Les vues :
 
 ## Menu
 
-- **Bateau** : 5 voiliers de 30 à 50 ft, dont le Dufour 41, et un **semi-rigide de 10 m** avec un hors-bord de 750 ch.
+- **Bateau** : 5 voiliers de 30 à 50 ft, dont le Dufour 41, et un **semi-rigide de 10 m** avec un hors-bord de 1500 ch (environ 120 nœuds).
 - **Catamaran** : 5 catamarans de croisière de 30 à 50 ft (mêmes longueurs que les voiliers), deux moteurs, sans propulseur.
 - **Hélice** : fixe ou repliable (voiliers).
 - **Safrans** : 1 ou 2. L'hélice reste toujours dans l'axe (voiliers). Sans objet sur un catamaran : un safran par coque, derrière son hélice.
@@ -101,11 +101,12 @@ Le modèle a 3 degrés de liberté (avance, dérive, lacet) et tourne à 120 Hz.
   - coupure thermique après environ 2,5 min d'utilisation cumulée ;
 - vent : ½ρV²·Cd·A.
 
-### Semi-rigide 10 m, hors-bord 750 ch
+### Semi-rigide 10 m, hors-bord 1500 ch
 
 - **On gouverne en orientant le moteur** : la poussée suit l'angle du hors-bord. On manœuvre donc aussi en marche arrière, et à l'arrêt dès qu'on met un coup de gaz. Au point mort, tourner la roue ne fait rien.
 - **Carène planante** : bosse de résistance vers 9 à 11 nœuds, puis déjaugeage (la résistance retombe vers 15 nœuds).
-- **Puissance** : 750 ch, soit 3 fois la motorisation de référence (250 ch). La carène est calée pour 40 nœuds avec 250 ch, valeur typique d'un 10 m. Avec 750 ch sur la même carène, la vitesse max calculée est d'environ 60 nœuds. La poussée à l'arrêt est multipliée par environ 2,1 (hélice de même diamètre, au pas adapté). Le ralenti embrayé passe d'environ 3,3 à 4,6 nœuds.
+- **Puissance et vitesse** : 1500 ch et 119,6 nœuds, le double de la version précédente (750 ch, 59,8 nœuds). La poussée à l'arrêt suit toujours la référence 250 ch / 40 nœuds, proportionnelle à P^(2/3) : 57,8 kN. La carène est recalée pour que cette motorisation tienne 119,6 nœuds ; 0 à 100 nœuds en 6,6 s. **Ce n'est plus un semi-rigide réaliste** : à cette vitesse, c'est un bateau de record. Le ralenti embrayé est d'environ 5,8 nœuds.
+- **Bord de la zone de navigation** : ce n'est pas un mur. Le bateau est freiné progressivement (6 m/s², soit 315 m depuis 120 nœuds) et s'arrête au bord sans rebondir ; il peut glisser le long du bord. Le message « Limite de la zone » s'affiche dès que le freinage commence.
 - **Léger et haut sur l'eau** : il dérive beaucoup plus au vent qu'un voilier et s'arrête plus vite.
 - **Flotteurs** : un contact modéré est amorti et n'est pas compté comme un choc.
 - Valeurs typiques de la catégorie, pas celles d'un modèle mesuré.
@@ -171,7 +172,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 - vitesse max des 11 bateaux ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
 - navigation au large : plein gaz dans 16 directions sans sortir de la zone, limite sans choc, cap et roche solides, sortie par le chenal ;
-- semi-rigide : vitesse (750 ch), ralenti, pivot au moteur, dérive au vent, pas de traversée de catway ni de voisin jusqu'à 55 nœuds ;
+- semi-rigide : vitesse (750 ch), ralenti, pivot au moteur, dérive au vent, pas de traversée de catway ni de voisin jusqu'à 120 nœuds ; arrêt au bord de la zone depuis 120 nœuds sans rebond ;
 - propulseur d'étrave (voiliers et semi-rigide), manette +30 %, barre +50 % en réactivité et +80 % en sensibilité (mesurées dans la simulation) ;
 - pare-battages : pas de choc compté, coque tenue écartée du ponton, mauvais bord, 4 + 4 à l'activation ;
 - effet d'hélice ;

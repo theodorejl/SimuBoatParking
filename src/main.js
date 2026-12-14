@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BOATS, CATS, makeParams, KN, isRib, isCat, catGeom } from './physics/boats.js';
-import { createState, stepSim } from './physics/sim.js';
+import { createState, stepSim, LIM_DECEL } from './physics/sim.js';
 import { createWind, updateWind, windAt, windVector } from './physics/wind.js';
 import { waveSet, waveHeight } from './physics/wave.js';
 import { createDyn, stepDyn } from './physics/dynamics.js';
@@ -391,7 +391,7 @@ function frame() {
     for (const ev of g.s.events.splice(0)) impact(ev);
     // bord de la zone de navigation (mur doux au large) : prévenir avant d'y être
     const sea = g.layout.sea; g.limT = Math.max(0, (g.limT || 0) - dt);
-    if (sea && g.limT === 0 && g.s.y > 150 && Math.min(g.s.x - sea.x0, sea.x1 - g.s.x, sea.y1 - g.s.y) < 60) { say('Limite de la zone de navigation — faites demi-tour'); g.limT = 8; }
+    if (sea && g.limT === 0 && g.s.y > 150 && Math.min(g.s.x - sea.x0, sea.x1 - g.s.x, sea.y1 - g.s.y) < 60 + (g.s.u * g.s.u + g.s.v * g.s.v) / (2 * LIM_DECEL)) { say('Limite de la zone de navigation — faites demi-tour'); g.limT = 8; }
     const st = g.st, sp = Math.hypot(g.s.u, g.s.v);
     if (st && st.inside && sp < 0.15 && Math.abs(g.s.r) < 0.02) g.parkT += dt; else g.parkT = 0;
     if (g.parkT > 2.5 && !g.parked) { g.parked = true; const lat = st.lat !== undefined ? `décalage ${(Math.abs(st.lat) * 100).toFixed(0)} cm` : `à ${(Math.abs(st.off) * 100).toFixed(0)} cm du ponton`; say(`⚓ Bien amarré ! ${lat}, angle ${st.angDeg.toFixed(0)}°, ${g.s.hits} choc(s). [R] recommencer · [N] autre place`, true); }

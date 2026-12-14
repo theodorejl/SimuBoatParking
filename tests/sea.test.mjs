@@ -26,10 +26,15 @@ const run = (boat, x, y, h, secs, lev = 1) => {
   ok('reste dans la zone de navigation', out === 0, out + ' sortie(s)');
   ok('va loin au large (y > 700 m)', far >= 3, far + ' cap(s) au-delà de 700 m');
 }
-// 2) la limite sud arrête le bateau sans compter de choc
-{ const r = run(rib, -400, 300, Math.PI / 2, 60);
-  ok('limite sud : arrêté au bord', r.s.y < sea.y1 + 1 && r.s.y > sea.y1 - 30, 'y ' + r.s.y.toFixed(1) + ' (bord ' + sea.y1 + ')');
-  ok('limite : aucun choc compté', r.s.hits === 0, r.s.hits + ' choc(s)'); }
+// 2) la limite sud freine le bateau lancé à pleine vitesse (~120 nd) : arrêt au bord, sans le franchir ni rebondir, sans choc
+{ const p = makeParams(rib, {}), s = createState(p, -400, 300, Math.PI / 2); setLevers(s, 1);
+  const yLim = sea.y1 - rib.loa / 2 - 0.5; let ymax = 0, vmax = 0, back = 0, reached = false;
+  for (let t = 0; t < 30; t += dt) { stepSim(s, p, {}, calm, obs, dt); ymax = Math.max(ymax, s.y); vmax = Math.max(vmax, s.u);
+    const vy = s.u * Math.sin(s.h) + s.v * Math.cos(s.h); if (s.y > yLim - 2) reached = true; if (reached) back = Math.min(back, vy); }
+  ok('limite sud : arrêté au bord depuis ' + (vmax / 0.514444).toFixed(0) + ' nd', reached && ymax <= yLim + 0.05, 'avant max ' + (ymax + rib.loa / 2).toFixed(1) + ' m (bord ' + sea.y1 + ')');
+  // l'ancien bord « ressort » renvoyait le bateau à 11 m/s (22 nd) ; il reste ici le léger écart quand il pivote le long du bord
+  ok('limite : pas de rebond', back > -1.5, 'vitesse de retour max ' + (-back).toFixed(2) + ' m/s');
+  ok('limite : aucun choc compté', s.hits === 0, s.hits + ' choc(s)'); }
 // 3) le cap à l'est et la roche balisée sont solides (chocs comptés)
 { const cp = L.cape, r = run(rib, cp.x0 - 120, (cp.y0 + cp.y1) / 2 + 40, 0, 20, 0.4);
   ok('cap : on le touche, on ne le traverse pas', r.s.hits > 0 && r.s.x < cp.x0 + 0.5, 'x ' + (r.s.x - cp.x0).toFixed(2) + ' m du bord, ' + r.s.hits + ' choc(s)'); }
