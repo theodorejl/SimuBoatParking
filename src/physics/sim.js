@@ -16,12 +16,16 @@ export function createState(p, x, y, h) {
     T: 0, rudFy: 0, windFy: 0, windFx: 0,
     bt: 0, btF: 0, btHeat: 0, btCut: false,           // propulseur d'étrave : consigne réelle -1..1, force, échauffement
     fenders: [],                                      // pare-battages sortis : [{ side: ±1, x: position le long de la coque }]
+    // catamaran : deux moteurs indépendants (0 = bâbord, 1 = tribord), chacun avec sa manette, son inverseur, son régime
+    eng: p.twin ? p.engines.map(() => ({ lever: 0, blockDir: 0, n: p.nIdle ?? 0.3, gear: 0, shiftT: 0, open: p.prop === 'fixed' ? 1 : 0.5, T: 0 })) : null,
     inContact: new Set(), cN: new Map(), events: [], hits: 0, maxImpact: 0, contactNow: false,
   };
 }
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const sgn = x => (x >= 0 ? 1 : -1);
+// met toutes les manettes à la même position (tests, réinitialisation)
+export function setLevers(s, v) { s.lever = v; if (s.eng) for (const e of s.eng) e.lever = v; }
 
 function CL(alpha, rev) {
   const a = Math.abs(alpha), as = 0.42, k = 3.2;
@@ -31,9 +35,11 @@ function CL(alpha, rev) {
 
 function rudderForces(s, p, T, out) {
   let Fx = 0, Fy = 0, N = 0;
-  const uu = Math.max(s.u, 0);
-  const dv = T > 0 && p.washK > 0 ? p.washK * (Math.sqrt(uu * uu + 2 * T / (RHO_W * p.Ad)) - uu) : 0;
+  const uu = Math.max(s.u, 0), totA = p.rudders.reduce((a, b) => a + b.A, 0);
   for (const rd of p.rudders) {
+    // catamaran : chaque safran est dans le flux de SON hélice
+    const Tr = rd.eng !== undefined ? s.eng[rd.eng].T : T, share = rd.eng !== undefined ? 1 : rd.A / totA;
+    const dv = Tr > 0 && p.washK > 0 ? p.washK * (Math.sqrt(uu * uu + 2 * Tr / (RHO_W * p.Ad)) - uu) : 0;
     const up = s.u - s.r * rd.y, vq = s.v + s.r * rd.x;
     const flow = fw => {
       const ua2 = (1 - fw) * up * Math.abs(up) + fw * (up + dv) * Math.abs(up + dv);
@@ -45,7 +51,7 @@ function rudderForces(s, p, T, out) {
       return { fy: -cl * q * rd.A, fx: -sg * (0.015 + 0.12 * cl * cl) * q * rd.A };
     };
     const full = flow(rd.fw), pure = flow(0);
-    const lim = 0.75 * Math.abs(T) * (rd.A / p.rudders.reduce((a, b) => a + b.A, 0));
+    const lim = 0.75 * Math.abs(Tr) * share;
     const fy = pure.fy + clamp(full.fy - pure.fy, -lim, lim);
     const fx = pure.fx + clamp(full.fx - pure.fx, -lim, lim);
     Fx += fx; Fy += fy; N += rd.x * fy - rd.y * fx;
@@ -80,29 +86,49 @@ function hullForces(s, p, out, gearNeutral) {
   out.Fy += Fy; out.N += N;
 }
 
-function propForces(s, p, out) {
-  // levier -> régime / marche
-  const l = s.lever, al = Math.abs(l);
+// Un moteur : manette -> inverseur (passage par le point mort) -> régime -> poussée. e = s (monomoteur) ou s.eng[i].
+function engineThrust(e, s, p) {
+  const l = e.lever, al = Math.abs(l);
   const want = al < 0.05 ? 0 : sgn(l);
-  if (want !== s.gear) {
-    if (s.gear !== 0) { s.gear = 0; s.shiftT = p.shiftTime ?? 0.7; }
-    else if (s.shiftT <= 0) s.gear = want;
+  if (want !== e.gear) {
+    if (e.gear !== 0) { e.gear = 0; e.shiftT = p.shiftTime ?? 0.7; }
+    else if (e.shiftT <= 0) e.gear = want;
   }
   const n0 = p.nIdle ?? 0.3;
   const nTarget = n0 + (1 - n0) * (al < 0.05 ? 0 : al);
-  const rate = nTarget > s.n ? 1 / (p.spoolUp ?? 1.4) : 1 / (p.spoolDown ?? 0.9);
-  s.n += clamp(nTarget - s.n, -rate * s.dt, rate * s.dt);
+  const rate = nTarget > e.n ? 1 / (p.spoolUp ?? 1.4) : 1 / (p.spoolDown ?? 0.9);
+  e.n += clamp(nTarget - e.n, -rate * s.dt, rate * s.dt);
   // hélice repliable
   if (p.prop === 'folding') {
-    if (s.gear === 0 && s.u > 1.5) s.open = Math.max(0, s.open - s.dt);
-    else if (s.gear !== 0) s.open = Math.min(1, s.open + s.dt * (s.gear < 0 ? 1.0 : 2.5));
+    if (e.gear === 0 && s.u > 1.5) e.open = Math.max(0, e.open - s.dt);
+    else if (e.gear !== 0) e.open = Math.min(1, e.open + s.dt * (e.gear < 0 ? 1.0 : 2.5));
   }
   let T = 0;
-  if (s.gear !== 0 && s.shiftT <= 0) {
-    const g = s.gear, eff = (g > 0 ? p.effFwd : p.effRev) * (p.prop === 'fixed' ? 1 : 0.3 + 0.7 * s.open);
+  if (e.gear !== 0 && e.shiftT <= 0) {
+    const g = e.gear, eff = (g > 0 ? p.effFwd : p.effRev) * (p.prop === 'fixed' ? 1 : 0.3 + 0.7 * e.open);
     const f = g > 0 ? clamp(1 - s.u / p.vpitch, 0, 1) : (s.u > 0 ? 0.7 : clamp(1 + s.u / p.vpitch, 0, 1));
-    T = g * p.T0 * eff * s.n * s.n * f;
+    T = g * p.T0 * eff * e.n * e.n * f;
   }
+  e.T = T;
+  return T;
+}
+// Catamaran : deux hélices écartées de ±y -> moment de lacet -y·T (bâbord en avant : l'étrave part sur tribord).
+// Hélices à pas contraires (tournant vers l'extérieur) : l'effet de pas de chacune agit à l'arrière.
+function twinPropForces(s, p, out) {
+  const fade = 1 / (1 + Math.pow(Math.abs(s.u) / 1.0, 2));
+  let Ts = 0;
+  p.engines.forEach((E, i) => {
+    const T = engineThrust(s.eng[i], s, p); Ts += T;
+    out.Fx += T; out.N += -E.y * T;
+    if (T !== 0) { const Fy = E.handed * (T < 0 ? -1 : 0.25) * p.walk * Math.abs(T) * fade; out.Fy += Fy; out.N += p.xProp * Fy; }
+  });
+  // résumé pour l'affichage (le détail par moteur est dans s.eng)
+  const [a, b] = s.eng;
+  s.T = Ts; s.lever = (a.lever + b.lever) / 2; s.n = Math.max(a.n, b.n); s.gear = a.gear || b.gear; s.shiftT = Math.max(a.shiftT, b.shiftT);
+}
+function propForces(s, p, out) {
+  if (p.twin) return twinPropForces(s, p, out);
+  const T = engineThrust(s, s, p);
   s.T = T;
   if (p.outboard) {
     // hors-bord : la poussée suit l'orientation du moteur (barre à tribord -> poupe poussée vers bâbord en avant,
@@ -136,6 +162,7 @@ function bowThrusterForces(s, p, want, out) {
 // Demi-largeur de la coque à l'abscisse x : bordé lissé (interpolation des sommets des cercles de collision),
 // pas le festonnage entre cercles. 0 au-delà de l'étrave et du tableau.
 export function hullHalfBeam(p, x) {
+  if (p.halfBeam) return p.halfBeam(x);
   const cs = p.circles;
   if (x <= cs[0].x) return Math.max(0, cs[0].r - (cs[0].x - x));
   for (let i = 1; i < cs.length; i++) if (x <= cs[i].x) {
@@ -158,7 +185,8 @@ function depthIn(o, px, py, nx, ny) {
 function collide(s, p, obstacles, out, dyn) {
   const c = Math.cos(s.h), sn = Math.sin(s.h);
   const now = new Set();
-  const kN = p.m * 70, ceff = 2 * 0.5 * Math.sqrt(kN * p.m / p.circles.length * 2);
+  const nC = Math.min(p.circles.length, 7);   // raideur par cercle : celle d'une coque à 7 cercles (catamaran : 22 cercles)
+  const kN = p.m * 70, ceff = 2 * 0.5 * Math.sqrt(kN * p.m / nC * 2);
   const vx = s.u * c - s.v * sn, vy = s.u * sn + s.v * c;
   const P = p.circles.map(cc => ({ bx: cc.x, by: cc.y, r: cc.r, fender: false }));
   for (const f of s.fenders) { const hb = hullHalfBeam(p, f.x); if (hb > 0.3) P.push({ bx: f.x, by: f.side * (hb + FENDER - FENDER_R), r: FENDER_R, fender: true }); }
@@ -204,10 +232,11 @@ function collide(s, p, obstacles, out, dyn) {
       const vn = C.vx * nx + C.vy * ny;
       const Fn = C.fender
         ? Math.max(0, fenderSpring(pen) + (vn < 0 ? -vn * cFend : 0))
-        : Math.max(0, kN / p.circles.length * 2 * (pr ? 0.3 : 1) * pen + (vn < 0 ? -vn * ceff * (pr ? 0.8 : 1) : 0));
+        : Math.max(0, kN / nC * 2 * (pr ? 0.3 : 1) * pen + (vn < 0 ? -vn * ceff * (pr ? 0.8 : 1) : 0));
       const vt = -C.vx * ny + C.vy * nx, Ft = -clamp(vt * 8000, -0.3 * Fn, 0.3 * Fn);
       apply(C, Fn * nx - Ft * ny, Fn * ny + Ft * nx);
-      hit(key, vn, o.kind || 'obstacle', px - nx * r, py - ny * r, pr);
+      if (o.kind === 'limite') now.add(key);   // bord de la zone de navigation : on est arrêté, sans « choc »
+      else hit(key, vn, o.kind || 'obstacle', px - nx * r, py - ny * r, pr);
     }
   }
   // corps dynamiques : bateaux amarrés (défenses) et bouées — action / réaction
@@ -252,7 +281,16 @@ function collide(s, p, obstacles, out, dyn) {
   s.inContact = now; s.contactNow = now.size > 0;
 }
 
-// input: { steer: -1|0|1 (bâbord=-1/Q, tribord=+1/D), thr: -1|0|1 (haut=+1), center, neutral, bow: -1|0|1 (←/→) }
+// manette : butée au point mort lors du changement de sens (il faut relâcher puis réappuyer)
+function leverInput(e, thr, dt) {
+  if (!thr) { e.blockDir = 0; return; }
+  if (e.blockDir === thr) return;
+  const prev = e.lever;
+  e.lever = clamp(e.lever + thr * LEVER_RATE * dt, -1, 1);
+  if (prev * e.lever < 0) { e.lever = 0; e.blockDir = thr; }
+}
+
+// input: { steer: -1|0|1 (bâbord=-1, tribord=+1), thr: -1|0|1 (haut=+1), thrP / thrS (catamaran : manette bâbord / tribord seule), center, neutral, bow: -1|0|1 }
 export function stepSim(s, p, inp, wv, obstacles, dt, dyn) {
   s.dt = dt;
   // --- roue : tourne tant que la touche est tenue, ne revient PAS au milieu ---
@@ -265,21 +303,23 @@ export function stepSim(s, p, inp, wv, obstacles, dt, dyn) {
   const rmax = (p.rudderRate ?? 12) * HELM_K * HELM_SENS * Math.PI / 180 * dt;
   s.rudder += clamp(rt - s.rudder, -rmax, rmax);
   // --- manette : butée au point mort lors du changement de sens ---
-  if (inp.neutral) { s.lever = 0; s.blockDir = 0; }
-  if (inp.thr) {
-    if (s.blockDir === inp.thr) { /* il faut relâcher puis réappuyer */ }
-    else {
-      const prev = s.lever;
-      s.lever = clamp(s.lever + inp.thr * LEVER_RATE * dt, -1, 1);
-      if (prev * s.lever < 0) { s.lever = 0; s.blockDir = inp.thr; }
-    }
-  } else s.blockDir = 0;
-  if (s.shiftT > 0) s.shiftT -= dt;
+  if (p.twin) {
+    // catamaran : thrP / thrS = manette bâbord / tribord seule ; thr = les deux ensemble
+    s.eng.forEach((e, i) => {
+      if (inp.neutral) { e.lever = 0; e.blockDir = 0; }
+      leverInput(e, (i === 0 ? inp.thrP : inp.thrS) || inp.thr || 0, dt);
+      if (e.shiftT > 0) e.shiftT -= dt;
+    });
+  } else {
+    if (inp.neutral) { s.lever = 0; s.blockDir = 0; }
+    leverInput(s, inp.thr || 0, dt);
+    if (s.shiftT > 0) s.shiftT -= dt;
+  }
 
   const out = { Fx: 0, Fy: 0, N: 0 };
   propForces(s, p, out);
   bowThrusterForces(s, p, inp.bow || 0, out);
-  hullForces(s, p, out, s.gear === 0);
+  hullForces(s, p, out, p.twin ? s.eng.every(e => e.gear === 0) : s.gear === 0);
   rudderForces(s, p, s.T, out);
   windForces(s, p, wv, out);
   collide(s, p, obstacles, out, dyn);

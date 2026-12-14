@@ -15,7 +15,7 @@ ok('manette +30 %', Math.abs(LEVER_RATE - 0.52) < 1e-9, LEVER_RATE + ' /s (0,4 a
   const p = makeParams(BOATS[2], {}), sl = createState(p, 0, 0, 0); sl.wheel = 999; stepSim(sl, p, {}, calm, [], dt);
   ok('barre : safran plafonné à sa butée', Math.abs(sl.rudder * 57.3) <= p.rudderMax + 1e-6, 'butée ' + p.rudderMax + '°'); }
 { const m = run(BOATS[2], 1.0, s => { s.lever = 0; }, () => ({ thr: 1 })); ok('manette : course mesurée en 1 s', Math.abs(m.lever - 0.52) < 0.01, 'levier ' + m.lever.toFixed(3) + ' après 1 s'); }
-for (const b of BOATS) {
+for (const b of BOATS.filter(b => b.btKgf > 0)) {   // catamarans : pas de propulseur (tests/cat.test.mjs)
   const l = run(b, 10, null, () => ({ bow: -1 })), r = run(b, 10, null, () => ({ bow: 1 })), z = run(b, 10, null, () => ({}));
   ok('propulseur ← ' + b.name, deg(l.h) < -8, 'cap ' + deg(l.h).toFixed(1) + '° en 10 s');
   ok('propulseur → ' + b.name, deg(r.h) > 8 && Math.abs(deg(z.h)) < 0.01, 'cap ' + deg(r.h).toFixed(1) + '° (sans commande ' + deg(z.h).toFixed(3) + '°)');

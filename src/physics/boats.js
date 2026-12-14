@@ -15,9 +15,19 @@ export const BOATS = [
   // Motorisation 750 ch (3 fois la référence). La carène est calée sur la référence typique 250 ch -> 40 nd ;
   // vmaxKn est calculée à partir de cette carène (voir ribHull).
   { id: 'rib10', type: 'semi-rigide', name: 'Semi-rigide 10 m', ft: 33, loa: 10.0, beam: 3.4, draft: 0.65, disp: 3600, hp: 750, ref: { hp: 250, kn: 40 }, vmaxKn: 0, mast: 0, btKgf: 40 },
+  // Catamarans de croisière, mêmes longueurs que les monocoques. Deux moteurs (hp = par moteur), pas de propulseur d'étrave.
+  // Repères réels : Lagoon 40 (11,74 × 6,76 m, 10,9 t, 2 × 29 ch), Leopard 45 (13,7 × 7,36 m, ~15 t, 2 × 45 ch),
+  // Lagoon 50 (14,75 × 8,10 m, ~21 t). Les 30 pieds de croisière sont rares : valeurs extrapolées.
+  { id: 'k30', type: 'catamaran', name: 'Catamaran 30', ft: 30, loa: 9.3,  beam: 5.0, draft: 0.95, disp: 4500,  hp: 15, vmaxKn: 7.0, mast: 13.0, btKgf: 0 },
+  { id: 'k35', type: 'catamaran', name: 'Catamaran 35', ft: 35, loa: 10.7, beam: 5.9, draft: 1.10, disp: 7500,  hp: 21, vmaxKn: 7.5, mast: 15.5, btKgf: 0 },
+  { id: 'k41', type: 'catamaran', name: 'Catamaran 41', ft: 41, loa: 12.4, beam: 7.0, draft: 1.30, disp: 11500, hp: 40, vmaxKn: 8.0, mast: 19.0, btKgf: 0 },
+  { id: 'k45', type: 'catamaran', name: 'Catamaran 45', ft: 45, loa: 13.7, beam: 7.4, draft: 1.45, disp: 15000, hp: 45, vmaxKn: 8.3, mast: 21.5, btKgf: 0 },
+  { id: 'k50', type: 'catamaran', name: 'Catamaran 50', ft: 50, loa: 15.2, beam: 8.3, draft: 1.45, disp: 21000, hp: 57, vmaxKn: 8.5, mast: 25.0, btKgf: 0 },
 ];
 export const SAILBOATS = BOATS.filter(b => b.type === 'voilier');
 export const isRib = b => b.type === 'semi-rigide';
+export const isCat = b => b.type === 'catamaran';
+export const CATS = BOATS.filter(isCat);
 
 function circlesFor(boat, L) {
   return [-0.46, -0.32, -0.16, 0, 0.16, 0.32, 0.46].map((f, i) => {
@@ -36,6 +46,7 @@ const bowThruster = (boat, L) => ({ btT: boat.btKgf * G, btX: (isRib(boat) ? 0.3
 // opts: { prop: 'fixed'|'folding', rudders: 1|2, handed: 1 (hélice à droite) | -1 } — ignorés pour le semi-rigide
 export function makeParams(boat, opts = {}) {
   if (isRib(boat)) return ribParams(boat, opts);
+  if (isCat(boat)) return catParams(boat, opts);
   const prop = opts.prop || 'fixed';
   const nr = opts.rudders || 1;
   const handed = opts.handed || 1;
@@ -67,6 +78,52 @@ export function makeParams(boat, opts = {}) {
     circles: circlesFor(boat, L), softHull: false,
     wheelLock: 330, rudderMax: 35, rudderRate: 12,
     ...bowThruster(boat, L),
+  };
+}
+
+// Catamaran : géométrie commune au modèle 3D et à la physique (entraxe des coques, demi-largeur d'une coque)
+export function catGeom(boat) { const d = 0.39 * boat.beam; return { d, rh: boat.beam / 2 - d }; }
+
+// Cercles de contact d'un catamaran : une rangée par coque (étraves aux coins extérieurs), plus une rangée sous la nacelle
+// pour qu'un catway ne passe pas entre les coques. ≤ 23 cercles (+ 8 pare-battages < 32 : clés de contact).
+function catCircles(boat, L) {
+  const { d, rh } = catGeom(boat), out = [];
+  const xs = [-0.47, -0.35, -0.235, -0.12, 0, 0.12, 0.235, 0.35, 0.47], ks = [0.9, 1, 1, 1, 1, 1, 0.95, 0.8, 0.45];
+  for (const sg of [-1, 1]) xs.forEach((f, i) => { const r = Math.max(0.3, rh * ks[i]), lim = L / 2 - r; out.push({ x: Math.max(-lim, Math.min(lim, f * L)), y: sg * d, r }); });
+  for (const [f, k] of [[-0.30, 0.93], [-0.10, 0.95], [0.10, 0.95], [0.26, 0.85]]) out.push({ x: f * L, y: 0, r: Math.min(k * d, L / 2 - Math.abs(f * L) - 0.1) });
+  return out;
+}
+function catParams(boat, opts = {}) {
+  const prop = opts.prop || 'fixed';
+  const L = boat.loa, B = boat.beam, m = boat.disp, vmax = boat.vmaxKn * KN, { d } = catGeom(boat);
+  const T0 = 115 * boat.hp;                         // poussée statique PAR moteur (embase saildrive)
+  const vref = vmax * 1.12, vpitch = 1.6 * vref;
+  const Cx = 2 * T0 * (1 - vref / vpitch) / (vref * vref);
+  const Iz = m * (Math.pow(0.27 * L, 2) + 0.6 * d * d);   // masse répartie sur deux coques écartées
+  const Aside = 0.5 * L * boat.draft * 1.1;           // deux coques peu profondes + quillons
+  const Cq = 0.5 * RHO_W * 0.9 * Aside;
+  const Kl = 0.5 * RHO_W * 2.0 * Aside * 0.25 * 0.5;  // quillons à faible allongement : moitié moins de portance qu'une quille
+  const Ar = 0.006 * L * L, D = 0.035 * L;
+  const circles = catCircles(boat, L), outer = circles.filter(c => c.y > 0);
+  // demi-largeur hors tout (bord extérieur de la coque) le long de la longueur — pour les pare-battages
+  const halfBeam = x => {
+    if (x <= outer[0].x) return Math.max(0, d + outer[0].r - (outer[0].x - x));
+    for (let i = 1; i < outer.length; i++) if (x <= outer[i].x) { const a = outer[i - 1], b = outer[i], t = (x - a.x) / (b.x - a.x); return d + a.r + t * (b.r - a.r); }
+    const l = outer[outer.length - 1]; return Math.max(0, d + l.r - (x - l.x));
+  };
+  return {
+    boat, prop, nRudders: 2, handed: 1, L, m, vmax, T0, vpitch, Cx, outboard: false, twin: true,
+    engines: [{ y: -d, handed: -1 }, { y: d, handed: 1 }],          // hélices tournant vers l'extérieur
+    mx: m * 1.05, my: m * 1.6, Izt: Iz * 1.6, Cq, Kl, strips: strips(L, [.06, .09, .11, .13, .15, .15, .13, .11, .07]),
+    Rlin: 90 + 8 * m / 1000,
+    rudders: [-1, 1].map((sg, i) => ({ x: -0.44 * L, y: sg * d, A: Ar, fw: 0.35, eng: i })),   // un safran derrière chaque hélice
+    Ad: Math.PI * D * D / 4, washK: 0.8, xProp: -0.36 * L,
+    effFwd: prop === 'fixed' ? 1.0 : 0.93, effRev: prop === 'fixed' ? 0.72 : 0.50, walk: prop === 'fixed' ? 0.18 : 0.15,
+    nIdle: 0.3, rpmMax: 3000, spoolUp: 1.4, spoolDown: 0.9, shiftTime: 0.7,
+    Alat: 0.24 * L * L, Afront: 0.11 * L * L, xCE: 0.05 * L,          // grand fardage : nacelle, rouf haut, deux coques
+    circles, halfBeam, softHull: false,
+    wheelLock: 330, rudderMax: 35, rudderRate: 12,
+    btT: 0, btX: 0.4 * L, btHeatMax: 150,                              // pas de propulseur d'étrave
   };
 }
 
