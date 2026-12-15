@@ -39,7 +39,7 @@ export function letterKeys(kind, ex) {
 export const VIEW_HELP = '1 Poste de barre · 2 Arrière tribord · 3 Arrière bâbord · 4 Étrave · 5 Haut de mât · 6 Poursuite · 7 Dessus · 8 Ponton · 9 Maquette 3/4';
 
 export function rules(ex, kind) {
-  const common = ['Les chocs sont comptés : le contact léger sur les pare-battages ne compte pas, la coque contre un obstacle oui.', 'Le vent et ses rafales poussent le bateau : anticipez-les.'];
+  const common = ['Les chocs sont comptés : le contact léger sur les pare-battages ne compte pas, la coque contre un obstacle oui.', 'Le vent et ses rafales poussent le bateau : anticipez-les.', 'Les vagues se règlent de 0 cm à 2 m au menu : de face elles vous ralentissent, et l\'étrave qui retombe tape (coup sourd, gerbe, perte de vitesse). Ralentissez ou prenez-les en biais.'];
   if (ex === 'M') return {
     t: 'Exercice : homme à la mer',
     items: [

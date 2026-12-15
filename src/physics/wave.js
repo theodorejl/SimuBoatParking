@@ -6,13 +6,18 @@ const BASE = [ // [écart d'angle / vent (rad), longueur d'onde (m), amplitude r
 ];
 const SUM = BASE.reduce((a, b) => a + b[2], 0);
 
-export function waveSet(windFromDeg, kn) {
+// heightCm : hauteur creux-à-crête réglée au menu (0 à 200 cm) = 2 × somme des amplitudes.
+// Plus la mer grossit, plus les longueurs d'onde s'allongent (cambrure réaliste : λ ∝ √H au-delà de 20 cm).
+export function waveSet(windFromDeg, kn, heightCm) {
   const th = windFromDeg * Math.PI / 180, a0 = Math.atan2(Math.cos(th), -Math.sin(th));
-  const A = (0.012 + 0.0042 * kn) * 1.6;   // somme des amplitudes (m) — clapot de port abrité
-  return BASE.map(([da, lam, ra, ph]) => {
-    const a = a0 + da, k = 2 * Math.PI / lam;
+  const H = heightCm === undefined ? (0.012 + 0.0042 * kn) * 3.2 : Math.max(0, heightCm) / 100;
+  const A = H / 2, sc = Math.min(4.5, Math.max(1, Math.sqrt(H / 0.2)));
+  const ws = BASE.map(([da, lam, ra, ph]) => {
+    const a = a0 + da, k = 2 * Math.PI / (lam * sc);
     return { dx: Math.cos(a), dy: Math.sin(a), k, w: Math.sqrt(G * k), amp: A * ra / SUM, ph };
   });
+  ws.H = H; ws.dir = a0;   // direction de propagation du train principal
+  return ws;
 }
 
 export function waveHeight(ws, x, y, t) {

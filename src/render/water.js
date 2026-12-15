@@ -5,7 +5,15 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 
 const VS = `
 uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW;
-void main(){ vUv = textureMatrix * vec4(position,1.0); vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
+uniform float uT; uniform vec4 uWA[5]; uniform vec2 uWB[5];
+void main(){
+  vUv = textureMatrix * vec4(position,1.0); vec4 w = modelMatrix*vec4(position,1.0);
+  // relief réel de la houle (mêmes trains que la physique) ; les trains plus courts que le maillage local sont estompés
+  float r = length(w.xz - cameraPosition.xz), sp = 0.05 + 0.21*pow(r, 0.6) + 0.0262*r;
+  float h = 0.0;
+  for (int i=0;i<5;i++){ vec4 A=uWA[i]; vec2 B=uWB[i]; float lam = 6.2832/A.z; float fade = smoothstep(2.0*sp, 5.0*sp, lam);
+    h += fade*B.x*sin(dot(w.xz,A.xy)*A.z - A.w*uT + B.y); }
+  w.y += h; vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
 
 const FS = `
 uniform vec3 color; uniform sampler2D tDiffuse;
@@ -70,6 +78,21 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
+// Maillage polaire centré sur la caméra : très fin près des bateaux, large au loin (rayon ∝ (i/N)^2,5).
+function polarGrid(R, N, M) {
+  const pos = [], idx = [];
+  pos.push(0, 0, 0);
+  for (let i = 1; i <= N; i++) { const r = R * Math.pow(i / N, 2.5); for (let j = 0; j < M; j++) { const a = j / M * Math.PI * 2; pos.push(Math.cos(a) * r, Math.sin(a) * r, 0); } }
+  for (let j = 0; j < M; j++) idx.push(0, 1 + j, 1 + (j + 1) % M);
+  for (let i = 1; i < N; i++) for (let j = 0; j < M; j++) {
+    const a = 1 + (i - 1) * M + j, b = 1 + (i - 1) * M + (j + 1) % M, c = 1 + i * M + j, d = 1 + i * M + (j + 1) % M;
+    idx.push(a, c, b, b, c, d);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), R * 1.5); g.boundingBox = new THREE.Box3(new THREE.Vector3(-R, -R, -4), new THREE.Vector3(R, R, 4));
+  return g;
+}
+
 export function createWater(quality, size) {
   const shader = {
     name: 'EauPort',
@@ -85,7 +108,7 @@ export function createWater(quality, size) {
     vertexShader: VS, fragmentShader: FS,
   };
   const k = quality === 'eco' ? 0.35 : 0.5;
-  const water = new Reflector(new THREE.PlaneGeometry(3000, 3000), { shader, textureWidth: size.x * k, textureHeight: size.y * k, clipBias: 0.002, color: 0xffffff, multisample: 0 });
+  const water = new Reflector(polarGrid(1500, 220, 240), { shader, textureWidth: size.x * k, textureHeight: size.y * k, clipBias: 0.002, color: 0xffffff, multisample: 0 });
   water.rotation.x = -Math.PI / 2; water.position.set(100, 0, 100); water.receiveShadow = false;
   water.userData.scale = k;
   return water;

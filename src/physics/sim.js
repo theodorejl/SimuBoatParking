@@ -1,6 +1,7 @@
 // Physique 3 DDL (cavalement u, dérive v, lacet r) — pas de temps fixe. Aucune dépendance à Three.js.
 // Repère : X est, Y sud (carte, nord en haut). Cap h : avant = (cos h, sin h), tribord = (-sin h, cos h).
 // r > 0 = le bateau tourne vers tribord. Corps : x avant, y tribord.
+import { waveDragFx } from './seaway.js';
 import { RHO_W, RHO_A } from './boats.js';
 
 export const LEVER_RATE = 1.04;   // course de la manette par seconde (0,4 à l'origine, 0,52 ensuite, puis × 2 : butée avant en moins d'une seconde)
@@ -340,6 +341,7 @@ export function stepSim(s, p, inp, wv, obstacles, dt, dyn) {
   hullForces(s, p, out, p.twin ? s.eng.every(e => e.gear === 0) : s.gear === 0);
   rudderForces(s, p, s.T, out);
   windForces(s, p, wv, out);
+  if (s.sea) out.Fx += waveDragFx(s.sea, s, p);   // résistance ajoutée par la houle
   if (s.exts) for (const e of s.exts) { const c = Math.cos(s.h), sn = Math.sin(s.h), fb = e.fx * c + e.fy * sn, fl = -e.fx * sn + e.fy * c; out.Fx += fb; out.Fy += fl; out.N += e.lx * fl - e.ly * fb; }   // aussières d'amarrage
   if (s.ext) { const c = Math.cos(s.h), sn = Math.sin(s.h), fb = s.ext.fx * c + s.ext.fy * sn, fl = -s.ext.fx * sn + s.ext.fy * c; out.Fx += fb; out.Fy += fl; out.N += fl * s.ext.lx; }   // force extérieure au point d'étrave (chaîne de mouillage)
   collide(s, p, obstacles, out, dyn);

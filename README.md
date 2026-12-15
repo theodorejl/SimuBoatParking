@@ -217,6 +217,12 @@ Il y a 5 trains de vagues (ω² = gk), orientés par le vent. Les mêmes vagues 
 
 Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'eau aux chocs.
 
+**Hauteur réglable de 0 cm à 2 m** (curseur « Hauteur des vagues » du menu, 20 cm par défaut). H = creux à crête = 2 × la somme des amplitudes. Au-delà de 20 cm les longueurs d'onde grandissent en √H (jusqu'à ×3,2 à 2 m, pente d'un train < 0,12) pour garder une cambrure réaliste.
+- **Relief réel** : le maillage d'eau (polaire, centré sur la caméra, fin près des bateaux) est déplacé dans le vertex shader avec les mêmes trains que la physique ; les trains plus courts que le maillage local sont estompés.
+- **Résistance ajoutée** (`src/physics/seaway.js`, `waveDragFx`) : R = 0,18·ρ·g·ζa²·B²/L, proportionnelle à H², pleine de face, nulle de l'arrière et à l'arrêt. Un voilier de 41 pieds passe de 6,8 à 3,8 nd de face dans 2 m, à manette identique.
+- **Tape d'étrave** (`stepSlam`) : quand l'étrave retombe dans l'eau montante plus vite qu'un seuil (1,6 m/s pour le semi-rigide, 1,4 + 0,06·L sinon), on a un coup sourd de la coque, une gerbe, une secousse de caméra, un cabrage inverse et une petite perte de vitesse.
+- **Son** : la mer plus forte rend le ressac plus présent et plus brillant ; quand la proue plonge la poupe se soulève, le régime monte (jusqu'à +11 %) et la charge baisse (hélice qui se désamorce) ; quand elle remonte, le moteur peine. La tape ajoute un coup grave, un claquement et une gerbe.
+
 ## Rendu (`src/render/`, `src/world/scene.js`)
 
 - **Eau** : reflets réels distordus par les vagues, Fresnel, reflets du soleil. Écume et rides le long des pontons, calculées à partir d'un champ de distance pré-calculé. Écume d'étrave, sillage, remous d'hélice (vers l'avant en marche arrière), par coque et par moteur sur un catamaran. Le plan d'eau suit la caméra, ce qui permet d'aller loin.
@@ -245,8 +251,9 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 302 vérifications. Elles portent sur :
+`npm test` lance 321 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
+- vagues de 0 à 2 m : hauteur, cambrure, résistance ajoutée, tapes d'étrave, vitesse perdue de face ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
 - navigation au large : plein gaz dans 16 directions sans sortir de la zone, limite sans choc, cap et roche solides, sortie par le chenal ;
 - semi-rigide : pont tourné vers le haut (plus d'eau visible dans le fond), vitesse (1500 ch, ~120 nœuds), ralenti, pivot au moteur, dérive au vent, pas de traversée de catway ni de voisin jusqu'à 120 nœuds ; arrêt au bord de la zone depuis 120 nœuds sans rebond ;
@@ -272,7 +279,8 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 | `src/physics/boats.js` | 5 voiliers, 5 catamarans, le semi-rigide et le yacht, paramètres (valeurs typiques de la classe, pas constructeur) |
 | `src/physics/sim.js` | Bateau du joueur et collisions |
 | `src/physics/wind.js` | Vent et rafales |
-| `src/physics/wave.js` | Clapot |
+| `src/physics/wave.js` | Houle (0 à 2 m) |
+| `src/physics/seaway.js` | Résistance ajoutée par la houle, tape d'étrave |
 | `src/physics/dynamics.js` | Monde dynamique |
 | `src/physics/mob.js` | Exercice homme à la mer |
 | `src/render/thumbs.js` | Vignettes des bateaux du menu (rendu hors écran des modèles 3D) |

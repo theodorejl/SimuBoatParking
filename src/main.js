@@ -3,6 +3,7 @@ import { BOATS, CATS, makeParams, KN, isRib, isCat, isYacht, catGeom } from './p
 import { createState, stepSim, LIM_DECEL } from './physics/sim.js';
 import { createWind, updateWind, windAt, windVector } from './physics/wind.js';
 import { waveSet, waveHeight } from './physics/wave.js';
+import { createSlam, stepSlam } from './physics/seaway.js';
 import { createDyn, stepDyn } from './physics/dynamics.js';
 import { buildLayout, parkingStatus, wrapPi } from './world/layout.js';
 import { buildWorld } from './world/scene.js';
@@ -26,7 +27,7 @@ import { depthAt as depthAtX, createAnchor, stepAnchor, localWind, createFleet, 
 import { TRAFFIC_MODES, reserveBerths, createTraffic, stepTraffic } from './physics/traffic.js';
 
 const $ = id => document.getElementById(id);
-const cfg = { boat: 2, prop: 'fixed', rud: 1, wdir: 200, wkn: 12, gust: 35, shift: 10, ex: 'B', moor: 0, traffic: 'none', tod: 'soir', q: 'haut' };
+const cfg = { boat: 2, prop: 'fixed', rud: 1, wdir: 200, wkn: 12, wave: 20, gust: 35, shift: 10, ex: 'B', moor: 0, traffic: 'none', tod: 'soir', q: 'haut' };
 
 // ---------- rendu ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
@@ -87,7 +88,7 @@ function refreshMenu() {
   $('ribnote').textContent = rib ? '— sans objet : le semi-rigide gouverne en orientant son hors-bord' : yac ? '— sans objet : hélices d\'arbre à pas fixe' : cat ? '— des deux moteurs' : '';
   $('exnote').textContent = yac ? '— le yacht ne tient pas dans les places : ponton visiteur ou homme à la mer' : '';
   $('menuhint').innerHTML = menuHint(yac ? 'yacht' : cat ? 'cat' : rib ? 'rib' : 'mono');
-  $('rudnote').textContent = cat ? '— sans objet : un safran par coque, derrière son hélice' : yac ? '— sans objet : un safran derrière chaque hélice' : ''; $('wdirv').textContent = cfg.wdir + '° ' + ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(cfg.wdir / 45) % 8]; $('wknv').textContent = cfg.wkn + ' nd'; $('wgustv').textContent = cfg.gust + ' %'; $('wshiftv').textContent = '± ' + cfg.shift + '°'; }
+  $('rudnote').textContent = cat ? '— sans objet : un safran par coque, derrière son hélice' : yac ? '— sans objet : un safran derrière chaque hélice' : ''; $('wdirv').textContent = cfg.wdir + '° ' + ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(cfg.wdir / 45) % 8]; $('wknv').textContent = cfg.wkn + ' nd'; $('wwavev').textContent = cfg.wave < 100 ? cfg.wave + ' cm' : (cfg.wave / 100).toFixed(2).replace('.', ',') + ' m'; $('wgustv').textContent = cfg.gust + ' %'; $('wshiftv').textContent = '± ' + cfg.shift + '°'; }
 mk('boats', BOATS.filter(b => !isCat(b) && !isYacht(b)).map(b => ({ ...b, v: BOATS.indexOf(b) })), 'boat', b => `<i class="th" data-b="${b.v}"></i><b>${b.name}</b><span>${isRib(b) ? `${b.loa} m · flotteurs<br>largeur ${b.beam} m · ${b.disp} kg<br>hors-bord ${b.hp} ch` : `${b.ft} ft · ${b.loa} m<br>largeur ${b.beam} m · ${b.disp} kg<br>moteur ~${b.hp} ch`}</span>`);
 mk('yachts', BOATS.filter(isYacht).map(b => ({ ...b, v: BOATS.indexOf(b) })), 'boat', b => `<i class="th" data-b="${b.v}"></i><b>${b.name}</b><span>${b.loa} m · ${b.disp / 1000} t<br>largeur ${b.beam} m · ${b.vmaxKn} nd<br>2 × ${b.hp} ch · propulseur ${b.btKgf} kgf</span>`);
 mk('cats', CATS.map(b => ({ ...b, v: BOATS.indexOf(b) })), 'boat', b => `<i class="th" data-b="${b.v}"></i><b>${b.name}</b><span>${b.ft} ft · ${b.loa} m<br>largeur ${b.beam} m · ${b.disp} kg<br>2 moteurs ~${b.hp} ch</span>`);
@@ -98,7 +99,7 @@ mk('moorrow', [{ v: 0, t: 'Sans amarres', d: 'Réussi dès que le bateau est bie
 mk('traffic', Object.entries(TRAFFIC_MODES).map(([k, t]) => ({ v: k, t: t.n, d: t.d })), 'traffic', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('tod', Object.entries(TOD).map(([k, t]) => ({ v: k, t: t.n, d: { matin: 'Lumière rasante et fraîche.', midi: 'Soleil haut, ombres courtes.', soir: 'Lumière dorée, ombres longues.', coucher: 'Ciel orangé, lampadaires allumés.', nuit: 'Clair de lune, feux de navigation, phares à éclats, projecteur de pont.' }[k] })), 'tod', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('q', [{ v: 'haut', t: 'Haute', d: 'Reflets nets, halo lumineux, 70 000 brins d\'herbe.' }, { v: 'eco', t: 'Économie', d: 'Pour un ordinateur moins puissant.' }], 'q', o => `<b>${o.t}</b><span>${o.d}</span>`);
-[['wdir', 'wdir'], ['wkn_i', 'wkn'], ['wgust', 'gust'], ['wshift', 'shift']].forEach(([id, k]) => { $(id).oninput = e => { cfg[k] = +e.target.value; refreshMenu(); }; });
+[['wdir', 'wdir'], ['wkn_i', 'wkn'], ['wwave', 'wave'], ['wgust', 'gust'], ['wshift', 'shift']].forEach(([id, k]) => { $(id).oninput = e => { cfg[k] = +e.target.value; refreshMenu(); }; });
 refreshMenu();
 
 // ---------- état de jeu ----------
@@ -153,7 +154,7 @@ function newGame(preview = false) {
   const g = { p, layout, preview, ex: cfg.ex, acc: 0, parkT: 0, parked: false, smooth: { roll: 0 }, emitT: 0, shake: 0, prevU: 0, accel: 0 };
   g.target = pickTarget(g, cfg.ex);
   if (!preview) reserveBerths(layout, cfg.traffic, g.target);   // places réservées au trafic : jamais proposées au joueur
-  g.ws = waveSet(cfg.wdir, cfg.wkn); setWaves(ENV.water, g.ws);
+  g.ws = waveSet(cfg.wdir, cfg.wkn, cfg.wave); setWaves(ENV.water, g.ws); g.slam = createSlam();
   g.shore = bakeShore(layout); const U = ENV.water.material.uniforms; U.uShore.value = g.shore.tex; U.uShoreRect.value.copy(g.shore.rect);
   g.world = buildWorld(scene, layout, { tod: ENV.sky.t, sunDir: ENV.sky.dir, quality: cfg.q, target: g.target });
   g.boat = new THREE.Group(); g.tilt = new THREE.Group(); g.boat.add(g.tilt); scene.add(g.boat);
@@ -640,7 +641,7 @@ function frame() {
     else if (g.parkT > 2.5 && !g.parked) { g.parked = true; const lat = st.lat !== undefined ? `décalage ${(Math.abs(st.lat) * 100).toFixed(0)} cm` : `à ${(Math.abs(st.off) * 100).toFixed(0)} cm du ponton`; say(`⚓ Bien amarré ! ${lat}, angle ${st.angDeg.toFixed(0)}°, ${g.s.hits} choc(s). [R] recommencer · [N] autre place`, true); }
     if (msgT < 90000) { msgT -= dt; if (msgT < 0) $('msg').style.opacity = 0; }
     updateTargetHUD(); hud(windFor(g, g.s.x, g.s.y)); if (g.anc) ancHUD(g);
-    sound.update(g.s, g.wind, dt, g.p);
+    sound.update(g.s, g.wind, dt, g.p, g.sea);
   }
   if (g.mo && run) moorUI(dt);
   syncScene(dt, run);
@@ -734,6 +735,18 @@ function syncScene(dt, run) {
     pitchExt = THREE.MathUtils.clamp(g.accel * 0.015, -0.035, 0.035) + 0.003 * s.u;
   }
   const f = g.float.update(dt, g.ws, T, s.x, s.y, s.h, heel, pitchExt);
+  // tape de l'étrave dans la vague : bruit sourd, gerbe, secousse, cabrage inverse et petite perte de vitesse
+  g.sea = { H: g.ws.H, dir: g.ws.dir, vp: f.vp, slam: 0 }; s.sea = g.sea.H > 0.01 ? g.sea : null;
+  if (run && g.ws.H > 0.05) {
+    const e = stepSlam(g.slam, f, g.ws, T, s, L, dt, g.rib);
+    if (e) {
+      const k = e.k * Math.min(1, 0.4 + 0.6 * g.ws.H / 1.0); g.sea.slam = k;
+      f.kick(0, -0.5 * k * (g.rib ? 1.2 : 0.7), -0.8 * k); s.u *= 1 - 0.04 * k * (g.rib ? 1.5 : 1);
+      g.shake = Math.min(1.5, g.shake + 0.5 * k);
+      splash.burst(T, e.x, 0.25, e.y, Math.round(10 + 50 * k), 0.8 + 2.2 * k); foam.emit(T, e.x, e.y, 0, 0, 0.9, 2.5, 3, Math.min(0.8, 0.3 + k));
+      sound.slam(k, g.rib ? 1 : g.yacht ? 1.4 : 0.8);
+    }
+  }
   g.boat.position.set(s.x, f.z, s.y); g.boat.rotation.y = -s.h; g.tilt.rotation.set(f.r, 0, f.p);
   for (const wh of g.model.userData.wheels) wh.rotation.x = s.wheel * Math.PI / 180;
   if (g.model.userData.lever) g.model.userData.lever.rotation.z = -s.lever * 0.9;
@@ -786,8 +799,8 @@ function syncScene(dt, run) {
   const focus = V2.set(s.x, 0, s.y);
   g.world.update({ t: T, wind: w, dyn: g.dyn, moorFloats: g.moorFloats, buoyBob: (x, y) => waveHeight(g.ws, x, y, T), focus, light: ENV.light, cam: camera.position });
   cameras(dt);
-  // le plan d'eau (3 km) suit la caméra par pas de 50 m : vagues et écume sont calculées en coordonnées monde, pas de saut visible
-  ENV.water.position.set(Math.round(camera.position.x / 50) * 50, 0, Math.round(camera.position.z / 50) * 50);
+  // le maillage d'eau (rayon 1,5 km, fin près de la caméra) suit la caméra par pas de 1 m : vagues et écume sont calculées en coordonnées monde
+  ENV.water.position.set(Math.round(camera.position.x), 0, Math.round(camera.position.z));
   const fc = g.preview ? new THREE.Vector3(g.layout.world.x1 / 2, 0, 85) : VIEWS[viewIdx].id === 'iso' ? isoF : focus;
   ENV.sky.update(camera.position, fc, U.uWindT.value, w.kn * KN, T);
 }
