@@ -235,6 +235,11 @@ function setView(i, instant) {
 }
 function lookFrom(eye, target, up = UP) { camT.pos.copy(eye); M.lookAt(eye, target, up); camT.quat.setFromRotationMatrix(M); }
 
+// élargissement du champ (degrés) : saturant avec la vitesse, plus la poussée d'accélération ; plus fort sur le semi-rigide
+function speedFov(u, acc, rib) {
+  const k = rib ? 1 : 0.45, v = Math.abs(u) / KN;   // nœuds
+  return k * (22 * (1 - Math.exp(-v / (rib ? 22 : 12))) + THREE.MathUtils.clamp(acc, 0, 6) * 1.2);
+}
 function cameras(dt) {
   const v = VIEWS[viewIdx], s = G.s, p = G.p;
   if (G.preview) { // orbite lente au-dessus de la marina pendant le menu
@@ -268,6 +273,9 @@ function cameras(dt) {
     const az = 0.45 + lookYaw, el = THREE.MathUtils.clamp(0.6 - lookPitch * 0.6, 0.12, 1.45), d = (p.L * 2.4 + 18) * zoom;
     lookFrom(V1.set(isoF.x + Math.sin(az) * Math.cos(el) * d, isoF.y + Math.sin(el) * d, isoF.z + Math.cos(az) * Math.cos(el) * d), isoF); camT.fov = 30;
   }
+  // sensation de vitesse : le champ s'élargit avec la vitesse et l'accélération (vues embarquées et poursuite seulement)
+  if (!G.preview && (v.a || v.id === 'chase')) { const sp = Math.hypot(s.u, s.v), gain = speedFov(sp, G.accel, G.rib);
+    G.fovK = (G.fovK || 0) + (gain - (G.fovK || 0)) * Math.min(1, dt * 2.2); camT.fov += G.fovK; } else G.fovK = 0;
   // transition + secousse
   trans.k = Math.min(1, trans.k + dt / 0.7); const e = trans.k < 1 ? trans.k * trans.k * (3 - 2 * trans.k) : 1;
   camera.position.lerpVectors(trans.pos, camT.pos, e); camera.quaternion.slerpQuaternions(trans.quat, camT.quat, e);
