@@ -9,8 +9,8 @@
 //  - Effets des réglages (creux, vrillage, position du creux) : qualitatifs d'après les-tutos-de-la-croisiere.com et la pratique
 //    courante (Glénans, FFVoile) ; l'ordre de grandeur est calé pour qu'un croiseur de 50 pieds retrouve des vitesses plausibles.
 export const RIG = {
-  main: { P: 16.6, E: 5.5, area: 51, z0: 2.9, AR: 5.4, xMast: 1.6, xBoomEnd: -3.9, xCE: -0.6, name: 'Grand-voile' },
-  jib: { luff: 17.4, area: 58, z0: 1.4, AR: 5.2, xTack: 6.9, xClew: -0.6, xCE: 3.0, name: 'Génois' },
+  main: { P: 16.6, E: 5.5, area: 51, z0: 4.2, AR: 5.4, xMast: 1.6, xBoomEnd: -3.9, xCE: -0.6, name: 'Grand-voile' },
+  jib: { luff: 17.4, area: 58, z0: 1.7, AR: 5.2, xTack: 6.9, xClew: -0.6, xCE: 3.0, name: 'Génois' },
   spi: { area: 175, z0: 4.0, hz: 15.5, xCE: 2.0, pole: 5.7, name: 'Spinnaker' },
   reefs: [1, 0.79, 0.6],           // surface restante de la grand-voile : 0, 1 ou 2 ris
   windage: { A: 5.5, CD: 0.75, z: 2.4, x: 0.4 },   // fardage de la coque, du rouf, du mât et du gréement
@@ -93,7 +93,7 @@ function evalProfile(F, env, kind, tr, sideTack, out) {
   const areaK = kind === 'main' ? RIG.reefs[tr.reef | 0] : clamp(tr.furl, 0.4, 1);
   const sh = kind === 'main' ? mainShape(tr) : jibShape(tr, sg > 0 ? 'P' : 'S');
   const A = R.area * areaK / 3;
-  const H = (kind === 'main' ? R.P : R.luff) * (kind === 'main' ? Math.sqrt(areaK) : Math.sqrt(clamp(tr.furl, 0.4, 1)));
+  const H = (kind === 'main' ? R.P : R.luff) * (kind === 'main' ? areaK : Math.sqrt(clamp(tr.furl, 0.4, 1)));
   const secs = [];
   for (let k = 0; k < 3; k++) {
     const f = SEC[k], z = R.z0 + f * H;

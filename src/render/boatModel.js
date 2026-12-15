@@ -72,7 +72,7 @@ function hullGeometries(H, hullCol, accent) {
 const CACHE = new Map();
 export function createBoatModel(boat, opts = {}) {
   const m = mats(), hullCol = opts.hull ?? WHITE, accent = opts.accent ?? 0x1d3557, twin = !!opts.twin, dynamic = !!opts.dynamic;
-  const key = `${boat.id}|${hullCol}|${accent}|${twin}|${opts.fenders}|${dynamic}`;
+  const bare = !!opts.bare, key = `${boat.id}|${hullCol}|${accent}|${twin}|${opts.fenders}|${dynamic}|${bare}`;
   const H = hullData(boat), L = H.L, B = H.B, sc = L / 12.4, fbAt = H.fbAt, bAt = H.bAt;
   const deckY = x => fbAt(x) + 0.05;
   const x0 = -0.08 * L, x1 = 0.24 * L, w0 = 0.31 * B, w1 = 0.2 * B, xa = x1 - 0.07 * L;
@@ -115,11 +115,11 @@ export function createBoatModel(boat, opts = {}) {
     metal.add(new THREE.CylinderGeometry(0.065 * sc, 0.095 * sc, mH, 12), ALU, mat4(mx, mBase + mH / 2, 0));
     for (const [f, w] of [[0.4, 0.36], [0.7, 0.26]]) metal.add(new THREE.BoxGeometry(0.06, 0.04, 2 * w * B), ALU, mat4(mx - 0.05, mBase + mH * f, 0));
     const boomL = 0.37 * L, boomY = mBase + 1.9 + 0.02 * L;
-    metal.add(new THREE.CylinderGeometry(0.055 * sc, 0.055 * sc, boomL, 10), ALU, mat4(mx - boomL / 2, boomY, 0, 0, 0, Math.PI / 2));
-    matte.add(new THREE.CylinderGeometry(0.2 * sc, 0.2 * sc, boomL * 0.95, 14), CANVAS, mat4(mx - boomL / 2 - 0.05, boomY + 0.24 * sc, 0, 0, 0, Math.PI / 2, 1.45, 1, 1));
+    if (!bare) metal.add(new THREE.CylinderGeometry(0.055 * sc, 0.055 * sc, boomL, 10), ALU, mat4(mx - boomL / 2, boomY, 0, 0, 0, Math.PI / 2));
+    if (!bare) matte.add(new THREE.CylinderGeometry(0.2 * sc, 0.2 * sc, boomL * 0.95, 14), CANVAS, mat4(mx - boomL / 2 - 0.05, boomY + 0.24 * sc, 0, 0, 0, Math.PI / 2, 1.45, 1, 1));
     const stem = new THREE.Vector3(L / 2 - 0.12, fbAt(L / 2) + 0.25, 0), head = new THREE.Vector3(mx + 0.05, mBase + mH * 0.93, 0);
-    matte.add(new THREE.CylinderGeometry(0.05 * sc, 0.15 * sc, 1, 12), 0xf2f0ea, matDir(stem, head, 1));
-    matte.add(new THREE.CylinderGeometry(0.056 * sc, 0.158 * sc, 1, 12, 1, false, 0.3, 1.1), accent === 0xf1efe6 ? 0x1d3557 : accent, matDir(stem.clone().lerp(head, 0.02), head, 1));
+    if (!bare) { matte.add(new THREE.CylinderGeometry(0.05 * sc, 0.15 * sc, 1, 12), 0xf2f0ea, matDir(stem, head, 1));
+    matte.add(new THREE.CylinderGeometry(0.056 * sc, 0.158 * sc, 1, 12, 1, false, 0.3, 1.1), accent === 0xf1efe6 ? 0x1d3557 : accent, matDir(stem.clone().lerp(head, 0.02), head, 1)); }
     const rig = (a, b, r = 0.007) => metal.add(new THREE.CylinderGeometry(1, 1, 1, 5), STEEL, matDir(a, b, r));
     const mt = new THREE.Vector3(mx, mBase + mH - 0.15, 0);
     for (const sg of [-1, 1]) {
@@ -193,6 +193,7 @@ export function createBoatModel(boat, opts = {}) {
   }
   g.userData.wheels = wheels;
   g.userData.fb = H.fbMid;
+  g.userData.rig = { L, B, mx, mBase, mH, boomY: mBase + 1.9 + 0.02 * L, boomL: 0.37 * L, stem: new THREE.Vector3(L / 2 - 0.12, fbAt(L / 2) + 0.25, 0), head: new THREE.Vector3(mx + 0.05, mBase + mH * 0.93, 0), cockY, wheelX, xs0: -0.47 * L + 0.3, xs1: x0 - 0.05, roofTop, deckY, fbAt, bAt };
   // pare-battages mobiles (joueur) : pendus à la filière basse, contre le bordé
   g.userData.fenderMount = x => { const fb = fbAt(x), b = bAt(x); return { z: b, yTop: fb * 0.72, ry: fb + 0.36, rz: b * 0.965 * 0.97 }; };
   g.userData.outline = Array.from({ length: 41 }, (_, i) => { const st = H.st(i / 40); return [st.x, st.b]; });

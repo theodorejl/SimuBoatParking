@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Réglage des voiles — Simu Bateau</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ctext y=%2726%27 font-size=%2726%27%3E⛵%3C/text%3E%3C/svg%3E" />
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- menu : tutoriel ou navigation libre -->
+<div id="smenu">
+  <div class="card">
+    <a class="back" href="./index.html">← Accueil</a>
+    <h1>Réglage des voiles</h1>
+    <p class="lead">Croiseur de 50 pieds, sans moteur. Comprenez ce que fait chaque réglage, voyez l'écoulement du vent sur les voiles et mesurez l'effet sur la vitesse et la gîte.</p>
+    <h2>Mode</h2>
+    <div class="row" id="modes"></div>
+    <div id="lessonsWrap"><h2>Leçon <span class="note" id="lnote"></span></h2><div class="lessons" id="lessons"></div></div>
+    <h2>Conditions</h2>
+    <div class="sliders">
+      <label>Direction du vent (d'où il vient)<input type="range" id="sdir" min="0" max="359" value="0"><b id="sdirv"></b></label>
+      <label>Force du vent<input type="range" id="skn" min="3" max="35" value="12"><b id="sknv"></b></label>
+      <label>Rafales<input type="range" id="sgust" min="0" max="100" value="25"><b id="sgustv"></b></label>
+      <label>Hauteur des vagues<input type="range" id="swave" min="0" max="200" step="5" value="20"><b id="swavev"></b></label>
+    </div>
+    <div class="row" id="tods"></div>
+    <div class="actions"><button class="go" id="sgo">Appareiller</button><button class="go sec hidden" id="sresume">Reprendre</button></div>
+    <p class="mini">Le vent et les vagues sont imposés par la leçon choisie ; ils se règlent librement en mode libre.</p>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="shud" class="hidden">
+  <div id="lessonCard" class="glass hidden"></div>
+  <div id="topbar" class="glass"><div id="viewName"></div><div class="keys"><kbd>1</kbd>-<kbd>6</kbd> vues · <kbd>F</kbd> écoulement · <kbd>P</kbd> pilote · <kbd>H</kbd> aide · <kbd>M</kbd> menu</div></div>
+  <div id="smsg" class="glass"></div>
+  <div id="data" class="glass">
+    <div class="dtitle">Instruments</div>
+    <div class="dgrid">
+      <div class="big"><b id="dSog">0.0</b><span>nd fond</span></div>
+      <div class="big"><b id="dVmg">0.0</b><span>VMG nd</span></div>
+      <div class="gcell"><canvas id="cRose" width="96" height="96"></canvas><span>vent vrai / apparent</span></div>
+      <div class="gcell"><canvas id="cHeel" width="110" height="64"></canvas><span id="dHeel">gîte 0°</span></div>
+    </div>
+    <div class="rows">
+      <div><span>TWA</span><b id="dTwa">0°</b></div><div><span>TWS</span><b id="dTws">0</b></div><div><span>AWA</span><b id="dAwa">0°</b></div><div><span>AWS</span><b id="dAws">0</b></div>
+      <div><span>Cap</span><b id="dHdg">0°</b></div><div><span>Barre</span><b id="dHelm">0°</b></div><div><span>Dérive</span><b id="dLee">0°</b></div><div><span>Allure</span><b id="dPos">—</b></div>
+    </div>
+    <canvas id="cGraph" width="330" height="130"></canvas>
+  </div>
+  <div id="flowp" class="glass hidden"><div class="dtitle">Écoulement du vent <small>(vue de dessus, étrave en haut)</small></div><canvas id="cFlow" width="300" height="230"></canvas><div id="flowNote"></div></div>
+  <div id="piano" class="glass">
+    <div class="ptop"><div class="dtitle">Piano, taquets coinceurs et winches</div><div id="psel">Cliquez une manœuvre (taquet), puis un winch, puis ↑ pour border / ↓ pour choquer</div></div>
+    <div class="deck" id="deck"><svg id="ropes"></svg></div>
+  </div>
+</div>
+
+<div id="helpov" class="hidden"><div class="card" id="shelp"></div></div>
+<button id="hbtn">H<br><small>AIDE</small></button>
+<script type="module" src="/src/sail/main.js"></script>
+</body>
+</html>
