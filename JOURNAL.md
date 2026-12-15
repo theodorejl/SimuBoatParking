@@ -35,8 +35,8 @@ Source : base `~/.claude/claude-carbon/carbon.db`, table `sessions`, relevée le
 | 9 | 15/12/2026 07:20 | « continue » (reprise, trafic, finitions) | 95 k | 412 k | 10.8 M | 224 g | 5.3 $ |
 | 10 | 15/12/2026 07:57 | Seconde liste de 9 améliorations (commits 12–21) | 145 k | 303 k | 22.9 M | 366 g | 8.7 $ |
 | 11 | 15/12/2026 08:59 | Mode voile (cette demande) | 7 k | 25 k | 1.0 M | 18 g | 0.4 $ |
-| 12 | 15/12/2026 08:59 | Mode voile : accueil, physique, piano/winches, océan, écoulement, leçons (**partiel dans la base**, voir §6) | 190 k | 326 k | 15.9 M | ≈ 320 g | — |
-| 13 | 15/12/2026 vers 09:20 | Journal markdown (documentation, horodatage, tokens et CO₂) — arrivée en cours de route ; comptée dans la ligne 12 | — | — | — | — | — |
+| 11 bis | 15/12/2026 08:59 → | Suite du mode voile (la ligne 11 n'en comptait que le début, voir §6) | 190 k | 326 k | 15.9 M | ≈ 320 g | — |
+| 12 | 15/12/2026 vers 09:20 | Journal markdown (documentation, horodatage, tokens et CO₂) — arrivée en cours de route ; comptée dans la ligne 12 | — | — | — | — | — |
 
 Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1. … » à « 21. … » (plus « 10b »).
 
@@ -68,9 +68,9 @@ Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1
    - **Abri du port** (ajouté après revue) : houle ramenée à 18 % derrière la digue, rampe lisse de 150 à 240 m.
    - Limites assumées : le vent ne règle plus la hauteur des vagues ; le semi-rigide, très puissant, avance encore à ≈ 85 nd dans 2 m ; sons non écoutés.
 
-## 5. Mode voile (requête n° 12)
+## 5. Mode voile (requête n° 11)
 
-Demande du 15/12/2026 vers 08:59 (Paris), dans un seul message : page d'accueil, mode voile (physique, piano, winches, océan sans fin, écoulement, leçons, virement/empannage). Un message en cours de route a ajouté **la demande de ce journal** (requête n° 13, même matinée).
+Demande du 15/12/2026 vers 08:59 (Paris), dans un seul message : page d'accueil, mode voile (physique, piano, winches, océan sans fin, écoulement, leçons, virement/empannage). Un message en cours de route a ajouté **la demande de ce journal** (requête n° 12, même matinée).
 
 ### 5.1 Sources techniques
 - [Les tutos de la croisière — Réglage de voile](https://les-tutos-de-la-croisiere.com/reglage-de-voile/) : article qualitatif, **sans chiffres**, qui ne traite ni vit-de-mulet, ni ris, ni spi, ni virement, ni empannage. Il a servi de fil pédagogique (creux, vrillage, penons, écoute, chariot) ; le reste vient d'ailleurs.
