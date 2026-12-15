@@ -1,0 +1,101 @@
+/* Trimaran Ultim — même famille que le kiteboat (verre clair, Avenir Next, chiffres tabulaires), panneaux cantonnés aux quatre
+   coins pour laisser le bateau au centre. L'élément marquant est la jauge de vol : le bateau vu de l'arrière, à l'échelle, avec
+   la plage de hauteur à tenir. Le panneau « Réglages » reprend celui du mode voile : une ligne et une touche par réglage. */
+@import './kite.css';
+:root { --sky: #3b8fd9; --mintbg: rgba(95, 201, 168, .32); --amber: #e39a1c; }
+#pmenu .card { width: min(760px, 100%); max-height: calc(100vh - 28px); overflow: auto; padding-bottom: 0; }
+#pmenu .opt { padding: 7px 10px; }
+#pmenu .cond { display: grid; grid-template-columns: 1fr 1.25fr; gap: 14px; align-items: center; }
+#pmenu .cond .opts.small { grid-template-columns: 1fr; gap: 5px; }
+#pmenu .cond .sliders { margin-top: 0; }
+#pmenu .cond .sliders label { grid-template-columns: 1fr 130px 50px; }
+/* bouton d'action toujours visible, en bas de la carte */
+#pmenu .actions { position: sticky; bottom: 0; margin: 12px -26px 0; padding: 10px 26px 12px; background: rgba(244, 247, 250, .94); border-top: 1px solid var(--line); }
+#pmenu .mini { margin: 8px 0 4px; }
+#pmenu h1::after { background: var(--sky); }
+.opts.three { grid-template-columns: repeat(3, 1fr); }
+
+/* ---------- régate (haut gauche) ---------- */
+#race { position: absolute; left: 14px; top: 14px; width: 232px; padding: 9px 12px 10px; }
+#race h3 { margin: 0; font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+#race h3 em { font-style: normal; font-weight: 500; font-size: 11.5px; color: var(--muted); }
+#race .clock { font: 600 30px/1.1 var(--cond); font-variant-numeric: tabular-nums; margin-top: 2px; }
+#race .clock.go { color: #2f8f72; } #race .clock.ocs { color: #c8456a; }
+#race .hint { font-size: 11.5px; color: var(--muted); margin: 1px 0 4px; }
+#race ol { list-style: none; margin: 4px 0 0; padding: 4px 0 0; border-top: 1px solid var(--line); }
+#race li { display: grid; grid-template-columns: 14px 10px 1fr auto; gap: 6px; align-items: center; font-size: 12px; line-height: 19px; }
+#race li .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+#race li i { width: 10px; height: 10px; border-radius: 3px; }
+#race li b { font-weight: 500; color: var(--muted); font-size: 11.5px; }
+#race li.me { font-weight: 700; } #race li.me b { color: var(--ink); }
+#race li.out { opacity: .5; }
+
+/* ---------- outils + carte (haut droit) ---------- */
+#tools { width: 162px; }
+#cMini { width: 148px; height: 148px; }
+
+/* ---------- vitesse et jauge de vol (bas gauche) ---------- */
+#flight { position: absolute; left: 14px; bottom: 14px; width: 232px; padding: 7px 10px 8px; }
+#flight .big { display: flex; align-items: baseline; gap: 6px; }
+#flight .big b { font: 600 40px/1 var(--cond); letter-spacing: -.01em; }
+#flight .big span { color: var(--muted); font-weight: 600; }
+#flight .big em { margin-left: auto; font-style: normal; font-weight: 600; font-size: 11px; padding: 1px 8px; border-radius: 9px; background: #eef1f6; color: var(--muted); white-space: nowrap; }
+#flight .big em.on { background: var(--mint); color: #fff; }
+#flight .big em.bad { background: #f6d9e1; color: #b4324f; }
+#flight .sub { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+#flight .sub b { color: var(--ink); }
+#cFly { display: block; width: 212px; height: 106px; margin: 5px 0 2px; border-radius: 8px; background: linear-gradient(#eaf3fb, #f7fafd 60%); }
+.flyk { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; font-size: 11.5px; color: var(--muted); }
+.flyk span { display: flex; justify-content: space-between; }
+.flyk b { color: var(--ink); font-weight: 600; }
+
+/* ---------- barre (bas centre) ---------- */
+#helm { width: min(300px, 26vw); }
+#helm .rail { cursor: default; }
+
+/* ---------- réglages (bas droit) ---------- */
+#trim { position: absolute; right: 14px; bottom: 14px; width: 300px; padding: 7px 8px 8px; }
+#trim .th { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 3px 1px; }
+#trim .th span { font-size: 10.5px; color: var(--muted); }
+#trim .th kbd { min-width: 15px; font-size: 10px; line-height: 14px; padding: 0 3px; }
+.grp { display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: var(--muted); margin: 4px 4px 0; }
+.grp em { font-style: normal; font-weight: 500; }
+.tr { display: grid; grid-template-columns: 18px 104px 1fr 16px; gap: 6px; align-items: center; height: 21px; padding: 0 4px; border-radius: 7px; cursor: pointer; border: 0; background: none; width: 100%; font: inherit; color: inherit; text-align: left; }
+.tr:hover { background: rgba(255, 255, 255, .6); }
+.tr kbd { min-width: 17px; padding: 0 3px; font-size: 10.5px; line-height: 16px; }
+.tr .nm { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr .tk { position: relative; height: 6px; border-radius: 3px; background: #e3e8ef; }
+.tr .tk .bd { position: absolute; top: -2px; bottom: -2px; border-radius: 4px; background: var(--mintbg); box-shadow: inset 0 0 0 1px rgba(95, 201, 168, .7); }
+.tr .tk .tg { position: absolute; top: -3px; bottom: -3px; width: 7px; margin-left: -3.5px; border-radius: 3px; border: 1.5px solid var(--sky); }
+.tr .tk .cu { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); }
+.tr .st { font-weight: 700; font-size: 12px; text-align: center; color: var(--muted); }
+.tr .st.ok { color: #2f8f72; } .tr .st.in, .tr .st.out { color: var(--amber); }
+.tr.crew { opacity: .55; }
+.tr.crew .st { font-weight: 500; font-size: 10px; }
+.tr.sel { background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink); opacity: 1; }
+.det { margin: 2px 0 3px; padding: 5px 8px 7px; border-radius: 8px; background: rgba(255, 255, 255, .84); font-size: 11.5px; color: var(--muted); }
+.det .ends { display: flex; justify-content: space-between; font-size: 10.5px; margin: -1px 0 2px; }
+.det .ends .pc { color: var(--ink); font-weight: 600; }
+.det .verdict b { color: var(--ink); font-size: 12px; font-weight: 600; }
+.det .verdict b.ok { color: #2f8f72; } .det .verdict b.in, .det .verdict b.out { color: #b86e00; }
+.det p { margin: 3px 0 0; line-height: 1.35; }
+.det .hb { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 5px; }
+.det .hb button { font: 600 12px var(--font); color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 3px 0; cursor: pointer; touch-action: none; }
+.det .hb button:active { background: var(--ink); color: #fff; }
+
+/* ---------- messages, résultat ---------- */
+#msgs { bottom: 62px; width: min(520px, calc(100vw - 600px)); }
+.warn { font-size: 15px; padding: 5px 14px; }
+#result { position: absolute; left: 50%; top: 16%; transform: translateX(-50%); width: min(400px, 60vw); padding: 14px 18px; text-align: center; }
+#result h2 { margin: 0; font: 600 34px/1.1 var(--cond); }
+#result p { margin: 6px 0 0; color: var(--muted); }
+#result table { margin: 8px auto 0; border-collapse: collapse; font-size: 12.5px; }
+#result td { padding: 2px 8px; text-align: left; } #result td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+#result tr.me { font-weight: 700; }
+#result i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+
+@media (max-width: 1100px) {
+  #race, #flight { width: 214px; } #cFly { width: 194px; height: 97px; }
+  #trim { width: 286px; } .tr { grid-template-columns: 18px 96px 1fr 16px; }
+  #msgs { width: min(440px, calc(100vw - 560px)); }
+}

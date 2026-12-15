@@ -436,3 +436,155 @@ Le meilleur résultat ne vient pas d'une vitesse constante. Il vient d'une alter
 - La phrase du menu « avec 6 kWh au départ, impossible de tout faire déjaugé » ne vaut que pour la charge par défaut (le curseur va jusqu'à 23 kWh).
 - La consommation (tokens, CO₂) de cette étape n'a pas été recalculée.
 
+
+### 8.4 Étape 32 — trimaran volant SVR Lazartigue (Ultim) et régate
+
+Demande de départ : « Ajoute le trimaran volant SVR Lazartigue avec tous les réglages de foils […] et pour ces deux bateaux créé des régates avec d'autres bateaux participants du même type avec d'autres couleurs ». Page `ultim.html`. Elle est accessible depuis l'accueil, dans la carte « Bateaux spéciaux », et depuis le menu des bateaux spéciaux.
+
+**Sources** (lues pendant l'étape) :
+- [bateaux.com, 2022](https://www.bateaux.com/article/40517/visite-guidee-a-bord-de-svr-lazartigue-le-dernier-ne-des-trimaran-volants-ultim) : vol à partir d'environ 12 nœuds de vent ; foils relevés dans le petit temps ; « le trimaran ne doit pas être au-dessus de 8-9 nœuds pour permettre le mouvement de descente ».
+- [Yachting World, 2021](https://www.yachtingworld.com/extraordinary-boats/the-ultimate-foiling-machine-onboard-svr-lazartigue-135770), [VPLP](https://www.vplp.fr/en/?p=20209), [Wikipédia, classe Ultim](https://en.wikipedia.org/wiki/Ultim_(trimaran_sailboat_class)) :
+  - 32 × 23 m, environ 15 t ;
+  - 425 m² au près, 645 m² au portant ;
+  - voiles d'avant J0 à J3 ;
+  - 40 nœuds « normaux » au reaching.
+- [Yachting World, 2026, Gitana 18](https://www.yachtingworld.com/yachts-and-gear/how-gitana-18-makes-40-knot-solo-sailing-feel-normal-164243) : le réglage des foils se fait à la main ; tout automatisme de vol est interdit par la classe.
+- [Sail-World](https://www.sail-world.com/news/299140/) : une manœuvre prend de 2 à 20–25 minutes selon le bateau.
+
+**Hypothèses du jeu** (non publiées, à lire comme telles) :
+- **Appendices.** Positions et surfaces sont supposées :
+  - foil en L du flotteur : aile de 2,4 m², partie en S de 3,8 m dont 40 % porte ;
+  - dérive centrale avec un plan porteur de 1,6 m² et un volet ;
+  - safran central, avec un élévateur de 0,8 m² ;
+  - safrans de flotteur, avec des élévateurs de 0,4 m².
+- **Inerties** et **traînée des coques qui touchent** : supposées.
+- **Répartition de la toile** entre la grand-voile et J0–J3, surfaces des ris : supposées.
+- **Seuil de chavirage** : 32° de gîte, quand le flotteur au vent est à la verticale du flotteur sous le vent.
+- **Règle des 9 nœuds**, telle que je la lis : un foil qui est dans l'eau ne peut plus descendre au-dessus de 9 nœuds (sa poussée bloque le vérin). Un foil hors de l'eau descend à toute vitesse, en 60 s pour toute sa course.
+
+**Physique** (`src/physics/ultim.js`) :
+- Six degrés de liberté, à 120 Hz.
+- **Appuis.** Le bateau vole sur quatre appuis :
+  - le foil du flotteur sous le vent : aile horizontale plus partie en S. C'est cette partie en S qui donne la stabilité de hauteur : plus le foil sort, moins il porte ;
+  - le plan porteur de la dérive, avec son volet ;
+  - les élévateurs des safrans.
+- **Effets pris en compte** : effet de surface libre, ventilation près de la surface (avec hystérésis), cavitation de 42 à 55 nœuds.
+- **Voiles.** Vent apparent par tranches de hauteur, avec gradient. Grand-voile réglée par l'écoute (qui fait aussi le vrillage) et le chariot. Voile d'avant réglée par son écoute. Changement de voile en 10 s, ris en 30 s.
+- **Vérins** (vitesses de réglage) :
+
+| Réglage | Vitesse |
+|---|---|
+| Rake | 1,2°/s |
+| Élévateurs | 1°/s |
+| Volet | 2°/s |
+| Descente d'un foil | 60 s pour toute la course |
+| Remontée d'un foil | 40 s pour toute la course |
+
+- **Bout au vent.** En marche arrière, la barre agit à l'envers, avec la pression dynamique locale. L'équipage sort d'un bout au vent arrêté en moins de 45 s.
+- **Stabilité, vérifiée en simulation.** Réglages figés en vol à 35 nœuds, le bateau reste presque neutre : 0,14 m de dérive en hauteur en 40 s. C'est la vitesse qui entretient cette dérive (plus vite, plus de portance). D'où le métier de régleur.
+  - J'ai essayé d'agrandir les élévateurs. Cela rend le tangage stable à l'arrêt, mais ne change rien à cette dérive lente et coûte 0,5 à 1 nœud. Essai abandonné.
+
+**Polaire** (équipage parfait, eau plate, moyenne sur 30 s après 2 min). F = en vol, f = en vol par moments, sans lettre = sur les coques :
+
+| Vent réel \ angle | 45° | 65° | 90° | 110° | 130° | 150° |
+|---|---|---|---|---|---|---|
+| 10 nd | 13,3 | 14,3 | 25,4 F | 15,2 | 15,2 | 15,2 |
+| 12 nd | 22,9 F | 25,6 F | 29,9 F | 31,8 F | 29,9 F | 25,7 f |
+| 18 nd | 24,4 F | 33,6 F | 39,7 F | 39,7 F | 40,0 F | 28,5 f |
+| 25 nd | 29,3 F | 39,4 F | 43,9 F | 44,7 F | 44,6 F | 37,2 F |
+
+À retenir :
+- environ 40 nœuds au reaching par 25 nœuds de vent à 65° ;
+- 44–45 nœuds au largue dans la brise ;
+- décollage à 12 nœuds de vent (dès 10 nœuds au travers, un peu plus tôt que la source) ;
+- au près, sous 45°, le bateau vole mais n'avance pas plus vite que le vent.
+
+**Réglages** (panneau « Réglages » repris du mode voile : une touche et une ligne par réglage, <kbd>↑</kbd> <kbd>↓</kbd>, plage verte) :
+- <kbd>1</kbd> rake du foil sous le vent ;
+- <kbd>2</kbd> foil sous le vent, <kbd>3</kbd> foil au vent (descendu ou relevé) ;
+- <kbd>4</kbd> volet de dérive ;
+- <kbd>5</kbd> élévateurs ;
+- <kbd>6</kbd> écoute de grand-voile, <kbd>7</kbd> chariot, <kbd>8</kbd> écoute de J ;
+- <kbd>9</kbd> voile d'avant, <kbd>0</kbd> ris.
+
+Les chiffres sont lus par position de touche (`e.code`), donc ils marchent sur un clavier AZERTY. Le même correctif est appliqué au mode voile.
+
+Quatre façons de répartir le travail, de la plus simple à la plus dure :
+- **Équipage complet** : c'est le mode par défaut ;
+- **Les voiles à vous** ;
+- **Le vol à vous** ;
+- **Tout à la main**.
+
+Le joueur barre (ou règle le pilote, qui tient l'angle au vent réel). <kbd>Entrée</kbd> lance un virement ou un empannage : l'équipage descend d'abord le foil au vent s'il le gère, et un second appui fait tourner tout de suite. <kbd>L</kbd> fait le largage d'urgence.
+
+**Comment j'ai rendu le vol jouable** (essais avec un « joueur » automatique qui ne fait que suivre les flèches du panneau, une ligne à la fois, comme au clavier) :
+
+| Version des flèches | Résultat du joueur automatique (18 nd de vent) |
+|---|---|
+| Plage d'équilibre calculée (`settingFor`) | En vol 75–80 %, 25 posés en 90 s, 25 nœuds |
+| Mesure de la hauteur avec sa tendance | En vol 86–88 %, mais bloqué vers 30 nœuds |
+| Réglage conseillé par un navigant | En vol 75–90 %, 41 nœuds à 18 nœuds de vent au largue, 31 nœuds à 12 nœuds de vent |
+
+- **Le piège : un équilibre lent mais stable.** Il existe un vol lent : environ 30 nœuds, rake à +0,4° et élévateurs qui appuient vers le bas pour tenir l'assiette. Flotteur, coque et assiette y sont tous « dans la plage », et pourtant le bateau ne passe jamais à 40 nœuds. Pour en sortir, il faut réduire le rake à mesure que la vitesse monte.
+- **La solution : un navigant virtuel.** La plage verte du rake, du volet et des élévateurs est désormais le réglage qu'annonce un navigant (`flightAdvice`, le même régulateur que l'équipage, lissé sur 0,4 s), à ±0,25° / ±0,6° / ±0,3°.
+  - Il vise le flotteur à 0,9 m, la coque centrale à 1,3 m et l'assiette à 0,8°, et il réduit la portance avec la vitesse.
+  - Le texte de la ligne choisie donne la mesure et sa tendance : « Flotteur 1,8 m, monte : moins de rake (↓) ».
+  - C'est une aide de jeu, signalée dans l'aide comme « un équipier qui lit les instruments ». Le joueur garde la main sur tous les vérins.
+- **Décollage.** Rake 5° et volet 6° jusqu'à 16 nœuds de vitesse, puis réduction progressive.
+- **Le moment délicat.** Par 24 nœuds de vent, à pleine puissance, un joueur qui ne règle qu'une ligne à la fois peut chavirer au décollage : la dérive porte trop, la coque centrale monte et le bateau gîte. C'est de la vraie physique : la portance de la dérive retire du couple de redressement. C'est pour cela que le mode par défaut est « Équipage complet ».
+- **Vitesse de réglage.** Un appui bref déplace le rake de 0,1° ; un appui maintenu le déplace de 1,2°/s, la vitesse du vérin.
+
+**Régate** (`src/special/regatta.js`) :
+- **Flotte.** Quatre Ultim aux couleurs différentes : SVR Lazartigue (bleu, le joueur), Alizé (rouge), Noroît (vert), Mistral (jaune).
+- **Parcours** :
+  - triangle côtier : reaching, largue puis remontée, 7,9 milles ;
+  - aller-retour au travers : 5,4 milles ;
+  - banane au vent : 3,9 milles.
+- **Départ** :
+  - procédure d'une minute, ligne de ±450 m, couloirs à 170 m d'écart ;
+  - au près, la grille est à 300 m sous la ligne, sinon à 700 m ;
+  - avant le canon, l'équipage règle la puissance (au plus 0,12 par seconde) pour couper la ligne 2 s après le signal ;
+  - départ anticipé : il faut repasser sous la ligne.
+- **Tactique des concurrents** : angles de VMG, louvoyage et empannages vers la bouée, préparation du foil au vent avant de manœuvrer, évitement (on passe derrière un bateau qui est devant).
+- **Abordages.** Les deux bateaux sont séparés et perdent de la vitesse, une seule fois par contact.
+- **Classement.** Les arrivés d'abord, au temps ; puis ceux en course, à la distance restante ; les chavirés en dernier.
+- **Temps de course simulés** (quatre équipages automatiques, risées de 15 %, sans chavirage) :
+
+| Parcours | 12 nd | 18 nd | 24 nd | Abordages |
+|---|---|---|---|---|
+| Triangle | 27–30 min | 18,8–20,3 min | 16,8–19,2 min | 2 à 5 par course |
+| Travers | 11,9–12,4 min | 9,2–9,8 min | 8,3–8,8 min | 1 à 4 par course |
+| Banane | 21,7–26,7 min | 14,4–15,2 min | 12,5–13,5 min | 5 par course |
+
+**Écran** (`ultim.html`, `ultim.css` par-dessus `kite.css`) : quatre coins, rien au centre.
+- En haut à gauche : la course (compte à rebours, bord, distance et cap de la bouée, classement avec les écarts).
+- En haut à droite : les outils et la carte.
+- En bas à gauche : la vitesse, le vent réel et apparent, et la vue de l'arrière à l'échelle, avec la plage de vol du flotteur (0,5–1,5 m) et la ventilation.
+- En bas au centre : la barre.
+- En bas à droite : le panneau « Réglages ».
+- **Caméra.** Même solveur de cadrage qu'en voile, avec quatre vues : poursuite, poste de barre, travers sous le vent, dessus.
+- **Modèle 3D** (`src/render/ultimModel.js`) : trois coques, bras, foils en L qui montent et descendent et prennent le rake, safrans, mât-aile qui pivote, voiles qui suivent l'écoute et le chariot.
+
+**Vérifications** :
+- `tests/ultim.test.mjs`, 35 contrôles :
+  - polaire ;
+  - décollage à 12 nœuds de vent, et pas de vol à 8–10 nœuds au largue ;
+  - vérins ;
+  - règle des 9 nœuds : bloqué dans l'eau, libre hors de l'eau ;
+  - rake trop faible (on touche) ou trop fort (flotteur au-dessus de 3 m et ventilation) ;
+  - chavirage avec J0 et toute la toile bordée par 24 nœuds sans régleur, et pas de chavirage avec régleur ;
+  - sortie de bout au vent ;
+  - `settingFor`, raideur (0,41 m de flotteur pour 0,25° de rake), navigant ;
+  - plan de voilure ;
+  - grille, puissance de départ, abordages, classement ;
+  - trois régates complètes à 18 nœuds.
+- `npm test` : 591 contrôles au vert. Le build passe.
+- **Chrome sans tête, 1280×720 et 1024×640.** Aucune erreur de console. Le bouton « Aller au départ » est visible sans faire défiler. Contrôle d'occultation sur 40 s de course : aucun point du bateau sous un panneau ni hors de l'image. Seul un message passager couvre la poupe 2 s à 1024×640.
+- **Joueur automatique « Le vol à vous », en temps réel** : passe le décollage, vole 75 % du temps, 35 nœuds en course à 18 nœuds de vent.
+
+**Limites et points non vérifiés** :
+- **Pas joué à la main.** La difficulté du « vol à vous » et la lisibilité du navigant restent à juger par l'utilisateur.
+- **Vol bas avant le départ.** Avant le canon, l'équipage qui retient la vitesse fait voler le bateau autour de 23 nœuds, au seuil du vol : posés fréquents.
+- **Concurrents.** Le niveau des équipages automatiques ne se voit presque pas dans les résultats : les écarts viennent surtout du départ et des abordages.
+- **Hors du modèle** : la houle (seule l'élévation de l'eau est prise en compte), les manœuvres longues décrites par Sail-World (un virement prend ici 40–45 s pour revoler), le réglage de quête du mât et les foils de safran réglables séparément.
+- La consommation (tokens, CO₂) de cette étape n'a pas été recalculée.

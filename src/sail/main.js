@@ -332,7 +332,9 @@ addEventListener('keydown', e => {
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) e.preventDefault();
   if (inMenu) return;
   keys.add(k);
-  if (/^[0-9]$/.test(k) && R && !e.repeat) { const r = rowForKey(spiOn(), R.side, k); if (r) selectLine(r.id); return; }
+  // chiffres lus par position de touche (e.code) : sur un clavier AZERTY, la rangée du haut donne « & é " ' ( … » sans Maj
+  const dg = (/^(?:Digit|Numpad)([0-9])$/.exec(e.code) || [])[1];
+  if (dg && R && !e.repeat) { const r = rowForKey(spiOn(), R.side, dg); if (r) selectLine(r.id); return; }
   if ((k === 'arrowup' || k === 'arrowdown') && !e.repeat) { press(k === 'arrowup' ? 1 : -1); return; }
   if (e.repeat) return;
   if (k === 'escape') { if (R && R.ctl.sel) selectLine(null); else openMenu(); }

@@ -9,7 +9,7 @@ L'accueil propose **Manœuvres de port** (ce simulateur) et **Réglage des voile
 
 ## Bateaux spéciaux (`speciaux.html`)
 
-Troisième mode, un bateau à la fois. Disponible : **catamaran solaire** (d'après le SeaZen SRE 23 « Powercat ») : coques planantes qui déjaugent (pas de foils), deux hors-bord électriques de 25 kW en hypothèse de jeu (20 nd), manette <kbd>↑</kbd> <kbd>↓</kbd>, barre <kbd>←</kbd> <kbd>→</kbd>, trim <kbd>E</kbd> <kbd>D</kbd> ; six bouées à boucler dans le délai en tirant le moins possible sur la batterie, courbe « coût d'un mille » en direct (bosse, déjaugé, allure du délai), nuages noirs et leurs ombres. **Kiteboat SP80** (`kiteboat.html`) : trimaran à kite qui part au planing (pas de foil), grande dérive inclinée qui l'empêche de décoller. Pilotage et commandes du kite repris du mode expert d'Aether Swiss Kite (projet 5-Code) : <kbd>Espace</kbd> lance ou rentre l'aile, <kbd>←</kbd> <kbd>→</kbd> la dirigent, <kbd>↓</kbd> borde, <kbd>↑</kbd> choque, <kbd>Q</kbd> <kbd>D</kbd> tiennent la barre ; surface (20, 35, 50 m²) et lignes (25, 100, 200 m) au choix, kite rangé ; mode « kite assisté » ; couloir de mesure de 500 m. À venir : trimaran SVR Lazartigue, IMOCA Initiatives-Cœur. Code : `src/physics/solar.js`, `src/physics/kite.js`, `src/physics/kiteboat.js`, `src/render/solarCat.js`, `src/render/sp80.js`, `src/special/`.
+Troisième mode, un bateau à la fois. Disponible : **catamaran solaire** (d'après le SeaZen SRE 23 « Powercat ») : coques planantes qui déjaugent (pas de foils), deux hors-bord électriques de 25 kW en hypothèse de jeu (20 nd), manette <kbd>↑</kbd> <kbd>↓</kbd>, barre <kbd>←</kbd> <kbd>→</kbd>, trim <kbd>E</kbd> <kbd>D</kbd> ; six bouées à boucler dans le délai en tirant le moins possible sur la batterie, courbe « coût d'un mille » en direct (bosse, déjaugé, allure du délai), nuages noirs et leurs ombres. **Kiteboat SP80** (`kiteboat.html`) : trimaran à kite qui part au planing (pas de foil), grande dérive inclinée qui l'empêche de décoller. Pilotage et commandes du kite repris du mode expert d'Aether Swiss Kite (projet 5-Code) : <kbd>Espace</kbd> lance ou rentre l'aile, <kbd>←</kbd> <kbd>→</kbd> la dirigent, <kbd>↓</kbd> borde, <kbd>↑</kbd> choque, <kbd>Q</kbd> <kbd>D</kbd> tiennent la barre ; surface (20, 35, 50 m²) et lignes (25, 100, 200 m) au choix, kite rangé ; mode « kite assisté » ; couloir de mesure de 500 m. **Trimaran volant SVR Lazartigue** (`ultim.html`) : Ultim de 32 m qui vole sur le foil du flotteur sous le vent, la dérive et les élévateurs des safrans, en régate contre trois Ultim (triangle, aller-retour au travers, banane ; départ lancé d'une minute, abordages, classement). Panneau « Réglages » : <kbd>1</kbd> rake, <kbd>2</kbd> <kbd>3</kbd> foils sous le vent et au vent (descente bloquée dans l'eau au-dessus de 9 nd), <kbd>4</kbd> volet de dérive, <kbd>5</kbd> élévateurs, <kbd>6</kbd>–<kbd>8</kbd> écoutes et chariot, <kbd>9</kbd> voile d'avant (J0–J3), <kbd>0</kbd> ris, puis <kbd>↑</kbd> <kbd>↓</kbd> ; la plage verte du vol est le réglage qu'annonce un navigant. Quatre partages du travail avec l'équipage, de « Équipage complet » à « Tout à la main » ; <kbd>←</kbd> <kbd>→</kbd> barre ou pilote, <kbd>P</kbd> pilote, <kbd>Entrée</kbd> virer ou empanner, <kbd>L</kbd> largage d'urgence. ≈ 40 nd au reaching, décollage vers 12 nd de vent (JOURNAL §8.4). À venir : IMOCA Initiatives-Cœur. Code : `src/physics/solar.js`, `src/physics/kite.js`, `src/physics/kiteboat.js`, `src/physics/ultim.js`, `src/physics/ultimBot.js`, `src/render/solarCat.js`, `src/render/sp80.js`, `src/render/ultimModel.js`, `src/special/` (dont `regatta.js`).
 
 ## Lancer / arrêter
 
@@ -263,7 +263,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 482 vérifications. Elles portent sur :
+`npm test` lance 591 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - vagues de 0 à 2 m : hauteur, cambrure, résistance ajoutée, tapes d'étrave, vitesse perdue de face ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
@@ -283,7 +283,8 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 - garage dans chaque allée et accostage ;
 - voisins tenus au vent ;
 - voisin poussé qui revient ;
-- bouée.
+- bouée ;
+- bateaux spéciaux : catamaran solaire (`solar.test.mjs`), kiteboat SP80 (`kite.test.mjs`), trimaran Ultim et régate (`ultim.test.mjs` : polaire, décollage, vérins et règle des 9 nœuds, rake faux, chavirage, bout au vent, navigant, grille de départ, abordages, classement, trois régates complètes).
 
 ## Fichiers
 
