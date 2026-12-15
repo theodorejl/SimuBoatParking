@@ -116,6 +116,7 @@ Le modèle a 3 degrés de liberté (avance, dérive, lacet) et tourne à 120 Hz.
 - vent : ½ρV²·Cd·A.
 
 ### Semi-rigide 10 m, hors-bord 1500 ch
+- **Pont au sec** : le franc-bord n'est que de 30 cm, donc en gîtant ou en tanguant le clapot passait au-dessus du pont et on voyait l'eau « remplir » le bateau. Un masque d'eau (prisme sans couleur qui n'écrit que la profondeur, dessiné avant l'eau) empêche l'eau d'apparaître à l'intérieur des flotteurs.
 
 - **On gouverne en orientant le moteur** : la poussée suit l'angle du hors-bord. On manœuvre donc aussi en marche arrière, et à l'arrêt dès qu'on met un coup de gaz. Au point mort, tourner la roue ne fait rien.
 - **Carène planante** : bosse de résistance vers 9 à 11 nœuds, puis déjaugeage (la résistance retombe vers 15 nœuds).

@@ -154,6 +154,12 @@ export function createRibModel(boat, opts = {}) {
     const aw = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), m.white); aw.position.set(cx - 0.3, dk + 2.25 + 0.47, 0); g.add(aw);
   }
   g.userData.wheels = wheels;
+  // masque d'eau : prisme sans couleur, posé sur le fond du bateau, qui écrit seulement la profondeur ; l'eau (dessinée après) ne peut pas apparaître
+  // au-dessus du pont quand le bateau gîte ou tangue et que le clapot dépasse les 30 cm de franc-bord
+  { const sh = new THREE.Shape(), hw = x => Math.max(0.03, S.w(Math.min(x, S.xb - 0.05)) - S.tr * 0.75), xa = -L / 2 + 0.02, xe = S.xb - 0.15, N = 26;
+    sh.moveTo(xa, -hw(xa)); for (let i = 1; i <= N; i++) { const x = xa + (xe - xa) * i / N; sh.lineTo(x, -hw(x)); } for (let i = N; i >= 0; i--) { const x = xa + (xe - xa) * i / N; sh.lineTo(x, hw(x)); } sh.closePath();
+    const pg = new THREE.ExtrudeGeometry(sh, { depth: 0.78, bevelEnabled: false }); pg.rotateX(-Math.PI / 2); pg.translate(0, S.deck - 0.04, 0);
+    const plug = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ colorWrite: false })); plug.renderOrder = 5; plug.frustumCulled = false; g.add(plug); g.userData.plug = plug; }
   g.userData.outboard = ob; g.userData.prop = prop;
   g.userData.fb = S.y(0) + S.tr;
   // pare-battages : posés contre le flotteur, bout frappé sur la main courante

@@ -53,7 +53,7 @@ function ensureEnv() {
   renderer.setPixelRatio(PR.cur); renderer.setSize(innerWidth, innerHeight);
   const sky = createSky(renderer, scene, cfg.tod, cfg.q), t = sky.t;
   renderer.toneMappingExposure = t.expo;
-  const water = createWater(cfg.q, renderer.getDrawingBufferSize(new THREE.Vector2())); scene.add(water);
+  const water = createWater(cfg.q, renderer.getDrawingBufferSize(new THREE.Vector2())); water.renderOrder = 20; scene.add(water);   // dessinée après les masques d'eau des coques
   const U = water.material.uniforms;
   U.uSunDir.value.copy(sky.dir); U.uSunCol.value.set(t.sun).multiplyScalar(t.sunI * 0.4); U.uFogCol.value.set(t.hor); U.uFogNear.value = 220; U.uFogFar.value = 1700;
   U.uDeep.value.set(t.deep); U.uShallow.value.set(t.shal);
