@@ -27,9 +27,9 @@ for (const b of CATS) {
   const a3 = s.eng.map(e => e.lever.toFixed(2)).join('/');
   stepSim(s, p, { neutral: true }, calm, [], dt);
   ok('manettes indépendantes A/Q (bâbord), E/D (tribord), ↑↓ les deux', a1 === '0.52/0.00' && a2 === '0.52/-0.52' && a3 === '0.78/-0.26' && s.eng.every(e => e.lever === 0), a1 + ' → ' + a2 + ' → ' + a3 + ' → point mort');
-  // passage par le point mort : la manette s'arrête au neutre, il faut relâcher puis réappuyer
+  // pas de cran au point mort : la manette passe de l'avant à l'arrière sans s'arrêter
   const q = createState(p, 0, 0, 0); q.eng[1].lever = 0.1; for (let t = 0; t < 1; t += dt) stepSim(q, p, { thrS: -1 }, calm, [], dt);
-  ok('cran du point mort sur chaque manette', q.eng[1].lever === 0, 'manette tribord ' + q.eng[1].lever.toFixed(2));
+  ok('pas de cran au point mort : la manette passe en arrière', q.eng[1].lever < -0.3, 'manette tribord ' + q.eng[1].lever.toFixed(2));
   // pas de propulseur d'étrave
   const bt = run(b, 10, null, () => ({ bow: 1 }));
   ok('pas de propulseur d\'étrave', bt.btF === 0 && Math.abs(deg(bt.h)) < 0.01, 'cap ' + deg(bt.h).toFixed(3) + '°');

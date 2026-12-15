@@ -22,7 +22,7 @@ npm run build    # version statique dans dist/
 |---|---|
 | **← / →** | Roue à bâbord / tribord. La roue reste où on la laisse. |
 | **C** | Recentrer la roue |
-| **↑ / ↓** | Manette avant / arrière. Il faut passer par le point mort pour inverser. Sur un catamaran ou le yacht : les deux manettes ensemble. |
+| **↑ / ↓** | Manette avant / arrière. Pas de cran au point mort : la manette passe d'avant en arrière sans s'arrêter (Espace la remet à zéro). Sur un catamaran ou le yacht : les deux manettes ensemble. |
 | **Espace** | Point mort (les deux moteurs sur un catamaran ou le yacht) |
 | **Q / D** | Propulseur d'étrave : étrave vers bâbord / tribord (voiliers et semi-rigide) |
 | **A / Q** | Catamaran et yacht : moteur bâbord avant / arrière |
@@ -99,7 +99,7 @@ Le modèle a 3 degrés de liberté (avance, dérive, lacet) et tourne à 120 Hz.
 - safran avec décrochage, alimenté par la vitesse et par le flux d'hélice ;
 - effet d'hélice : en marche arrière, l'arrière part à bâbord ;
 - différences hélice fixe / repliable ;
-- inverseur avec passage obligatoire au point mort ;
+- inverseur avec délai de passage (la manette n'a plus de cran au point mort ; Espace la remet à zéro) ;
 - manette : 1,04 /s de course (0,4 /s à l'origine, 0,52 /s ensuite, puis doublée) : de point mort à plein avant en moins d'une seconde. La montée en régime du moteur n'a pas changé ;
 - barre :
   - réactivité +50 % : la roue tourne 50 % plus vite sous ← / →, et le safran (ou le hors-bord) suit 50 % plus vite ;

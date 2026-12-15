@@ -16,7 +16,7 @@ export function keyTable(kind, ex) {
     : [[['←', '→'], 'Roue à bâbord / tribord (elle reste où on la laisse)'], [['C'], 'Recentrer la roue']];
   const power = twin
     ? [[['A', 'Q'], 'Moteur bâbord : avant / arrière'], [['E', 'D'], 'Moteur tribord : avant / arrière'], [['↑', '↓'], 'Les deux moteurs ensemble : avant / arrière'], [['Espace'], 'Point mort sur les deux moteurs']]
-    : [[['↑', '↓'], 'Manette : avant / arrière (passer par le point mort pour inverser)'], [['Espace'], 'Point mort']];
+    : [[['↑', '↓'], 'Manette : avant / arrière, sans cran au point mort'], [['Espace'], 'Point mort']];
   const thruster = kind === 'yacht' ? [[['W', 'X'], 'Propulseur d\'étrave : étrave vers bâbord / tribord']]
     : kind === 'cat' ? []
     : [[THRUSTER_QD, 'Propulseur d\'étrave : étrave vers bâbord / tribord']];
@@ -85,5 +85,5 @@ export function helpHtml(kind, ex) {
 // rappel court pour le menu : les touches propres au bateau choisi
 export function menuHint(kind) {
   const t = keyTable(kind, 'A').slice(0, 1)[0].rows.map(([ks, d]) => `${ks.map(kbd).join(' ')} ${d.split(':')[0].split('(')[0].trim().toLowerCase()}`);
-  return t.join(' · ') + ' · ' + kbd('F') + ' pare-battages · ' + kbd('H') + ' règles et touches en jeu. Passer d\'avant en arrière impose un arrêt au point mort. Valeurs des bateaux : typiques de leur classe, non constructeur.';
+  return t.join(' · ') + ' · ' + kbd('F') + ' pare-battages · ' + kbd('H') + ' règles et touches en jeu. L\'inverseur met un court instant à passer d\'avant en arrière. Valeurs des bateaux : typiques de leur classe, non constructeur.';
 }

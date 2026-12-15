@@ -11,13 +11,13 @@ export const FENDER = 0.18;       // épaisseur d'un pare-battage gonflé (m) : 
 export function createState(p, x, y, h) {
   return {
     x, y, h, u: 0, v: 0, r: 0,
-    wheel: 0, rudder: 0, lever: 0, blockDir: 0, steerHold: 0,
+    wheel: 0, rudder: 0, lever: 0, steerHold: 0,
     n: p.nIdle ?? 0.3, gear: 0, shiftT: 0, open: p.prop === 'fixed' ? 1 : 0.5,
     T: 0, rudFy: 0, windFy: 0, windFx: 0,
     bt: 0, btF: 0, btHeat: 0, btCut: false,           // propulseur d'étrave : consigne réelle -1..1, force, échauffement
     fenders: [],                                      // pare-battages sortis : [{ side: ±1, x: position le long de la coque }]
     // catamaran : deux moteurs indépendants (0 = bâbord, 1 = tribord), chacun avec sa manette, son inverseur, son régime
-    eng: p.twin ? p.engines.map(() => ({ lever: 0, blockDir: 0, n: p.nIdle ?? 0.3, gear: 0, shiftT: 0, open: p.prop === 'fixed' ? 1 : 0.5, T: 0 })) : null,
+    eng: p.twin ? p.engines.map(() => ({ lever: 0, n: p.nIdle ?? 0.3, gear: 0, shiftT: 0, open: p.prop === 'fixed' ? 1 : 0.5, T: 0 })) : null,
     inContact: new Set(), cN: new Map(), events: [], hits: 0, maxImpact: 0, contactNow: false,
   };
 }
@@ -303,13 +303,9 @@ function limitBrake(s, p, obstacles) {
   if (touched) { s.u = vx * c + vy * sn; s.v = -vx * sn + vy * c; }
 }
 
-// manette : butée au point mort lors du changement de sens (il faut relâcher puis réappuyer)
+// manette : course continue, sans cran au point mort (Espace remet la manette à zéro)
 function leverInput(e, thr, dt) {
-  if (!thr) { e.blockDir = 0; return; }
-  if (e.blockDir === thr) return;
-  const prev = e.lever;
-  e.lever = clamp(e.lever + thr * LEVER_RATE * dt, -1, 1);
-  if (prev * e.lever < 0) { e.lever = 0; e.blockDir = thr; }
+  if (thr) e.lever = clamp(e.lever + thr * LEVER_RATE * dt, -1, 1);
 }
 
 // input: { steer: -1|0|1 (bâbord=-1, tribord=+1), thr: -1|0|1 (haut=+1), thrP / thrS (catamaran : manette bâbord / tribord seule), center, neutral, bow: -1|0|1 }
@@ -324,16 +320,16 @@ export function stepSim(s, p, inp, wv, obstacles, dt, dyn) {
   const rt = clamp(s.wheel / lock, -1, 1) * p.rudderMax * Math.PI / 180;
   const rmax = (p.rudderRate ?? 12) * HELM_K * HELM_SENS * Math.PI / 180 * dt;
   s.rudder += clamp(rt - s.rudder, -rmax, rmax);
-  // --- manette : butée au point mort lors du changement de sens ---
+  // --- manette : course continue ---
   if (p.twin) {
     // catamaran : thrP / thrS = manette bâbord / tribord seule ; thr = les deux ensemble
     s.eng.forEach((e, i) => {
-      if (inp.neutral) { e.lever = 0; e.blockDir = 0; }
+      if (inp.neutral) e.lever = 0;
       leverInput(e, (i === 0 ? inp.thrP : inp.thrS) || inp.thr || 0, dt);
       if (e.shiftT > 0) e.shiftT -= dt;
     });
   } else {
-    if (inp.neutral) { s.lever = 0; s.blockDir = 0; }
+    if (inp.neutral) s.lever = 0;
     leverInput(s, inp.thr || 0, dt);
     if (s.shiftT > 0) s.shiftT -= dt;
   }
