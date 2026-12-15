@@ -66,6 +66,8 @@ Les vues :
 
 ## Écran de jeu
 
+- **Habillage « instruments »** : verre sombre à filets fins, chiffres tabulaires, un seul accent turquoise ; vitesse fond en grand, manette graduée.
+
 - **Coin haut droit** : le nom de la vue et le bouton **H** (aide). Le bouton **clignote en jaune pendant 5 secondes au début de chaque partie** (à « Appareiller » et à chaque R), puis s'arrête ; avec « réduire les animations » activé dans le système, il reste jaune fixe pendant 5 secondes. Un clic dessus, ou la touche H, ouvre l'aide : à gauche les règles de l'exercice choisi (garage, ponton visiteur, homme à la mer), à droite toutes les touches du bateau choisi (voilier, semi-rigide, catamaran, yacht). Le texte de l'aide est généré depuis une table unique (`src/help.js`).
 - **Bandeau central (bas)** : vent vrai et apparent, vitesse fond et dérive, cap et vitesse de giration.
 - **Coin bas droit** : roue (angle de barre et de safran, ou de moteur sur le semi-rigide), manette avec marche, régime et poussée, propulseur d'étrave (flèche allumée et jauge d'échauffement), état des pare-battages.
