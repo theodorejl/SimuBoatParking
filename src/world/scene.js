@@ -235,6 +235,10 @@ export function buildWorld(scene, L, opts) {
     land(-FAR, -1000, -80, 200); land(X1 + 80, -1000, X1 + FAR, 200); land(-80, -1000, X1 + 80, -160); land(cp.x0, cp.y0, cp.x1, cp.y1);
     topPlane(GRASS, -FAR, -160, -80, 197, 1.0, 1 / 6, 1 / 6); topPlane(GRASS, X1 + 80, -160, X1 + FAR, 197, 1.0, 1 / 6, 1 / 6);
     topPlane(GRASS, cp.x0 + 3, cp.y0, cp.x1 - 3, cp.y1 - 3, 1.0, 1 / 6, 1 / 6);
+    // falaise du mouillage : paroi de roche stratifiée sur toute la face ouest du cap (hauteurs et retraits variables)
+    if (L.anchorage) { const cl = L.anchorage.cliff;
+      for (let y = cl.y0; y < cl.y1; y += 9) { const h = cl.h * (0.55 + 0.45 * Math.abs(Math.sin(y * 0.071) * Math.cos(y * 0.023 + 1))) + R(0, 4), dx = R(-1.2, 1.2);
+        box(S, cl.x - 0.6 + dx, -3, y, cl.x + 16 + dx, h * 0.55, y + 9.2, 0x8c7f6d); box(S, cl.x + 1.5 + dx, h * 0.5, y, cl.x + 18, h, y + 9.2, 0x9c8e79); box(S, cl.x + 4, h * 0.95, y, cl.x + 22, h + 2.5, y + 9.2, 0x6f7a52); } }
     rockLine(SEA.x0 - 300, 200, -80, 200, 0, 0); rockLine(-80, 200, -80, 230, -200, 0); rockLine(-80, 230, 1.5, 230, 0, 0); rockLine(1.5, 168, 1.5, 230, -50, 200);
     rockLine(X1, 168, X1, 230, X1 + 50, 200); rockLine(X1, 230, X1 + 80, 230, X1, 0); rockLine(X1 + 80, 230, X1 + 80, 200, X1 + 200, 0);
     rockLine(X1 + 80, 200, cp.x0, 200, X1, 0); rockLine(cp.x1, 200, SEA.x1 + 300, 200, X1, 0);

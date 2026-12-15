@@ -21,6 +21,7 @@ import { createMob, stepMob, mobBearing, MOB } from './physics/mob.js';
 import { boatKind, helpHtml, menuHint } from './help.js';
 import { createThumbs } from './render/thumbs.js';
 import { placeMarker, fmtDist } from './marker.js';
+import { depthAt as depthAtX, createAnchor, stepAnchor, localWind, createFleet, stepFleet, chainProfile, fairleadH } from './physics/anchor.js';
 import { TRAFFIC_MODES, reserveBerths, createTraffic, stepTraffic } from './physics/traffic.js';
 
 const $ = id => document.getElementById(id);
@@ -77,7 +78,7 @@ function layoutHud() {
 }
 
 // ---------- menu ----------
-const mk = (parent, items, key, render) => { const el = $(parent); el.innerHTML = ''; items.forEach((it, i) => { const d = document.createElement('div'); d.className = 'opt'; d.innerHTML = render(it, i); d.onclick = () => { cfg[key] = it.v !== undefined ? it.v : i; refreshMenu(); }; d._v = it.v !== undefined ? it.v : i; d._key = key; el.appendChild(d); }); };
+const mk = (parent, items, key, render) => { const el = $(parent); el.innerHTML = ''; items.forEach((it, i) => { const d = document.createElement('div'); d.className = 'opt'; d.innerHTML = render(it, i); d.onclick = () => { cfg[key] = it.v !== undefined ? it.v : i; if (key === 'ex' && cfg.ex === 'K') { cfg.wdir = 90; cfg.wkn = Math.max(cfg.wkn, 12); $('wdir').value = cfg.wdir; $('wkn_i').value = cfg.wkn; } refreshMenu(); }; d._v = it.v !== undefined ? it.v : i; d._key = key; el.appendChild(d); }); };
 function refreshMenu() {
   const rib = isRib(BOATS[cfg.boat]), cat = isCat(BOATS[cfg.boat]), yac = isYacht(BOATS[cfg.boat]);
   if (yac && 'ABC'.includes(cfg.ex)) cfg.ex = 'Q';   // le yacht n'entre pas dans les places : accostage au ponton visiteur
@@ -91,7 +92,7 @@ mk('yachts', BOATS.filter(isYacht).map(b => ({ ...b, v: BOATS.indexOf(b) })), 'b
 mk('cats', CATS.map(b => ({ ...b, v: BOATS.indexOf(b) })), 'boat', b => `<i class="th" data-b="${b.v}"></i><b>${b.name}</b><span>${b.ft} ft · ${b.loa} m<br>largeur ${b.beam} m · ${b.disp} kg<br>2 moteurs ~${b.hp} ch</span>`);
 mk('prop', [{ v: 'fixed', t: 'Fixe', d: 'Pleine efficacité en marche arrière, effet d\'hélice marqué.' }, { v: 'folding', t: 'Repliable', d: 'Marche arrière plus faible ; les pales mettent un instant à s\'ouvrir.' }], 'prop', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('rud', [{ v: 1, t: '1 safran', d: 'Dans le flux de l\'hélice : un coup de gaz fait tourner l\'arrière à l\'arrêt.' }, { v: 2, t: '2 safrans', d: 'De part et d\'autre de l\'hélice : pas de flux, peu d\'effet sans vitesse.' }], 'rud', o => `<b>${o.t}</b><span>${o.d}</span>`);
-mk('ex', [{ v: 'A', t: 'Allée A — large', d: 'Allée ≈ 2 longueurs de bateau, places avec 1,4 m de jeu total. Pour débuter.' }, { v: 'B', t: 'Allée B — moyenne', d: 'Allée ≈ 1,5 longueur, places avec 1,0 m de jeu.' }, { v: 'C', t: 'Allée C — étroite', d: 'Allée ≈ 1,25 longueur, places avec 0,7 m de jeu. Pour experts.' }, { v: 'Q', t: 'Ponton visiteur', d: 'Accostage le long du ponton, sans place.' }, { v: 'M', t: 'Homme à la mer', d: 'Au large, devant le port : accélérez, un équipier tombe à l\'eau. Revenez le récupérer le long du bord, moteur au point mort.' }], 'ex', o => `<b>${o.t}</b><span>${o.d}</span>`);
+mk('ex', [{ v: 'A', t: 'Allée A — large', d: 'Allée ≈ 2 longueurs de bateau, places avec 1,4 m de jeu total. Pour débuter.' }, { v: 'B', t: 'Allée B — moyenne', d: 'Allée ≈ 1,5 longueur, places avec 1,0 m de jeu.' }, { v: 'C', t: 'Allée C — étroite', d: 'Allée ≈ 1,25 longueur, places avec 0,7 m de jeu. Pour experts.' }, { v: 'Q', t: 'Ponton visiteur', d: 'Accostage le long du ponton, sans place.' }, { v: 'K', t: 'Mouillage', d: 'Mouillez l\'ancre près de la falaise, parmi une dizaine de bateaux. Réglez la longueur de chaîne (O / L) et vérifiez que l\'ancre croche. Vent d\'est conseillé : la falaise y crée un rotor.' }, { v: 'M', t: 'Homme à la mer', d: 'Au large, devant le port : accélérez, un équipier tombe à l\'eau. Revenez le récupérer le long du bord, moteur au point mort.' }], 'ex', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('traffic', Object.entries(TRAFFIC_MODES).map(([k, t]) => ({ v: k, t: t.n, d: t.d })), 'traffic', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('tod', Object.entries(TOD).map(([k, t]) => ({ v: k, t: t.n, d: { matin: 'Lumière rasante et fraîche.', midi: 'Soleil haut, ombres courtes.', soir: 'Lumière dorée, ombres longues.', coucher: 'Ciel orangé, lampadaires allumés.', nuit: 'Clair de lune, feux de navigation, phares à éclats, projecteur de pont.' }[k] })), 'tod', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('q', [{ v: 'haut', t: 'Haute', d: 'Reflets nets, halo lumineux, 70 000 brins d\'herbe.' }, { v: 'eco', t: 'Économie', d: 'Pour un ordinateur moins puissant.' }], 'q', o => `<b>${o.t}</b><span>${o.d}</span>`);
@@ -127,7 +128,7 @@ $('helpov').onclick = e => { if (e.target === $('helpov')) setHelp(false); };
 function say(t, ok, dur = ok ? 99999 : 3) { const m = $('msg'); m.textContent = t; m.style.opacity = 1; m.style.borderColor = ok ? '#35e08a' : 'rgba(255,255,255,.14)'; msgT = dur; }
 
 function pickTarget(g, ex) {
-  if (ex === 'M') return null;   // homme à la mer : pas de place
+  if (ex === 'M' || ex === 'K') return null;   // homme à la mer : pas de place
   if (ex === 'Q') return { ...g.layout.quayTarget, alongside: true };
   const free = g.layout.berths.filter(b => b.fairway === ex && b.free && !b.reserved);
   const fit = free.filter(b => b.clear >= g.p.boat.beam + 0.5);
@@ -169,8 +170,8 @@ function newGame(preview = false) {
   $('levlab').innerHTML = g.twin ? 'bâbord A Q · tribord E D' : 'manette ↑ ↓'; $('btlab').textContent = g.yacht ? 'propulseur W X' : 'propulseur Q D';
   G = g; buildFenderPanel(); resetRun(); PR.wait = 2; PR.acc = 0; PR.n = 0;   // l'image de construction est longue : ne pas la compter
   if (!preview) {
-    $('tgtName').textContent = cfg.ex === 'Q' || cfg.ex === 'M' ? 'Exercice' : 'Place cible';
-    if (cfg.ex !== 'Q' && cfg.ex !== 'M') say(`Place ${g.target.label} : ${(g.target.clear - boat.beam).toFixed(1)} m de jeu au total · allée ${g.layout.fairways.find(f => f.id === cfg.ex).fw.toFixed(0)} m`);
+    $('tgtName').textContent = cfg.ex === 'Q' || cfg.ex === 'M' || cfg.ex === 'K' ? 'Exercice' : 'Place cible';
+    if (cfg.ex !== 'Q' && cfg.ex !== 'M' && cfg.ex !== 'K') say(`Place ${g.target.label} : ${(g.target.clear - boat.beam).toFixed(1)} m de jeu au total · allée ${g.layout.fairways.find(f => f.id === cfg.ex).fw.toFixed(0)} m`);
   }
 }
 // Remet le bateau au départ (même place, même port) ; voisins et bouées reprennent leur position.
@@ -179,10 +180,18 @@ function resetRun() {
   g.wind = createWind({ fromDeg: cfg.wdir, kn: cfg.wkn, gustPct: cfg.gust, shiftDeg: cfg.shift }); updateWind(g.wind, 0.01);
   g.dyn = createDyn(g.layout);
   // homme à la mer : au large, devant l'entrée du port, étrave vers le large (sud), entre le port et l'îlot
-  const sp = cfg.ex === 'Q' ? { x: 78, y: 122, h: Math.PI } : cfg.ex === 'M' ? { x: (g.layout.gap[0] + g.layout.gap[1]) / 2, y: 260, h: Math.PI / 2 } : g.layout.spawn(cfg.ex);
+  const sp = cfg.ex === 'Q' ? { x: 78, y: 122, h: Math.PI } : cfg.ex === 'K' ? g.layout.anchorage.spawn : cfg.ex === 'M' ? { x: (g.layout.gap[0] + g.layout.gap[1]) / 2, y: 260, h: Math.PI / 2 } : g.layout.spawn(cfg.ex);
   g.s = createState(g.p, sp.x, sp.y, sp.h); g.s.lever = 0;
-  trafficClear(g); g.traffic = createTraffic(g.layout, g.preview ? 'none' : cfg.traffic, { seed: 1 + Math.floor(Math.random() * 1e6), player: playerOf(g) }); g.dyn.traffic = g.traffic.boats;
+  trafficClear(g); g.traffic = createTraffic(g.layout, g.preview || cfg.ex === 'K' ? 'none' : cfg.traffic, { seed: 1 + Math.floor(Math.random() * 1e6), player: playerOf(g) }); g.dyn.traffic = g.traffic.boats;
   g.mob = cfg.ex === 'M' ? createMob() : null; g.mobLast = '';
+  $('anc').classList.toggle('hidden', cfg.ex !== 'K');
+  g.anc = null; g.fleet = null; g.s.ext = null;
+  if (cfg.ex === 'K') {   // mouillage : chaîne, bateaux au mouillage, vent déformé par la falaise
+    g.anc = { a: createAnchor(), hold: 0, ok: false, done: false, msg: '' };
+    g.fleet = createFleet(g.layout.anchorage, 1 + Math.floor(Math.random() * 1e6)); g.dyn.traffic = g.fleet.boats; stepFleet(g.fleet, g.layout.anchorage, (x, y) => windAt(g.wind, x, y), 0, 1e-3);
+    for (const b of g.fleet.boats) { b.hCur = null; } for (let i = 0; i < 400; i++) stepFleet(g.fleet, g.layout.anchorage, (x, y) => windAt(g.wind, x, y), i * 0.1, 0.1);   // les bateaux sont déjà orientés au départ
+    if (!g.preview) say('Mouillage : approchez-vous de la falaise, filez la chaîne (O) et laissez le bateau reculer jusqu\'à ce que l\'ancre croche.', false, 8);
+  }
   if (g.mob && !g.preview) say('Homme à la mer : accélérez cap au large (↑) et attendez — un équipier va tomber à l\'eau.', false, 99999);
   applyFenders();
   // semi-rigide : léger et large -> mouvements plus vifs
@@ -192,6 +201,74 @@ function resetRun() {
   isoF.set(g.s.x, 0, g.s.y); chaseYaw = g.s.h;
   setView(viewIdx, true); updateTargetHUD();
 }
+
+// ---------- mouillage ----------
+const windFor = (g, x, y) => { const a = windAt(g.wind, x, y); return g.anc ? localWind(g.layout.anchorage, a, x, y) : a; };
+const ancBtn = { pay: false, haul: false };
+const ancCtl = () => (keys.has('o') || ancBtn.pay ? 1 : 0) - (keys.has('l') || ancBtn.haul ? 1 : 0);
+const depthHere = () => depthAtX(G.layout.anchorage, G.s.x);
+function ancJudge(g, dt) {
+  const A = g.anc.a, an = g.layout.anchorage, s = g.s, sog = Math.hypot(s.u, s.v) / KN;
+  let near = 1e9; for (const b of g.fleet.boats) near = Math.min(near, Math.hypot(b.x - s.x, b.y - s.y) - (b.L + g.p.L) / 2);
+  g.anc.near = near;
+  const good = A.down && A.set && !A.dragging && A.scope >= 3 && sog < 0.5 && near > 4;
+  g.anc.hold = good ? g.anc.hold + dt : Math.max(0, g.anc.hold - dt * 2);
+  if (!g.anc.done && g.anc.hold >= 20) { g.anc.done = true; say(`✅ Bien mouillé : ancre crochée, portée ${A.scope.toFixed(1)}:1 · [R] recommencer`, true); }
+  if (A.dragging && !g.anc.warned) { g.anc.warned = true; say('⚠ L\'ancre chasse ! Filez plus de chaîne (portée 5:1 ou plus).', false, 4); } else if (!A.dragging) g.anc.warned = false;
+}
+function ancMsg(g) {
+  const A = g.anc.a;
+  if (A.len <= 0) return 'Ancre au davier. Filez la chaîne : O.';
+  if (!A.down) return `L'ancre descend (${A.depth.toFixed(1)} m de fond + ${fairleadH(g.p.boat.loa).toFixed(1)} m d'écubier).`;
+  if (A.dragging) return '⚠ L\'ancre chasse : filez de la chaîne.';
+  if (g.anc.done) return '✅ Bien mouillé.';
+  const r = [];
+  r.push(A.lb > 0.5 ? `${A.lb.toFixed(0)} m de chaîne posés au fond` : 'chaîne décollée du fond (ancre mal tirée)');
+  r.push(A.set ? 'ancre crochée' : 'ancre pas encore crochée : laissez le bateau reculer');
+  r.push(A.scope < 3 ? 'portée trop courte (visez 4 à 5:1)' : A.scope < 4 ? 'portée correcte par vent faible' : 'portée sûre');
+  if (g.anc.near < 25) r.push(`bateau voisin à ${Math.max(0, g.anc.near).toFixed(0)} m`);
+  if (g.anc.hold > 0) r.push(`tenue ${g.anc.hold.toFixed(0)}/20 s`);
+  return r.join(' · ');
+}
+function drawAnchor(g) {
+  const cv = $('acv'), c = cv.getContext('2d'), W = cv.width, Hh = cv.height, A = g.anc.a, L = g.p.boat.loa, hb = fairleadH(L);
+  const depth = A.depth || 8, X = A.down ? Math.max(A.X, 1) : 12, Hc = depth + hb, xr = Math.max(50, X + L + 10), sx = (W - 30) / xr, top = 30, bot = Hh - 22, sz = (bot - top) / (depth + hb + 3);
+  const wy = top + (hb + 2) * sz * 0.0 + 3 * sz * 0.6, by = wy + depth * sz, X0 = 18;
+  const g1 = c.createLinearGradient(0, 0, 0, wy); g1.addColorStop(0, '#6fa8d6'); g1.addColorStop(1, '#a9d2ec'); c.fillStyle = g1; c.fillRect(0, 0, W, wy);
+  const g2 = c.createLinearGradient(0, wy, 0, by); g2.addColorStop(0, '#2c7fa6'); g2.addColorStop(1, '#0f4260'); c.fillStyle = g2; c.fillRect(0, wy, W, by - wy);
+  c.fillStyle = '#c8b27c'; c.fillRect(0, by, W, Hh - by); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, by, W, 3);
+  c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, wy); for (let x = 0; x <= W; x += 8) c.lineTo(x, wy + Math.sin(x * 0.05 + g.wind.t * 2) * 1.5); c.stroke();
+  // bateau (étrave vers l'ancre, à gauche)
+  const bowX = X0 + X * sx, hl = L * sx; c.fillStyle = '#f4f2ea'; c.strokeStyle = '#233'; c.lineWidth = 1.5;
+  c.beginPath(); c.moveTo(bowX, wy - hb * sz * 0.9); c.lineTo(bowX + hl * 0.08, wy + 4 * sz * 0.12 + 5); c.lineTo(bowX + hl * 0.92, wy + 5); c.lineTo(bowX + hl, wy - hb * sz * 0.7); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#35465a'; c.fillRect(bowX + hl * 0.35, wy - hb * sz * 1.9, hl * 0.28, hb * sz * 1.0);
+  // chaîne
+  if (A.len > 0) {
+    const fy = wy - hb * sz * 0.8;
+    if (!A.down) { c.strokeStyle = '#d9dee6'; c.lineWidth = 3; c.beginPath(); c.moveTo(bowX, fy); c.lineTo(bowX, Math.min(by, fy + A.len * sz)); c.stroke(); }
+    else {
+      const pr = chainProfile(A.len, A.X, A.H, 36), pt = q => [X0 + q.d * sx, by - q.z * sz];
+      c.lineWidth = 3; c.lineCap = 'round';
+      for (let i = 1; i < pr.pts.length; i++) { const a = pr.pts[i - 1], b = pr.pts[i], onB = a.z < 0.08 && b.z < 0.08; c.strokeStyle = onB ? '#7dffb1' : '#e6ebf2'; c.beginPath(); c.moveTo(...pt(a)); c.lineTo(...pt(b)); c.stroke(); }
+      const [ax, ay] = pt({ d: 0, z: 0 }); c.strokeStyle = '#ffd166'; c.fillStyle = '#ffd166'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(ax, ay - 10); c.lineTo(ax, ay); c.moveTo(ax - 9, ay - 3); c.quadraticCurveTo(ax, ay + 7, ax + 9, ay - 3); c.moveTo(ax - 4, ay - 8); c.lineTo(ax + 4, ay - 8); c.stroke();
+    }
+  }
+  // cotes
+  c.fillStyle = '#fff'; c.font = '600 19px system-ui'; c.textAlign = 'right'; c.fillText(depth.toFixed(1) + ' m', W - 8, (wy + by) / 2 + 6); c.textAlign = 'left';
+  c.strokeStyle = 'rgba(255,255,255,.5)'; c.setLineDash([4, 4]); c.lineWidth = 1; c.beginPath(); c.moveTo(W - 10, wy); c.lineTo(W - 10, by); c.stroke(); c.setLineDash([]);
+}
+function ancHUD(g) {
+  const A = g.anc.a, T = A.down ? A.Th : 0, ratio = A.down && A.hold ? Math.min(1, T / A.hold) : 0;
+  $('alen').textContent = A.len.toFixed(1) + ' m'; $('adep').textContent = (A.depth || 0).toFixed(1) + ' m'; $('asc').textContent = A.len > 0 ? (A.scope || 0).toFixed(1) + ':1' : '—';
+  $('aten').textContent = A.down ? (T / 1000).toFixed(1) + ' kN' : '—';
+  const tg = $('atg'); tg.style.width = (ratio * 100).toFixed(0) + '%'; tg.style.background = ratio > 0.9 ? '#ff6a5a' : ratio > 0.65 ? '#ffd166' : '#35e08a';
+  $('aphase').textContent = !A.len ? 'ancre au davier' : !A.down ? 'ancre en descente' : A.dragging ? 'ancre qui chasse' : A.set ? 'ancre crochée' : 'ancre au fond';
+  $('apay').classList.toggle('on', ancCtl() > 0); $('ahaul').classList.toggle('on', ancCtl() < 0);
+  $('ast').textContent = ancMsg(g); drawAnchor(g);
+}
+['apay', 'ahaul'].forEach(id => { const k = id === 'apay' ? 'pay' : 'haul', b = $(id);
+  b.onpointerdown = e => { ancBtn[k] = true; b.setPointerCapture(e.pointerId); e.preventDefault(); }; b.onpointerup = b.onpointercancel = () => { ancBtn[k] = false; }; b.onmousedown = e => e.preventDefault(); });
 
 // ---------- trafic : un modèle par bateau du trafic, recyclé quand le bateau disparaît ----------
 function playerOf(g) { const s = g.s, c = Math.cos(s.h), n = Math.sin(s.h); return { x: s.x, y: s.y, h: s.h, L: g.p.L, B: g.p.boat.beam, vx: s.u * c - s.v * n, vy: s.u * n + s.v * c }; }
@@ -205,11 +282,11 @@ function trafficClear(g) {
   g.trView.clear();
 }
 function syncTraffic(dt) {
-  const g = G; if (!g.traffic) return;
+  const g = G; const list = [...(g.traffic ? g.traffic.boats : []), ...(g.fleet ? g.fleet.boats : [])]; if (!list.length && !(g.trView && g.trView.size)) return;
   g.trView ||= new Map();
-  const live = new Set(g.traffic.boats.map(b => b.id));
+  const live = new Set(list.map(b => b.id));
   for (const [id, e] of g.trView) if (!live.has(id)) { scene.remove(e.outer); (trPool.get(e.bt.id) || trPool.set(e.bt.id, []).get(e.bt.id)).push(e); g.trView.delete(id); }
-  for (const b of g.traffic.boats) {
+  for (const b of list) {
     let e = g.trView.get(b.id);
     if (!e) {
       const pooled = (trPool.get(b.boat.id) || []).pop();
@@ -299,7 +376,7 @@ addEventListener('keydown', e => {
   else if (k === 'v') setView(viewIdx + 1);
   else if (k === 't') topNorth = !topNorth;
   else if (k === 'r') { resetRun(); startBlink(); if (!G.mob) say('Nouvelle tentative — même place'); }
-  else if (k === 'n' && cfg.ex !== 'Q' && cfg.ex !== 'M') { G.target = pickTarget(G, cfg.ex); G.world.setTarget(G.target); updateTargetHUD(); G.parked = false; $('msg').style.opacity = 0; }
+  else if (k === 'n' && cfg.ex !== 'Q' && cfg.ex !== 'M' && cfg.ex !== 'K') { G.target = pickTarget(G, cfg.ex); G.world.setTarget(G.target); updateTargetHUD(); G.parked = false; $('msg').style.opacity = 0; }
   else if (k === 'm') sound.toggle();
   else if (k === 'h') setHelp(true);
   else if (k === 'f') showFenders($('fpanel').classList.contains('hidden'));
@@ -409,6 +486,7 @@ function mobHUD() {
 function updateTargetHUD() {
   if (!G || G.preview) return;
   if (G.mob) { mobHUD(); return; }
+  if (G.anc) { $('tgtLabel').textContent = 'Mouillage'; const A = G.anc.a; $('tgtInfo').innerHTML = `vent ${windFor(G, G.s.x, G.s.y).kn.toFixed(0)} nd local · fond ${A.depth ? A.depth.toFixed(1) : depthHere().toFixed(1)} m<br>${G.anc.done ? '<b style="color:#35e08a">mouillé</b>' : 'chaîne ' + A.len.toFixed(0) + ' m'}`; G.st = null; return; }
   const st = parkingStatus(G.s, G.p, G.target);
   $('tgtLabel').textContent = G.target.label || G.target.id;
   if (!st) return;
@@ -467,9 +545,14 @@ function frame() {
     g.acc += dt; g.neutralReq = false;
     while (g.acc >= DT) {
       updateWind(g.wind, DT);
-      if (run) stepSim(g.s, g.p, inp, windVector(windAt(g.wind, g.s.x, g.s.y)), g.layout.obstacles, DT, g.dyn);
+      if (run) stepSim(g.s, g.p, inp, windVector(windFor(g, g.s.x, g.s.y)), g.layout.obstacles, DT, g.dyn);
       if (run && g.mob) { const m = g.mob, e = stepMob(m, g.s, g.p, windVector(windAt(g.wind, m.phase === 'wait' ? g.s.x : m.x, m.phase === 'wait' ? g.s.y : m.y)), DT); if (e && e !== g.mobLast) mobEvent(e); g.mobLast = e; }
       stepDyn(g.dyn, g.wind, DT);
+      if (run && g.anc) {
+        const A = g.anc.a, an = g.layout.anchorage; stepAnchor(A, g.s, g.p, an, DT, ancCtl());
+        g.s.ext = A.down ? { fx: A.fx, fy: A.fy, lx: g.p.L * 0.48 } : null;
+        stepFleet(g.fleet, an, (x, y) => windAt(g.wind, x, y), g.wind.t, DT); ancJudge(g, DT);
+      }
       if (run && g.traffic) stepTraffic(g.traffic, DT, playerOf(g));
       g.acc -= DT;
     }
@@ -483,7 +566,7 @@ function frame() {
     if (st && st.inside && sp < 0.15 && Math.abs(g.s.r) < 0.02) g.parkT += dt; else g.parkT = 0;
     if (g.parkT > 2.5 && !g.parked) { g.parked = true; const lat = st.lat !== undefined ? `décalage ${(Math.abs(st.lat) * 100).toFixed(0)} cm` : `à ${(Math.abs(st.off) * 100).toFixed(0)} cm du ponton`; say(`⚓ Bien amarré ! ${lat}, angle ${st.angDeg.toFixed(0)}°, ${g.s.hits} choc(s). [R] recommencer · [N] autre place`, true); }
     if (msgT < 90000) { msgT -= dt; if (msgT < 0) $('msg').style.opacity = 0; }
-    updateTargetHUD(); hud(windAt(g.wind, g.s.x, g.s.y));
+    updateTargetHUD(); hud(windFor(g, g.s.x, g.s.y)); if (g.anc) ancHUD(g);
     sound.update(g.s, g.wind, dt, g.p);
   }
   syncScene(dt, run);

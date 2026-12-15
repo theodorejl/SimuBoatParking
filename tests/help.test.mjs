@@ -4,7 +4,7 @@ import { keyTable, letterKeys, rules, helpHtml, menuHint, boatKind } from '../sr
 import { MOB } from '../src/physics/mob.js';
 let fail = 0; const ok = (n, c, i = '') => { console.log((c ? 'OK   ' : 'FAIL ') + n + ' ' + i); if (!c) fail++; };
 const src = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-const kinds = ['mono', 'rib', 'cat', 'yacht'], exs = ['A', 'B', 'C', 'Q', 'M'];
+const kinds = ['mono', 'rib', 'cat', 'yacht'], exs = ['A', 'B', 'C', 'Q', 'M', 'K'];
 
 // 1) aucune touche promise deux fois pour un même bateau
 for (const k of kinds) { const l = letterKeys(k, 'A'), dup = l.filter((x, i) => l.indexOf(x) !== i); ok('pas de touche en double · ' + k, dup.length === 0, l.join(' ') + (dup.length ? ' doublon : ' + dup : '')); }
@@ -24,6 +24,7 @@ ok('N (autre place) absent pour le ponton visiteur et l\'homme à la mer', !lett
 for (const e of exs) { const r = rules(e, 'mono'); ok('règles · exercice ' + e, r.t.length > 8 && r.items.length >= 4, r.items.length + ' points'); }
 const m = rules('M', 'mono').items.join(' ');
 ok('règles homme à la mer : 5 s, 2 s, 3 m depuis les constantes', m.includes(`${MOB.accelS} secondes de marche avant`) && m.includes(`pendant ${MOB.holdS} secondes`) && m.includes(`à moins de ${MOB.prop} m de la personne`) && MOB.accelS === 5);
+ok('mouillage : touches O / L et pas de N', letterKeys('mono', 'K').includes('O') && letterKeys('mono', 'K').includes('L') && !letterKeys('mono', 'K').includes('N') && !letterKeys('mono', 'A').includes('O'));
 ok('règles ponton visiteur du yacht : propulseur W / X', rules('Q', 'yacht').items.join(' ').includes('W / X') && !rules('Q', 'mono').items.join(' ').includes('W / X'));
 // 5) rendu HTML
 for (const k of kinds) { const h = helpHtml(k, 'A'); ok('aide HTML · ' + k, h.includes('<kbd>Échap</kbd>') && h.includes('<kbd>H</kbd>') && (h.match(/<kbd>/g) || []).length >= 20, (h.match(/<kbd>/g) || []).length + ' touches'); }

@@ -1,6 +1,7 @@
 // Géométrie de la marina (données pures, partagées par la physique et le rendu).
 // Repère : X est, Y sud (le nord est en haut de la carte, Y=0 au nord).
 import { BOATS, SAILBOATS } from '../physics/boats.js';
+import { anchorageOf } from '../physics/anchor.js';
 
 export const WORLD = { x0: 0, y0: 0, x1: 180, y1: 175 };
 const FW = 0.5; // largeur d'un catway
@@ -116,7 +117,7 @@ export function buildLayout(seed = 7, player = BOATS[2]) {
   // accostage le long du ponton visiteur (face nord y = 138) ; le yacht prend 34 m (x 23–57 sur un ponton de 14 à 64)
   const quayTarget = big ? { id: 'Q', label: 'Ponton visiteur (yacht)', x: 40, y: visitor.y0 - me.beam / 2 - 0.3, axis: 0, len: me.loa + 4, wid: me.beam + 0.6, dxMax: 7, face: visitor.y0, alongside: true }
     : { id: 'Q', label: 'Ponton visiteur (accostage)', x: 46, y: 136.0, axis: 0, len: 13, wid: 4.4, dxMax: 12, face: visitor.y0, alongside: true };
-  return { world: { ...WORLD, x1: xEast }, sea, cape, islet, rock, obstacles, spines, fingers, berths, fairways, visitor, moored, buoys, quayTarget, gap, spawn: (fid) => {
+  return { world: { ...WORLD, x1: xEast }, sea, cape, islet, rock, obstacles, spines, fingers, berths, fairways, visitor, moored, buoys, quayTarget, gap, anchorage: anchorageOf({ cape }), spawn: (fid) => {
     const f = fairways.find(q => q.id === fid) || fairways[0];
     return { x: f.xc, y: 128, h: -Math.PI / 2 };
   } };

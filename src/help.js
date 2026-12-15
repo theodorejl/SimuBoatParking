@@ -20,12 +20,13 @@ export function keyTable(kind, ex) {
   const thruster = kind === 'yacht' ? [[['W', 'X'], 'Propulseur d\'étrave : étrave vers bâbord / tribord']]
     : kind === 'cat' ? []
     : [[THRUSTER_QD, 'Propulseur d\'étrave : étrave vers bâbord / tribord']];
-  const place = ex === 'Q' || ex === 'M' ? [] : [[['N'], 'Autre place libre']];
+  const anchor = ex === 'K' ? [[['O'], 'Mouillage : filer la chaîne (maintenir)'], [['L'], 'Mouillage : relever la chaîne (maintenir)']] : [];
+  const place = ex === 'Q' || ex === 'M' || ex === 'K' ? [] : [[['N'], 'Autre place libre']];
   return [
     { t: 'Barre et moteur', rows: [...steer, ...power, ...thruster] },
-    { t: 'Équipement', rows: [[['F'], 'Pare-battages : sortir, placer, rentrer']] },
+    { t: 'Équipement', rows: [[['F'], 'Pare-battages : sortir, placer, rentrer'], ...anchor] },
     { t: 'Caméra', rows: [[['1', '–', '9'], 'Choisir une vue'], [['V'], 'Vue suivante'], [['B'], 'Regarder derrière (vues à bord)'], [['T'], 'Vue du dessus : nord en haut ou cap en haut'], [['souris'], 'Glisser : regarder autour · molette : zoom']] },
-    { t: 'Partie', rows: [[['R'], ex === 'M' ? 'Recommencer l\'exercice' : 'Recommencer, même place'], ...place, [['Échap'], 'Menu (la partie est mise en pause)'], [['M'], 'Son : activer / couper'], [['H'], 'Cette aide']] },
+    { t: 'Partie', rows: [[['R'], ex === 'M' || ex === 'K' ? 'Recommencer l\'exercice' : 'Recommencer, même place'], ...place, [['Échap'], 'Menu (la partie est mise en pause)'], [['M'], 'Son : activer / couper'], [['H'], 'Cette aide']] },
   ];
 }
 // toutes les touches « lettres » d'une table, pour les tests (hors flèches, Espace, Échap, souris et séparateur)
@@ -48,6 +49,18 @@ export function rules(ex, kind) {
       `Récupérée : la personne est à moins de 2 m de la coque, le bateau est presque arrêté (moins de ${Math.round(MOB.sog / KN)} nœud), le moteur au point mort, pendant ${MOB.holdS} secondes.`,
       `Échec : une hélice embrayée à moins de ${MOB.prop} m de la personne, ou la coque qui la percute à plus de ${Math.round(MOB.hit / KN)} nœud. Mettez au point mort avant de vous approcher.`,
       'La vue 8 montre ce que voit la personne dans l\'eau.',
+    ],
+  };
+  if (ex === 'K') return {
+    t: 'Exercice : mouillage',
+    items: [
+      'Mouillez l\'ancre dans la zone près de la falaise. Une dizaine de bateaux y sont déjà, en trois densités : serrée, moyenne, clairsemée.',
+      'Filez la chaîne avec O (ou le bouton ▼), relevez-la avec L (▲). Le petit schéma montre la chaîne, le fond et le bateau : la chaîne devient verte quand elle repose sur le fond.',
+      'Principe : laissez le bateau reculer doucement jusqu\'à ce que la chaîne se tende ; l\'ancre croche après quelques secondes de traction.',
+      'Portée = longueur de chaîne / (profondeur + hauteur de l\'écubier). Visez 4 à 5:1, plus s\'il y a du vent : une portée trop courte fait chasser l\'ancre.',
+      'Les bateaux pivotent autour de leur ancre, étrave au vent. Près de la falaise, par vent d\'est, le vent tourbillonne : ils s\'orientent dans tous les sens. Gardez de la place pour pivoter.',
+      'Réussi : ancre crochée, portée d\'au moins 3:1, bateau quasi immobile et à plus de 4 m de tout voisin, pendant 20 secondes.',
+      ...common,
     ],
   };
   if (ex === 'Q') return {

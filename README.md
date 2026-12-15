@@ -23,6 +23,7 @@ npm run build    # version statique dans dist/
 | **← / →** | Roue à bâbord / tribord. La roue reste où on la laisse. |
 | **C** | Recentrer la roue |
 | **↑ / ↓** | Manette avant / arrière. Pas de cran au point mort : la manette passe d'avant en arrière sans s'arrêter (Espace la remet à zéro). Sur un catamaran ou le yacht : les deux manettes ensemble. |
+| **O / L** | Exercice mouillage : filer / relever la chaîne (maintenir ; aussi les boutons du panneau) |
 | **Espace** | Point mort (les deux moteurs sur un catamaran ou le yacht) |
 | **Q / D** | Propulseur d'étrave : étrave vers bâbord / tribord (voiliers et semi-rigide) |
 | **A / Q** | Catamaran et yacht : moteur bâbord avant / arrière |
@@ -164,6 +165,13 @@ Menu « Trafic » : **Aucun** (défaut), **Modéré** ou **Intense**.
 - Ils sont cinématiques (suivent des trajets) mais ont une vraie coque : un contact avec eux est un choc comme avec un voisin. Vitesse limitée par zone (3 nd dans le port, 4 nd à l'entrée), priorité au joueur, circulation à droite, une seule manœuvre à la fois par allée.
 - Leurs places sont retirées de celles proposées au joueur ; la tienne et ses voisines immédiates ne sont jamais prises.
 
+### Exercice « mouillage » (`src/physics/anchor.js`)
+- Zone à l'ouest du cap, dont la face ouest sert de falaise (26 m). Fond de 4,5 m au pied de la falaise à 17 m au large. Le vent d'est est préréglé en choisissant l'exercice.
+- Chaîne : on la file avec **O** (2 m/s) et on la relève avec **L** (0,35 m/s, moins vite sous charge), ou avec les deux boutons du panneau. Le schéma montre le profil réel (caténaire) : fond, bateau, chaîne, et en vert la partie posée sur le fond.
+- La tension vient de la caténaire (chaîne de 10 mm, 22 N/m) ; elle s'applique à l'étrave. L'ancre croche après 2,5 s de traction. Sa tenue dépend de la portée (longueur de chaîne / (fond + écubier)) : faible sous 2:1, pleine vers 5:1. Au-delà, elle chasse.
+- Une dizaine de bateaux (5 en zone dense, 4 moyenne, 3 clairsemée) pivotent autour de leur ancre, étrave au vent local. Par vent d'est, la falaise crée un rotor : reflux contre la paroi, tourbillons de part et d'autre, vent affaibli. Par vent d'ouest, il bute contre la paroi et glisse le long d'elle.
+- Réussi : ancre crochée, portée d'au moins 3:1, bateau presque immobile et à plus de 4 m de tout voisin, pendant 20 s.
+
 ### Exercice « homme à la mer » (`src/physics/mob.js`)
 
 - Départ au large, devant l'entrée du port, étrave vers le large (entre le port et l'îlot). Consigne : accélérer et attendre.
@@ -223,7 +231,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 238 vérifications. Elles portent sur :
+`npm test` lance 245 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
 - navigation au large : plein gaz dans 16 directions sans sortir de la zone, limite sans choc, cap et roche solides, sortie par le chenal ;
@@ -254,6 +262,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 | `src/physics/dynamics.js` | Monde dynamique |
 | `src/physics/mob.js` | Exercice homme à la mer |
 | `src/render/thumbs.js` | Vignettes des bateaux du menu (rendu hors écran des modèles 3D) |
+| `src/physics/anchor.js` | Mouillage : profondeur, chaîne (caténaire), tenue de l'ancre, vent déformé par la falaise, bateaux au mouillage |
 | `src/physics/traffic.js` | Trafic : arrivées, départs, passages au large (logique pure, testée) |
 | `src/marker.js` | Placement de la pastille de la cible à l'écran |
 | `src/help.js` | Aide en jeu (H) : touches par type de bateau et règles par exercice |
