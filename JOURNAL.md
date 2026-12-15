@@ -85,7 +85,7 @@ Demande du 15/12/2026 vers 08:59 (Paris), dans un seul message : page d'accueil,
 - **Voiles par tranches** (3 hauteurs par voile) : gradient de vent (z/10)^0,14 ; vrillage (twist) et creux dépendent de l'écoute, du hale-bas, du Cunningham, de l'étarque-point et du pataras. C'est ce qui permet d'expliquer *chaque* réglage par un effet mesurable.
 - **Coefficients calés, pas mesurés** : pente CL de type Prandtl corrigée de l'allongement, décrochage logistique, traînée induite, « pénalité de pincement » ajoutée pour que le bateau ne remonte pas à 28° du vent. Résultats à 12 nœuds de vent : près ≈ 6,7 nd à 52°, travers ≈ 7,6 nd, grand largue ≈ 6,2 nd, dérive 2–7°. Ce sont des ordres de grandeur plausibles pour un croiseur de 15 t, **non comparés à une polaire constructeur**.
 - **Dynamique 4 ddl** (avance, dérive, lacet, gîte) à 120 Hz ; résistance de coque = frottement ITTC + résiduelle fonction de Froude ; quille et safran = surfaces portantes ; gîte avec GM 1,8 m. Un virement dure ≈ 9 s avec un minimum ≈ 1,5 nd ; un virement trop lent échoue (« dans le vent »).
-- **Piano** : on choisit une manœuvre (taquet), on la passe sur un winch, puis ↑ borde / ↓ choque. À la main, on ne borde pas au-delà de 1,5 kN ; un winch encaisse 18 kN (cockpit) ou 10 kN (rouf). Choquer sous charge sans winch fait **filer** la ligne (×3,5). Les ris se prennent par crans (1,2 s par cran).
+- **Piano** (remplacé à l'étape 30 par le panneau « Réglages », voir §8.2) : on choisit une manœuvre (taquet), on la passe sur un winch, puis ↑ borde / ↓ choque. À la main, on ne borde pas au-delà de 1,5 kN ; un winch encaisse 18 kN (cockpit) ou 10 kN (rouf). Choquer sous charge sans winch fait **filer** la ligne (×3,5). Les ris se prennent par crans (1,2 s par cran).
 - **Deux cartes** : leçons dans l'océan sans fin (repères tous les 3 km, chaque amer recopié à son image la plus proche), mode libre dans la carte du port, digue active.
 - **Écoulement** : vue de dessus, champ de tourbillons ponctuels + 320 particules qui contournent les voiles ; zones décrochées turbulentes ; penons. Illustration pédagogique, **pas une CFD**. Le signe des tourbillons a été contrôlé à l'œil : le sillage et l'accélération sous le vent sont visibles ; je n'ai pas fait de contrôle numérique.
 - **Autres types de bateaux** (dériveur, catamaran, spi asymétrique) : **expliqués dans les leçons de virement et d'empannage, non simulés** (une seule coque : le croiseur 50).
@@ -240,3 +240,87 @@ L'aile vole 95 à 99 % du temps, avec presque aucune casse. Ordres de grandeur r
 - Lignes raccourcies à l'écran (18 + 0,27·L m) et virages ralentis : choix de jeu hérités de 5-Code.
 - Pas de sons, pas de concurrents. Fluidité non mesurée sur un ordinateur plus faible.
 - La consommation (tokens, CO₂) de cette requête n'a pas été recalculée.
+
+### 8.2 Étape 30 — mode voile : réglages plus sensibles, panneau « Réglages », bateau visible
+
+**Diagnostic de la version précédente** (mesures sur la physique et dans le navigateur) :
+- La physique était déjà raide au près. À 45° du vent par 12 nd, ±0,1 d'écoute coûtait 5 à 7 % de vitesse, et −0,1 faisait décrocher (6,3 → 3,7 nd). Le manque de sensibilité venait surtout de l'interface.
+- Les écoutes avançaient de 0,10 par seconde (10 s de bout en bout). Il fallait trois gestes avant de tirer (taquet, winch, flèche). La limite de 1,5 kN à la main refusait l'écoute de GV dès 12 nd de vent (≈ 2 kN) tant qu'on ne l'avait pas mise au winch.
+- Le faseyement ne s'affichait qu'à +0,10 à +0,12 d'écoute après l'optimum, quand la poussée avait déjà perdu 27 à 39 %.
+- Une voile complètement choquée passait pour réglée : ses penons restaient à plat et elle ne battait pas, car le drapeau s'arrêtait 25° sous l'incidence nulle. Résultat : l'étape 1 de la leçon 2 se validait seule au bout de 3 s.
+- Les panneaux couvraient 61 à 82 % de l'écran, et 6 ou 7 des 9 points du bateau étaient cachés (tableau ci-dessous).
+
+**Physique** (`src/physics/sails.js`) :
+- Seuil de faseyement placé 8° au-dessus de l'incidence de portance nulle. En dessous, la portance baisse progressivement (jusqu'à ×0,3) et la toile qui bat ajoute de la traînée.
+- Le drapeau visuel (penon au vent levé, voile qui bat en 3D) couvre aussi la voile choquée en grand.
+- Les vitesses optimales ne changent pas : polaire du test à 6,7 nd à 52°, 7,5 nd au travers, 6,2 nd à 150°.
+
+| 12 nd de vent | Premier faseyement après l'optimum, avant | Après | Poussée perdue à ce moment, avant → après |
+|---|---|---|---|
+| Près, 45° (GV / génois) | +0,115 / +0,115 | +0,050 / +0,050 | 39 / 35 % → 11 / 9 % |
+| Bon plein, 60° | +0,110 / +0,120 | +0,055 / +0,050 | 33 / 30 % → 11 / 7 % |
+| Travers, 90° | +0,095 / +0,110 | +0,040 / +0,045 | 28 / 27 % → 7 / 6 % |
+
+**Commandes** (`src/sail/lines.js`) :
+- Vitesse des lignes : écoutes 0,10 → 0,25 par seconde, chariot de GV 0,35 → 0,6, les autres lignes relevées de même.
+- Un appui bref sur ↑ ou ↓ donne un cran de 0,08 s de traction, soit 2 % d'une écoute. Maintenue plus de 0,22 s, la ligne défile.
+- Choisir une ligne la met d'office au winch qui lui revient, comme sur le piano d'un croiseur : génois et écoute de spi au winch de cockpit sous le vent, bras au vent, le reste aux winches de rouf.
+- Le winch ralentit sous forte charge (jusqu'à −45 %) et refuse au-delà de sa capacité (18 ou 10 kN).
+- Seul le chariot de GV se règle à la main, au palan. Au-delà de 1,5 kN on ne le monte plus au vent, et choqué sous charge il file (×2,5).
+
+**Panneau « Réglages »** (`src/sail/trim.js`, `src/sail/main.js`) :
+- Une ligne par touche, de 1 à 9 puis 0 :
+  - grand-voile : écoute, chariot, hale-bas, cunningham, bordure, ris ;
+  - génois : écoute, chariot, enrouleur, toujours ceux du bord où se trouve le génois. Spi hissé, ces touches passent à l'écoute, au bras et à la drisse du spi ;
+  - pataras.
+- Chaque ligne garde la couleur de son cordage. Sur le rail, ↑ va toujours vers la droite.
+- La **plage verte** est calculée ainsi :
+  - on fait varier la ligne seule, tout le reste figé (vitesse, dérive, gîte, vent du moment), sur 81 valeurs ;
+  - on garde les valeurs qui donnent au moins 96 % de la meilleure « poussée utile », c'est-à-dire la force vers l'avant moins la gîte au-delà de 15°, convertie en traînée ;
+  - les bords sont interpolés et la plage est lissée sur 0,5 s.
+- Le genou à 15° est un choix de jeu, pas une mesure. Avec 22°, la plage contredisait les leçons 3, 5 et 6, qui visent 17 à 20° de gîte.
+- Pas de plage pour le cunningham, la bordure, le pataras, le ris et l'enrouleur : ils règlent la forme et la surface, et se jugent à la gîte et à la vitesse.
+- Un signe à droite dit quoi faire : ✓, ↑ ou ↓. Il est grisé sur les lignes secondaires tant que l'écoute de la même voile n'est pas réglée, sauf le chariot de GV quand le bateau est surtoilé.
+- La ligne choisie s'ouvre sur sa position, un verdict (« trop choquée : border (↑) »), sa charge, son winch et deux boutons pour la souris.
+- Nouvelles touches : K envoie ou affale le spi ; V change de vue (les chiffres servent désormais aux lignes).
+
+**Mise en page et caméra :**
+- Panneaux de verre clair, comme le kiteboat, dans les quatre coins, avec la barre en bas au centre. La rose des vents passe dans la carte de vitesse, et le graphique s'affiche avec G.
+- La caméra de poursuite et celle du travers recadrent à chaque image sur les points du bateau : tête de mât, étrave, tableau, flottaison, bout de bôme, point d'écoute, voiles. La tête de mât est placée à 14 % de la hauteur, la flottaison à 70 % (les messages passent en dessous), entre les panneaux de gauche et de droite mesurés dans la page.
+- La vue du haut de mât regarde maintenant vers le pont.
+
+| Leçon 2, 3 s après le départ | Panneaux (part de l'écran) | Points du bateau cachés (sur 9) |
+|---|---|---|
+| Avant, 1280×720 (avec F) | 61 % (70 %) | 6 (6) |
+| Avant, 1024×640 (avec F) | 73 % (82 %) | 6 (7) |
+| Après, 1280×720 (avec F) | 28 % (34 %) | 0 (0) |
+| Après, 1024×640 (avec F) | 39 % (41 %) | 0 (0) |
+
+**Leçons** (`src/sail/lessons.js`) :
+- Départ établi : le bateau navigue 5 s avec le réglage de départ, cap tenu, avant de rendre la main. Il n'y a plus de coup de gîte au départ (47° au départ de la leçon 6 avant).
+- Leçon 3 : départ plus puissant (écoute 0,32 au lieu de 0,40). Avant, il fallait 85 s pour dépasser 20° de gîte. De plus, la bôme était déjà presque dans le lit du vent, si bien que descendre le chariot n'avait pas de sens.
+- Textes mis à jour : touches du panneau, pourcentages exprimés comme le panneau les affiche.
+- Erreur ancienne corrigée dans la leçon 7 : avec le vent de tribord, on vire avec → (on lofe), pas avec ←.
+
+**Vérifications :**
+- `tests/trim.test.mjs` (27 contrôles) couvre :
+  - les touches ;
+  - le génois du bon bord ;
+  - le sens de la plage au départ des leçons 2, 3 et 4 ;
+  - une plage qui n'est jamais un point ;
+  - le faseyement à moins de +0,07 de l'optimum ;
+  - la voile choquée en grand qui bat ;
+  - un **élève automatique** qui suit la plage verte. Il réussit les leçons 2, 3, 4, 5, 6 et 9 en 9 à 31 s ; sans rien toucher, aucune étape d'action ne se valide en 40 s.
+- `tests/sailui.test.mjs` réécrit selon les nouvelles règles (16 contrôles) : winch attribué, winch qui peine puis refuse, cran fin, chariot à la main avec sa limite de 1,5 kN et sa ligne qui file.
+- `npm test` : 531 contrôles au vert. Le build passe.
+- Dans Chrome sans tête, aucune erreur de console. Contrôle d'occultation sur les 9 leçons et la navigation libre, à 1280×720 et 1024×640, avec et sans F, à 1,5 s et à 6 s : aucun point du bateau caché, aucun panneau qui en chevauche un autre. Tête de mât entre 13 et 14 % de la hauteur, flottaison à 70 %.
+- Contrôles dans le navigateur : appui bref (0,02), maintien (0,25 par seconde), boutons à la souris, virement (la touche 7 passe à l'écoute de tribord, avec un message), spi (K), six vues, aide, menu.
+
+**Limites et points non vérifiés :**
+- Pas joué à la main. La taille du cran, la vitesse des lignes et la lisibilité restent à juger par l'utilisateur.
+- La plage est calculée ligne par ligne, le reste figé. Quand deux lignes agissent sur la même chose (écoute et chariot), chacune peut afficher une flèche. L'ordre de réglage (signes grisés) guide, sans tout résoudre.
+- La plage suit le vent du moment, lissée sur 0,5 s : elle bouge dans les rafales.
+- Le génois à contre n'est pas modélisé : l'écoute au vent n'a aucun effet dans la physique, d'où une seule écoute affichée.
+- Leçons 1, 7 et 8 (barre, virement, empannage) : non passées par l'élève automatique.
+- En vue de poursuite, au près, on voit les voiles presque par la tranche, car la caméra est côté au vent, derrière. La vue « Travers, côté au vent » (V) les montre de face.
+- La consommation (tokens, CO₂) de cette étape n'a pas été recalculée.

@@ -25,7 +25,7 @@ export function hullResistance(u, phi) {
   const Rr = HULL.m * G * cr * 0.35;
   return (Rf + Rr) * (1 + 0.55 * Math.sin(phi) ** 2 + 0.02 * Math.abs(phi));
 }
-const GZ = phi => HULL.GM * Math.sin(phi) * Math.cos(clamp(0.72 * Math.abs(phi), 0, Math.PI / 2));
+export const GZ = phi => HULL.GM * Math.sin(phi) * Math.cos(clamp(0.72 * Math.abs(phi), 0, Math.PI / 2));
 
 // wind : vent à 10 m dans le repère monde { x, y } (m/s, vitesse de l'AIR) ; inp : { steer : -1..1 (clavier) }
 export function stepSail(s, wind, inp, dt) {

@@ -1,5 +1,5 @@
-// Mode voile : piano, winches, limites de force à la main, file de l'écoute, ris par crans, leçons.
-import { LINES, LINE, WINCHES, HAND_MAX, createControl, actOnLine, lineLoad } from '../src/sail/lines.js';
+// Mode voile : piano (winch attribué), capacité des winches, chariot à la main (limite de force, ligne qui file), cran fin, ris, leçons.
+import { LINES, LINE, WINCHES, HAND_MAX, TAP, createControl, actOnLine, lineLoad, winchFor } from '../src/sail/lines.js';
 import { LESSONS } from '../src/sail/lessons.js';
 import { defaultTrim } from '../src/physics/sails.js';
 let fail = 0; const ok = (n, c, i = '') => { console.log((c ? 'OK   ' : 'FAIL ') + n + ' ' + i); if (!c) fail++; };
@@ -9,19 +9,28 @@ const keys = new Set(Object.keys(defaultTrim()));
 ok('chaque manœuvre pilote un réglage existant', LINES.every(l => keys.has(l.key)), LINES.length + ' lignes');
 ok('les winches ont une capacité', WINCHES.length === 4 && WINCHES.every(w => w.cap > 1.5));
 ok('chaque ligne a nom, explication, bornes', LINES.every(l => l.name && l.what && l.hi > l.lo));
-// borde à la main sous faible charge
+// la ligne choisie passe d'elle-même sur son winch (piano) ; seul le chariot de GV se règle à la main
+ok('winch attribué : génois sous le vent → primaire sous le vent, bras → primaire au vent, chariot GV → main',
+  winchFor('jsP', 1) === 'wP' && winchFor('jsS', -1) === 'wS' && winchFor('spiSheet', 1) === 'wP' && winchFor('spiGuy', 1) === 'wS' && winchFor('ms', 1) === 'wCS' && winchFor('vang', 1) === 'wCP' && winchFor('trav', 1) === null);
 let tr = defaultTrim(), c = createControl(); c.sel = 'ms'; const a0 = tr.ms;
 for (let i = 0; i < 60; i++) actOnLine(c, tr, F, 1, +1, 1 / 60);
-ok('border l\'écoute de GV à la main, charge faible', tr.ms < a0, `${a0.toFixed(2)}→${tr.ms.toFixed(2)}`);
-// sous forte charge : refus à la main, accepté au winch
-tr = defaultTrim(); c = createControl(); c.sel = 'ms'; const r = actOnLine(c, tr, FH, 1, +1, 0.5);
-ok('forte charge : « trop dur à la main »', r && r.msg && tr.ms === defaultTrim().ms, r && r.msg ? r.msg.slice(0, 40) : '');
-c.winch.ms = 'wS'; for (let i = 0; i < 60; i++) actOnLine(c, tr, FH, 1, +1, 1 / 60);
-ok('même charge, sur winch : on borde', tr.ms < defaultTrim().ms);
-// choquer sans winch sous charge : ça file plus vite
-const t1 = defaultTrim(), c1 = createControl(); c1.sel = 'ms'; actOnLine(c1, t1, FH, 1, -1, 0.5);
-const t2 = defaultTrim(), c2 = createControl(); c2.sel = 'ms'; c2.winch.ms = 'wS'; actOnLine(c2, t2, FH, 1, -1, 0.5);
-ok('choquer sans winch sous charge : la ligne file', c1.runaway && (t1.ms - defaultTrim().ms) > (t2.ms - defaultTrim().ms) * 2, `${(t1.ms - .5).toFixed(2)} vs ${(t2.ms - .5).toFixed(2)}`);
+ok('border l\'écoute de GV (au winch de rouf), charge faible', tr.ms < a0, `${a0.toFixed(2)}→${tr.ms.toFixed(2)}`);
+const dL = a0 - tr.ms; tr = defaultTrim(); for (let i = 0; i < 60; i++) actOnLine(c, tr, FH, 1, +1, 1 / 60);
+const dH = a0 - tr.ms; ok('forte charge : le winch borde plus lentement', dH > 0 && dH < dL * 0.85, `${dL.toFixed(3)} / s contre ${dH.toFixed(3)} / s`);
+const FX = { loads: { ms: 14, js: 22, spiSheet: 3, spiGuy: 3 }, side: 1 };
+tr = defaultTrim(); let r = actOnLine(c, tr, FX, 1, +1, 0.5);
+ok('au-delà de la capacité du winch : refus et conseil', r && r.msg && tr.ms === defaultTrim().ms, r && r.msg ? r.msg.slice(0, 50) : '');
+// appui bref : un cran fin
+tr = defaultTrim(); c = createControl(); c.sel = 'jsP'; const j0 = tr.jsP; actOnLine(c, tr, F, 1, +1, TAP);
+ok('appui bref : un cran de ~2 % sur l\'écoute de génois', j0 - tr.jsP > 0.015 && j0 - tr.jsP < 0.025, (j0 - tr.jsP).toFixed(4));
+// chariot de GV, à la main : limite de force, et la ligne file si on la choque sous charge
+tr = defaultTrim(); c = createControl(); c.sel = 'trav'; for (let i = 0; i < 30; i++) actOnLine(c, tr, F, 1, +1, 1 / 60);
+ok('chariot de GV à la main, charge faible : on le monte au vent', tr.trav < defaultTrim().trav, tr.trav.toFixed(2));
+tr = defaultTrim(); r = actOnLine(c, tr, FH, 1, +1, 0.5);
+ok(`chariot sous ${lineLoad('trav', tr, FH, 1).toFixed(1)} kN (> ${HAND_MAX}) : « trop dur à la main »`, r && r.msg && tr.trav === defaultTrim().trav, r && r.msg ? r.msg.slice(0, 50) : '');
+const t1 = defaultTrim(), c1 = createControl(); c1.sel = 'trav'; actOnLine(c1, t1, FH, 1, -1, 0.3);
+const t2 = defaultTrim(), c2 = createControl(); c2.sel = 'trav'; actOnLine(c2, t2, F, 1, -1, 0.3);
+ok('chariot choqué sous charge : il file sous le vent', c1.runaway && !c2.runaway && t1.trav - defaultTrim().trav > (t2.trav - defaultTrim().trav) * 2, `${t1.trav.toFixed(2)} contre ${t2.trav.toFixed(2)}`);
 // ris par crans
 tr = defaultTrim(); c = createControl(); c.sel = 'reef'; for (let i = 0; i < 120; i++) actOnLine(c, tr, F, 1, +1, 1 / 60);
 ok('ris : crans entiers 0..3', Number.isInteger(tr.reef) && tr.reef >= 1 && tr.reef <= 3, 'ris=' + tr.reef);

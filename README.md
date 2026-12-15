@@ -5,7 +5,7 @@ La physique de manœuvre est réaliste. Le monde autour est vivant et réagit, d
 
 ## Deux modes
 
-L'accueil propose **Manœuvres de port** (ce simulateur) et **Réglage des voiles** (`voile.html`) : océan sans fin, piano de taquets coinceurs et winches, écoulement de l'air, gîte, virement/empannage, spi, leçons guidées et mode libre dans le port. Code du mode voile : `src/physics/sails.js`, `src/physics/sailsim.js`, `src/sail/`, `src/render/sailRig.js`. Détails et hypothèses : `JOURNAL.md`.
+L'accueil propose **Manœuvres de port** (ce simulateur) et **Réglage des voiles** (`voile.html`) : océan sans fin, panneau « Réglages » au clavier (touches 1 à 9 et 0, ↑ ↓ par crans, plage verte de bon réglage calculée par la physique, winches attribués d'office), écoulement de l'air, gîte, virement/empannage, spi, leçons guidées et mode libre dans le port. Code du mode voile : `src/physics/sails.js`, `src/physics/sailsim.js`, `src/sail/`, `src/render/sailRig.js`. Détails et hypothèses : `JOURNAL.md`.
 
 ## Bateaux spéciaux (`speciaux.html`)
 

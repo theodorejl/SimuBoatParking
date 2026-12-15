@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { RIG, mainShape, mainCamber, jibShape, jibCamber } from '../physics/sails.js';
 
-const D2R = Math.PI / 180, NC = 10, NF = 14;
+export const NC = 10, NF = 14; const D2R = Math.PI / 180;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 function gridMesh(color) {

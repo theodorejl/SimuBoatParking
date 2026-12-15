@@ -20,6 +20,7 @@ const RHO_A = 1.225, D2R = Math.PI / 180;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const sstep = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
 const SEC = [0.17, 0.5, 0.83];     // hauteur relative des 3 tranches
+export const LUFF = 8;              // ° au-dessus de l'angle de portance nulle où le faseyement commence (voir coeffs)
 
 export function defaultTrim() {
   return {
@@ -38,10 +39,16 @@ export function coeffs(alphaDeg, camber, AR, parasite = 0.03) {
   const ar = alphaDeg * D2R, sa = Math.sin(ar), ca = Math.cos(ar);
   const CLf = 1.2 * sa * Math.abs(ca) * 1.15, CDf = 1.25 * sa * sa + 0.05;      // plaque plane (décrochée)
   const att = 1 / (1 + Math.exp((alphaDeg - as) / 2.2));                        // 1 = écoulement attaché
-  const CL = att * CLa + (1 - att) * CLf;
-  const CDi = att * CLa * CLa / (Math.PI * AR * 0.5);
-  const CD = parasite + CDi + (1 - att) * CDf;
-  return { CL, CD, att, luff: alphaDeg < a0 + 1.5 && alphaDeg > a0 - 25, a0, as };
+  // faseyement : dès que l'incidence passe sous a0 + LUFF, le guindant se creuse à contre (penon au vent qui se lève), la portance
+  // chute et la toile qui bat ajoute de la traînée. LUFF = 8° place ce seuil juste après l'optimum de vitesse (≈ 0,05 d'écoute),
+  // comme le réglage « choquer jusqu'au faseyement, reborder un peu » des écoles de voile.
+  const lu = sstep(a0 - 4, a0 + LUFF, alphaDeg), kLu = 0.3 + 0.7 * lu;
+  const CL = att * CLa * kLu + (1 - att) * CLf;
+  const CDi = att * CLa * CLa * kLu * kLu / (Math.PI * AR * 0.5);
+  const CD = parasite + CDi + (1 - att) * CDf + 0.05 * (1 - lu) * att;
+  // drapeau visuel (penon au vent levé, toile qui bat) : toute incidence sous le seuil, y compris la voile choquée en grand qui
+  // bat à plein (auparavant borné à a0 − 25° : une voile complètement choquée passait pour bien réglée)
+  return { CL, CD, att, luff: alphaDeg < a0 + LUFF - 1, a0, as };
 }
 
 // vecteur vent apparent à la hauteur z : { fx, fy } = d'où il vient dans le repère du bateau (x avant, y tribord)
