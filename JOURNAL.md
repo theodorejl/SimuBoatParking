@@ -155,7 +155,15 @@ Demande : un mode « bateaux spéciaux » avec (1) le catamaran solaire SeaZen (
 - **Ressources** : le décor d'un port est fusionné (peu d'appels de dessin) ; le second port double surtout le décor fusionné et les brins d'herbe sont répartis, pas multipliés. La carte de distance à la côte (écume) couvre désormais ~540 m de large (≈ 2 000 × 640 cases à 0,5 m).
 - **Trafic** : les bateaux qui passent au large sont bornés par la presqu'île (trouvé par le test : ils traversaient la terre à Saint-Jean).
 
-**Vérifications** : `tests/bay.test.mjs` (86 contrôles : décalage exact d'une marina, ports et passes cohérents, départs hors obstacles, passe dégagée jusqu'à 520 m, places libres hors de la terre, trafic intense 10 min dans chacun des deux ports sans NaN, sans obstacle, sans recouvrement). Rendu vérifié en navigateur à 1280×720 et 1024×640 (menu, jeu, vues de dessus, vue aérienne hors jeu) sans erreur de console. **Non vérifié** : le ressenti de la distance entre ports, la fluidité sur un ordinateur plus faible (non mesurée), le rendu de nuit.
+**Vérifications** : `tests/bay.test.mjs` (86 contrôles : décalage exact d'une marina, ports et passes cohérents, départs hors obstacles, passe dégagée jusqu'à 520 m, places libres hors de la terre, trafic intense 10 min dans chacun des deux ports sans NaN, sans obstacle, sans recouvrement). Rendu vérifié en navigateur à 1280×720 et 1024×640 (menu, jeu, vues de dessus, vue aérienne hors jeu) sans erreur de console. **Coût mesuré** (Chrome sous Playwright, 1280×720, qualité haute, mêmes vues ; cet écran plafonne à 60 i/s, donc la marge réelle n'est pas mesurée) :
+
+| Carte | Temps de construction | Triangles (vue 6 / vue 9) | Appels de dessin (vue 6) | i/s |
+|---|---|---|---|---|
+| Marina générique | ≈ 0,9 s | 1,94 M / 1,28 M | 568 | 56–60 |
+| Beaulieu (baie) | ≈ 1,7 s | 2,35 M / 1,60 M | 612 | 60 |
+| Saint-Jean (baie) | ≈ 0,6 s | 1,73 M / 1,36 M | 396 | 60 |
+
+La baie coûte donc environ **+20 % de triangles** et un temps de chargement plus long (un seul essai par cas : ordre de grandeur, pas une mesure précise). Les 9 vues de caméra ont été parcourues à Saint-Jean : elles restent toutes autour du bateau. Le lien direct `/#port` fonctionne. **Non vérifié** : le ressenti de la distance entre ports, la fluidité sur un ordinateur plus faible, le rendu de nuit. La consommation (tokens, CO₂) des requêtes 13 et 14 n'a pas été recalculée.
 
 ### 6.4 À venir
 Trimaran SVR Lazartigue et IMOCA Initiatives-Cœur, avec réglages de foils et régates contre d'autres bateaux de couleurs différentes.
