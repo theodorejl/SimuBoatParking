@@ -15,21 +15,21 @@ const rng = (a = 1) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (
 export const ENGINES = {
   // diesel marin 3 cylindres (Yanmar 3YM, Volvo D1/D2) : « tac-tac-tac » sec au ralenti, échappement humide
   diesel3: { cyl: 3, width: 0.06, click: [0.09, 0.9], grit: 0.15, jit: 0.04, offs: [0, 0.02, -0.03], amps: [1, 0.9, 0.95],
-    sub: [60, 3], body: [140, 3], lp: [650, 0.25, 1200], res: [[430, 4, 1.6], [1150, 3, 0.7]], knock: [2300, 1.0, 0.14, 0.12], wet: [700, 0.05],
-    drive: [1.3, 1.3], gain: 0.3 },
+    sub: [58, 7], body: [130, 4], lp: [330, 0.07, 520], res: [[300, 3, 1.5], [620, 2.5, 0.5]], knock: [1500, 0.8, 0.05, 0.05], wet: [420, 0.05], rumble: [95, 0.2, 0.35],
+    drive: [1.4, 1.2], gain: 0.34 },
   // diesel marin 4 cylindres (Yanmar 4JH, Volvo D2-55/75) : plus rond
   diesel4: { cyl: 4, width: 0.065, click: [0.1, 0.8], grit: 0.12, jit: 0.03, offs: [0, 0.015, -0.02, 0.01], amps: [1, 0.93, 0.97, 0.9],
-    sub: [62, 3], body: [150, 3], lp: [650, 0.25, 1200], res: [[400, 4, 1.4], [1050, 3, 0.6]], knock: [2100, 1.0, 0.12, 0.1], wet: [650, 0.045],
-    drive: [1.3, 1.3], gain: 0.3 },
+    sub: [60, 7], body: [140, 4], lp: [340, 0.07, 520], res: [[290, 3, 1.4], [600, 2.5, 0.45]], knock: [1400, 0.8, 0.05, 0.05], wet: [400, 0.045], rumble: [95, 0.2, 0.35],
+    drive: [1.4, 1.2], gain: 0.34 },
   // gros diesel V12 de yacht (MTU 12V 2000) : grave, plein, turbo ; échappement humide au ralenti
   mtu12: { cyl: 12, width: 0.11, click: [0.13, 0.55], grit: 0.1, jit: 0.025, offs: [0, 0.03, -0.02, 0.04, -0.03, 0.02, -0.04, 0.03, -0.02, 0.01, -0.03, 0.02], amps: [1, 0.9, 0.95, 0.88, 1, 0.92, 0.97, 0.9, 0.94, 0.89, 1, 0.91],
-    sub: [48, 5], body: [115, 4], lp: [520, 0.35, 1100], res: [[260, 3, 1.2], [690, 2.5, 0.5]], knock: [1700, 1.0, 0.06, 0.08], wet: [520, 0.05],
-    hiss: 0.01, drive: [1.2, 1.4], gain: 0.32 },
+    sub: [46, 8], body: [105, 4], lp: [300, 0.05, 450], res: [[210, 3, 1.2], [480, 2.5, 0.4]], knock: [1200, 0.8, 0.03, 0.04], wet: [380, 0.05], rumble: [80, 0.25, 0.4],
+    drive: [1.3, 1.3], gain: 0.36 },
   // hors-bord V8 (gros hors-bord moderne) : vilebrequin à 90°, allumages inégaux par banc -> « glouglou » au ralenti,
   // échappement dans le moyeu d'hélice (sous l'eau) ; en charge : grondement plein, admission et sifflement de l'embase
   v8: { cyl: 8, width: 0.1, click: [0.12, 0.5], grit: 0.1, jit: 0.03, offs: [0, 0.07, -0.05, 0.09, -0.06, 0.04, -0.08, 0.05], amps: [1, 0.82, 0.95, 0.8, 1, 0.85, 0.92, 0.8],
-    sub: [68, 4], body: [210, 3], lp: [700, 0.5, 2000], res: [[320, 3, 1.1], [780, 2, 0.6]], knock: [1600, 0.8, 0.04, 0.06], burble: [300, 0.12],
-    whine: [13, 0.008, 0.005], hiss: 0.014, drive: [1.1, 1.8], gain: 0.26 },
+    sub: [66, 7], body: [180, 4], lp: [330, 0.05, 520], res: [[240, 3, 1.0], [440, 2, 0.4]], knock: [1100, 0.7, 0.03, 0.04], burble: [220, 0.14], rumble: [100, 0.3, 0.6], roar: [210, 0.6, 0.5], tonal: 0.55,
+    drive: [1.2, 1.5], gain: 0.3 },
 };
 
 // Forme d'onde de 2 cycles moteur -> PeriodicWave (fondamentale = 1 / (2 cycles) = régime / 240 tr).
@@ -78,8 +78,12 @@ export class EngineVoice {
     this.drive = keep(c.createGain()); this.drive.gain.value = sp.drive[0];
     const sh = keep(c.createWaveShaper()); sh.curve = tanhCurve(); sh.oversample = '2x';
     const hp = bq('highpass', 28, 0.7), sub = bq('peaking', sp.sub[0], 0.9, sp.sub[1]), body = bq('peaking', sp.body[0], 1.2, sp.body[1]);
-    this.lp = bq('lowpass', sp.lp[0], 0.8);
-    this.osc.connect(this.drive); this.drive.connect(sh); sh.connect(hp); hp.connect(sub); sub.connect(body); body.connect(this.lp); this.lp.connect(this.out);
+    this.lp = bq('lowpass', sp.lp[0], 0.6); this.lp2 = bq('lowpass', sp.lp[0] * 1.2, 0.5);   // deux passe-bas en série : son sourd, sans aigus électroniques
+    // deuxième jeu d'explosions, un peu désaccordé et d'une autre graine : les cylindres ne sont jamais synchrones, pas de motif répété
+    this.osc2 = keep(c.createOscillator()); this.osc2.setPeriodicWave(pulseWave(c, sp, seed + 101)); this.osc2.frequency.value = 800 / 240; this.g2 = keep(c.createGain()); this.g2.gain.value = 0.7; this.osc2.connect(this.g2); this.g2.connect(this.drive);
+    // vacillement lent du régime (le moteur n'est jamais exactement stable)
+    { const wn = keep(c.createBufferSource()); wn.buffer = noiseBuf(c); wn.loop = true; wn.playbackRate.value = 0.4 + 0.3 * rng(seed + 9)(); const wl = bq('lowpass', 2.2, 0.5), wg = keep(c.createGain()); wg.gain.value = 55; wn.connect(wl); wl.connect(wg); wg.connect(this.osc.detune); wg.connect(this.osc2.detune); wn.start(); this.wob = wg; }
+    this.osc.connect(this.drive); this.drive.connect(sh); sh.connect(hp); hp.connect(sub); sub.connect(body); body.connect(this.lp); this.lp.connect(this.lp2); this.tg = keep(c.createGain()); this.lp2.connect(this.tg); this.tg.connect(this.out);
     // résonateurs fixes (bloc moteur, échappement) : chaque explosion les fait sonner, quel que soit le régime
     this.res = sp.res.map(([f, q, g]) => { const b = bq('bandpass', f, q), gg = keep(c.createGain()); gg.gain.value = g; hp.connect(b); b.connect(gg); gg.connect(this.out); return gg; });
     // grain : bruit modulé au rythme des explosions (cliquetis du diesel, glouglou de l'échappement du hors-bord)
@@ -91,16 +95,21 @@ export class EngineVoice {
     if (sp.burble) { this.am2 = keep(c.createOscillator()); this.am2.frequency.value = 4; this.burble = amNoise(bq('lowpass', sp.burble[0], 1.0), this.am2); this.am2.start(); }
     if (sp.whine) { this.wh = keep(c.createOscillator()); this.wh.type = 'sine'; this.whG = keep(c.createGain()); this.whG.gain.value = 0; this.wh.connect(this.whG); this.whG.connect(this.out); this.wh.start(); }
     if (sp.hiss) { const n = noise(), f = bq('highpass', 2600, 0.7); this.hissG = keep(c.createGain()); this.hissG.gain.value = 0; n.connect(f); f.connect(this.hissG); this.hissG.connect(this.out); n.start(); }
-    this.osc.start(); this.am.start();
+    if (sp.rumble) { const n = noise(), f1 = bq('lowpass', sp.rumble[0], 0.7), f2 = bq('lowpass', sp.rumble[0] * 1.3, 0.5); this.rumG = keep(c.createGain()); this.rumG.gain.value = 0; n.connect(f1); f1.connect(f2); f2.connect(this.rumG); this.rumG.connect(this.out); n.start(); }   // grondement de l'échappement et de la coque
+    if (sp.roar) { const n = noise(), f = bq('bandpass', sp.roar[0], sp.roar[1]), g = keep(c.createGain()), d = keep(c.createGain()); g.gain.value = 0; d.gain.value = 0; this.am3 = keep(c.createOscillator()); this.am3.frequency.value = 40; this.am3.connect(d); d.connect(g.gain); n.connect(f); f.connect(g); g.connect(this.out); n.start(); this.am3.start(); this.roar = { g, d }; }   // rugissement large bande, haché au rythme des explosions
+    this.osc.start(); this.osc2.start(); this.am.start();
     this.gear = 0;
   }
   // rpm : tr/min ; frac : rpm / rpm max ; load : 0..1 (poussée / poussée max) ; t : instant de la consigne ; k : constante de lissage
   set(t, rpm, frac, load, k = 0.06) {
     const sp = this.sp, r = rpm * this.detune, fire = r / 60 * sp.cyl / 2, L = Math.max(0, Math.min(1, load)), F = Math.max(0, Math.min(1, frac));
     const st = (p, v, kk = k) => p.setTargetAtTime(v, t, kk);
-    st(this.osc.frequency, r / 240); st(this.am.frequency, fire);
+    st(this.osc.frequency, r / 240); st(this.osc2.frequency, r / 240 * 1.0035); st(this.am.frequency, fire);
+    if (this.tg) st(this.tg.gain, 1 - (sp.tonal ?? 0) * F * (0.5 + 0.5 * L));
+    if (this.roar) { const a = sp.roar[2] * (0.15 + 0.85 * F) * (0.3 + 0.7 * L); st(this.roar.g.gain, a * 0.5); st(this.roar.d.gain, a * 0.5); st(this.am3.frequency, fire); }
+    if (this.rumG) st(this.rumG.gain, sp.rumble[1] * (0.5 + 0.5 * F) * (0.6 + sp.rumble[2] * L));
     st(this.drive.gain, sp.drive[0] + sp.drive[1] * L);
-    st(this.lp.frequency, sp.lp[0] + sp.lp[1] * r + sp.lp[2] * L);
+    st(this.lp.frequency, sp.lp[0] + sp.lp[1] * r + sp.lp[2] * L); st(this.lp2.frequency, (sp.lp[0] + sp.lp[1] * r + sp.lp[2] * L) * 1.2);
     st(this.out.gain, sp.gain * this.level * (0.5 + 0.35 * F + 0.3 * L), 0.08);
     if (this.knock) { const a = sp.knock[2] + sp.knock[3] * L; st(this.knock.g.gain, a * 0.25); st(this.knock.d.gain, a); }
     if (this.wet) { const a = sp.wet[1] * (1 - 0.5 * F); st(this.wet.g.gain, a); st(this.wet.d.gain, a); }
