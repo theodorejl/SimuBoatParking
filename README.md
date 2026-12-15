@@ -158,6 +158,9 @@ Le modèle a 3 degrés de liberté (avance, dérive, lacet) et tourne à 120 Hz.
 - **Modèle 3D** (`src/render/yachtModel.js`) : coque en V avec plateforme de bain, salon principal, pont supérieur avec timonerie vitrée, mât radar, bain de soleil à l'avant. Sur le pont supérieur arrière, une aire d'hélicoptère (cercle jaune et « H ») avec un hélicoptère léger posé dessus. Les postes de manœuvre arrière (vues 2 et 3) sont sous le surplomb du pont supérieur.
 - **Son** : deux gros diesels V12, à gauche et à droite.
 
+### La baie (`src/world/bay.js`) — carte par défaut
+Menu « Carte » : **Beaulieu-sur-Mer** (grand port, allées A–D), **Saint-Jean-Cap-Ferrat** (plus petit, allées A–C) ou la **marina générique** d'origine. Deux marinas voisines séparées par une presqu'île, la presqu'île de Cap Ferrat (et son phare) à l'ouest, le cap d'Èze à l'est avec la falaise du mouillage. Géographie simplifiée, resserrée (~0,5 km entre ports) et **tournée d'un quart de tour** par rapport à la photo aérienne : le nord du jeu n'est pas le vrai nord.
+
 ### Zone de navigation (`src/world/layout.js`)
 
 - **Quatre allées, toutes différentes** : A large (≈ 2 longueurs), B moyenne (1,5), C étroite (1,25) et **D en L** (≈ 1,45). L'allée D n'est pas une ligne droite : on entre par un couloir qui monte vers le nord le long de la dernière estacade, puis il faut tourner à 90° vers l'est ; le bras compte 5 places au nord et 4 au sud, perpendiculaires à celles des autres allées. Le trafic n'y réserve jamais de place. Exercice « Allée D — en L » dans le menu.
@@ -260,7 +263,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 396 vérifications. Elles portent sur :
+`npm test` lance 482 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - vagues de 0 à 2 m : hauteur, cambrure, résistance ajoutée, tapes d'étrave, vitesse perdue de face ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
@@ -273,6 +276,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 - pastille de la cible : placement à l'écran, bord, derrière la caméra, coins libres ;
 - pare-battages : pas de choc compté, coque tenue écartée du ponton, mauvais bord, 4 + 4 à l'activation ;
 - effet d'hélice ;
+- carte de la baie : décalage des marinas, ports et passes, départs hors obstacles, trafic intense 10 min dans chaque port ;
 - 1 safran contre 2 ;
 - cercle de giration ;
 - arrêt d'urgence ;

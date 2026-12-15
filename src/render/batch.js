@@ -12,12 +12,15 @@ export function matDir(a, b, r) { // cylindre unitaire (hauteur 1, centré) éti
   return new THREE.Matrix4().compose(new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5), q, new THREE.Vector3(r, len, r));
 }
 
+// décalage en X appliqué à tout ce qui est ajouté (décor d'un second port dans la baie) ; 0 en temps normal
+export const batchOx = { v: 0 };
 export class Batch {
   constructor({ uv = false, extra = [] } = {}) { this.list = []; this.uv = uv; this.extra = extra; }
   // color : couleur unie, ou fonction (x, y, z) => THREE.Color pour colorer par sommet
   add(geo, color, m, extras = {}) {
     let g = geo.index ? geo.toNonIndexed() : geo.clone();
     if (m) g.applyMatrix4(m);
+    if (batchOx.v) g.translate(batchOx.v, 0, 0);
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && !(this.uv && k === 'uv') && !this.extra.includes(k)) g.deleteAttribute(k);
     g.clearGroups(); g.morphAttributes = {};
     if (!g.attributes.normal) g.computeVertexNormals();

@@ -110,7 +110,8 @@ function legsDepart(tr, b, berth) {
 }
 function legsPass(tr, b, y, dirE) {
   const gx = tr.G.gx, a = 250 + tr.rng() * 200, c = 250 + tr.rng() * 200;
-  const x0 = dirE ? gx - a : gx + a, x1 = dirE ? gx + c : gx - c;
+  const lo = tr.layout.passX0 ?? -1e9, hi = tr.layout.passX1 ?? 1e9, cl = v => Math.max(lo, Math.min(hi, v));   // la baie borne les passages (presqu'île à l'ouest)
+  const x0 = cl(dirE ? gx - a : gx + a), x1 = cl(dirE ? gx + c : gx - c);
   b.legs = [makePath([[x0, y], [x1, y]], false, b.cruise, false), { k: 'drop', on: () => { tr.stats.passed++; } }];
   return [x0, y];
 }

@@ -15,7 +15,10 @@ const FAIRWAYS = [
 ];
 const SPINE_W = 2.4, Y_BERTH0 = 20;
 
-export function buildLayout(seed = 7, player = BOATS[2]) {
+// opts (carte de la baie) : nScale = proportion de places, noD = sans allée en L, bare = sans les côtes lointaines, cap, îlot ni limites (ajoutés par bay.js)
+export function buildLayout(seed = 7, player = BOATS[2], opts = {}) {
+  const { nScale = 1, noD = false, bare = false } = opts;
+  const FW_L = FAIRWAYS.map(f => ({ ...f, n: Math.max(4, Math.round(f.n * nScale)) }));
   const big = player.loa > 20;   // yacht de 30 m : marina dimensionnée sur un 50 pieds, place le long du ponton visiteur
   const me = player; if (big) player = BOATS.find(b => b.id === 'c50');
   let st = seed >>> 0;
@@ -25,13 +28,13 @@ export function buildLayout(seed = 7, player = BOATS[2]) {
   const ob = (x0, y0, x1, y1, kind) => obstacles.push({ x0, y0, x1, y1, kind });
   // voisins : des voiliers de longueur proche de celle du bateau du joueur (aussi quand il pilote le semi-rigide)
   const near = SAILBOATS.filter(b => Math.abs(b.loa - player.loa) <= 2.0);
-  const yEnd = Y_BERTH0 + Math.max(...FAIRWAYS.map(f => f.n * (player.beam + f.margin + FW))) + 4;
+  const yEnd = Y_BERTH0 + Math.max(...FW_L.map(f => f.n * (player.beam + f.margin + FW))) + 4;
 
-  for (let i = 0; i <= FAIRWAYS.length; i++) {
+  for (let i = 0; i <= FW_L.length; i++) {
     const sp = { x0: x, x1: x + SPINE_W, y0: 14, y1: yEnd };
     spines.push(sp); ob(sp.x0, sp.y0, sp.x1, sp.y1, 'ponton');
-    if (i === FAIRWAYS.length) break;
-    const f0 = FAIRWAYS[i];
+    if (i === FW_L.length) break;
+    const f0 = FW_L[i];
     const f = { ...f0, fw: f0.fwK * player.loa, fl: player.loa + 0.5, clear: player.beam + f0.margin };
     f.pitch = f.clear + FW;
     const xa = sp.x1, xb = xa + f.fl + f.fw, spineNext = xb + f.fl;
@@ -56,7 +59,7 @@ export function buildLayout(seed = 7, player = BOATS[2]) {
 
   // ---------- allée D, en L : on entre par un couloir qui monte vers le nord, puis il faut tourner vers l'est pour aller au bout ----------
   // couloir d'entrée (le long de la dernière estacade) -> coude -> bras est-ouest, places de chaque côté, perpendiculaires aux autres
-  {
+  if (!noD) {
     const spineLast = spines[spines.length - 1], x0 = spineLast.x1, fD = { id: 'D', name: 'Allée D — en L', fwK: 1.45, margin: 0.9, n: 5 };
     const fw = fD.fwK * player.loa, fl = player.loa + 0.5, clear = player.beam + fD.margin, pitch = clear + FW;
     const yN = 14 + SPINE_W, yA0 = yN + fl, yA1 = yA0 + fw, yS = yA1 + fl;             // face de l'estacade nord, couloir est-ouest, face de l'estacade sud
@@ -92,14 +95,14 @@ export function buildLayout(seed = 7, player = BOATS[2]) {
   // (rectangles alignés : ce sont aussi les contours du décor)
   const sea = { x0: -700, x1: xEast + 700, y1: 1150 };
   ob(-80, -30, -30, 230, 'côte'); ob(-30, 150, 1.5, 230, 'côte'); ob(xEast, -30, xEast + 80, 230, 'côte');   // terre autour du port
-  ob(sea.x0, -30, -80, 200, 'côte'); ob(xEast + 80, -30, sea.x1, 200, 'côte');                               // côte ouest / est
+  if (!bare) { ob(sea.x0, -30, -80, 200, 'côte'); ob(xEast + 80, -30, sea.x1, 200, 'côte'); }                // côte ouest / est
   const mid = xEast / 2;
   const cape = { x0: xEast + 300, y0: 195, x1: xEast + 420, y1: 430 };
   const islet = { x0: mid + 120, y0: 720, x1: mid + 178, y1: 762 };
   const rock = { x0: mid - 262, y0: 556, x1: mid - 250, y1: 566 };
-  ob(cape.x0, cape.y0, cape.x1, cape.y1, 'côte'); ob(islet.x0, islet.y0, islet.x1, islet.y1, 'côte'); ob(rock.x0, rock.y0, rock.x1, rock.y1, 'roche');
+  if (!bare) { ob(cape.x0, cape.y0, cape.x1, cape.y1, 'côte'); ob(islet.x0, islet.y0, islet.x1, islet.y1, 'côte'); ob(rock.x0, rock.y0, rock.x1, rock.y1, 'roche'); }
   // bord de la zone de navigation (mur « doux », sans choc compté)
-  ob(sea.x0 - 60, 150, sea.x0, sea.y1 + 60, 'limite'); ob(sea.x1, 150, sea.x1 + 60, sea.y1 + 60, 'limite'); ob(sea.x0 - 60, sea.y1, sea.x1 + 60, sea.y1 + 60, 'limite');
+  if (!bare) { ob(sea.x0 - 60, 150, sea.x0, sea.y1 + 60, 'limite'); ob(sea.x1, 150, sea.x1 + 60, sea.y1 + 60, 'limite'); ob(sea.x0 - 60, sea.y1, sea.x1 + 60, sea.y1 + 60, 'limite'); }
 
   // bateaux amarrés : de taille voisine du bateau du joueur ; au moins 3 places libres par allée
   const moored = [];
@@ -141,7 +144,7 @@ export function buildLayout(seed = 7, player = BOATS[2]) {
   // chenal d'approche (rouge à l'ouest = bâbord en entrant) et cardinale sud au sud de la roche
   buoys.push({ x: gap[0] + 4, y: 232, type: 'rouge', r: 0.6, m: 300 }, { x: gap[1] - 4, y: 232, type: 'verte', r: 0.6, m: 300 },
     { x: gap[0] - 2, y: 330, type: 'rouge', r: 0.6, m: 300 }, { x: gap[1] + 2, y: 330, type: 'verte', r: 0.6, m: 300 },
-    { x: (rock.x0 + rock.x1) / 2, y: rock.y1 + 40, type: 'cardinaleS', r: 0.8, m: 500 });
+    ...(bare ? [] : [{ x: (rock.x0 + rock.x1) / 2, y: rock.y1 + 40, type: 'cardinaleS', r: 0.8, m: 500 }]));
 
   // accostage le long du ponton visiteur (face nord y = 138) ; le yacht prend 34 m (x 23–57 sur un ponton de 14 à 64)
   const quayTarget = big ? { id: 'Q', label: 'Ponton visiteur (yacht)', x: 40, y: visitor.y0 - me.beam / 2 - 0.3, axis: 0, len: me.loa + 4, wid: me.beam + 0.6, dxMax: 7, face: visitor.y0, alongside: true }

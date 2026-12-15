@@ -122,7 +122,7 @@ export function setWaves(water, ws) {
 
 // Champ de distance (m, 0..12) aux obstacles fixes et aux coques amarrées, pour l'écume et la couleur près des bords.
 export function bakeShore(layout, res = 0.5) {
-  const x0 = -200, y0 = -20, x1 = layout.world.x1 + 200, y1 = 300, MAX = 12;   // port + côtes proches + entrée du chenal
+  const x0 = (layout.span ? layout.span.x0 : 0) - 200, y0 = -20, x1 = (layout.span ? layout.span.x1 : layout.world.x1) + 200, y1 = 300, MAX = 12;   // port + côtes proches + entrée du chenal
   const nx = Math.ceil((x1 - x0) / res), ny = Math.ceil((y1 - y0) / res);
   const D = new Float32Array(nx * ny).fill(MAX);
   const rect = (rx0, ry0, rx1, ry1) => {

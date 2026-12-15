@@ -37,6 +37,8 @@ Source : base `~/.claude/claude-carbon/carbon.db`, table `sessions`, relevée le
 | 11 | 15/12/2026 08:59 | Mode voile (cette demande) | 7 k | 25 k | 1.0 M | 18 g | 0.4 $ |
 | 11 bis | 15/12/2026 08:59 → | Suite du mode voile (la ligne 11 n'en comptait que le début, voir §6) | 190 k | 326 k | 15.9 M | ≈ 320 g | — |
 | 12 | 15/12/2026 vers 09:20 | Journal markdown (documentation, horodatage, tokens et CO₂) — arrivée en cours de route ; comptée dans la ligne 12 | — | — | — | — | — |
+| 13 | 15/12/2026 09:48 | Bateaux spéciaux : catamaran solaire (commit 26) et kiteboat SP80 (commit 27) — §6.1, 6.2 | — | — | — | — | non recalculé |
+| 14 | 15/12/2026 ≈ 10:00 | Carte de la baie Beaulieu / Saint-Jean-Cap-Ferrat (commit 28) — §6.3 | — | — | — | — | non recalculé |
 
 Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1. … » à « 21. … » (plus « 10b »).
 
@@ -136,7 +138,26 @@ Demande : un mode « bateaux spéciaux » avec (1) le catamaran solaire SeaZen (
 
 **Vérifications** : `tests/kite.test.mjs` (17 contrôles : puissance max au centre, nulle au zénith et au bord, tension ∝ Va² et ∝ surface, rupture de lignes, kite à l'eau, adaptateur de repères, vitesse calibrée, bien placé dans la fenêtre ≫ stationnaire, résistance). Mesure de 500 m jouée en navigateur : 44,5 nd en 21,8 s.
 
-### 6.3 À venir
+### 6.3 Carte de la baie (requête n° 14, 15/12/2026 ≈ 10:00) — livrée avant les étapes 3 et 4
+
+**Demande** : « change la map en gardant le même design et les mêmes règles, mais base-toi sur la baie entre Beaulieu-sur-Mer et Saint-Jean-Cap-Ferrat en recréant ces deux ports, réaliste mais simplifiée ». Une vue aérienne était jointe.
+
+**Ce qui a été fait** (commit 28) :
+- Une nouvelle carte `src/world/bay.js` compose **deux marinas** de `layout.js` (mêmes allées dimensionnées sur le bateau, mêmes règles, mêmes obstacles) : Beaulieu (le grand port : allées A, B, C et D en L) et Saint-Jean (plus petit : 75 % des places, allées A, B, C, sans D). Chacun a sa digue, sa passe, ses feux d'entrée, son ponton visiteur, ses bateaux amarrés, sa capitainerie, son village et un panneau portant son nom.
+- Un nouveau choix **« Carte »** dans le menu : Beaulieu (défaut), Saint-Jean, ou « Marina générique » (l'ancienne carte, conservée pour le mode voile libre et pour les tests).
+- Autour : une **presqu'île** à l'ouest (Cap Ferrat, avec villas, pins et, au large de sa pointe, un phare sur un îlot), un **cap** à l'est (cap d'Èze / Cap Estel, avec la falaise et le mouillage de l'exercice « Mouillage »), une roche balisée au milieu de la baie, des limites douces.
+- Le port choisi fournit les places, les allées, la passe, le ponton visiteur et les départs ; l'autre port est décor et obstacle (bateaux amarrés compris, ils bougent avec la houle).
+
+**Hypothèses et choix** :
+- **Géographie tournée d'un quart de tour.** Sur la photo le nord est en haut et la mer à l'est ; la marina du jeu est faite pour regarder le sud (terre au nord). J'ai donc tourné la carte : l'ouest de la photo devient le nord du jeu. Conséquence : le « nord » du jeu n'est pas le vrai nord ; la presqu'île de Saint-Jean est à l'ouest du jeu, le cap d'Èze à l'est. C'est signalé dans le menu.
+- **Distance entre ports réduite** : ~0,5 km au lieu de ~1,8 km (160 m de presqu'île entre les deux marinas), pour garder une carte légère et jouable.
+- **Formes simplifiées** : les deux ports sont des marinas droites à angles droits (comme l'originale), pas les vrais plans de masse. Je n'ai pas relevé les plans des pontons réels ; le nombre de places est celui du générateur, pas celui des ports réels. Les noms des quais, bâtiments réels, ne sont pas reproduits.
+- **Ressources** : le décor d'un port est fusionné (peu d'appels de dessin) ; le second port double surtout le décor fusionné et les brins d'herbe sont répartis, pas multipliés. La carte de distance à la côte (écume) couvre désormais ~540 m de large (≈ 2 000 × 640 cases à 0,5 m).
+- **Trafic** : les bateaux qui passent au large sont bornés par la presqu'île (trouvé par le test : ils traversaient la terre à Saint-Jean).
+
+**Vérifications** : `tests/bay.test.mjs` (86 contrôles : décalage exact d'une marina, ports et passes cohérents, départs hors obstacles, passe dégagée jusqu'à 520 m, places libres hors de la terre, trafic intense 10 min dans chacun des deux ports sans NaN, sans obstacle, sans recouvrement). Rendu vérifié en navigateur à 1280×720 et 1024×640 (menu, jeu, vues de dessus, vue aérienne hors jeu) sans erreur de console. **Non vérifié** : le ressenti de la distance entre ports, la fluidité sur un ordinateur plus faible (non mesurée), le rendu de nuit.
+
+### 6.4 À venir
 Trimaran SVR Lazartigue et IMOCA Initiatives-Cœur, avec réglages de foils et régates contre d'autres bateaux de couleurs différentes.
 
 ## 7. Consommation après la demande « mode voile »
