@@ -39,6 +39,7 @@ Source : base `~/.claude/claude-carbon/carbon.db`, table `sessions`, relevée le
 | 12 | 15/12/2026 vers 09:20 | Journal markdown (documentation, horodatage, tokens et CO₂) — arrivée en cours de route ; comptée dans la ligne 12 | — | — | — | — | — |
 | 13 | 15/12/2026 09:48 | Bateaux spéciaux : catamaran solaire (commit 26) et kiteboat SP80 (commit 27) — §6.1, 6.2 | — | — | — | — | non recalculé |
 | 14 | 15/12/2026 ≈ 10:00 | Carte de la baie Beaulieu / Saint-Jean-Cap-Ferrat (commit 28) — §6.3 | — | — | — | — | non recalculé |
+| 15 | 15/12/2026 10:30 (précision SP80 à 10:47) | Refonte des bateaux spéciaux : kite façon mode expert d'Aether Swiss Kite, SP80 sans foil ; voilier (réglages plus sensibles, nouveau panneau) ; puis solaire, SVR Lazartigue, IMOCA — commits 29 et suivants, §8 | — | — | — | — | non recalculé |
 
 Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1. … » à « 21. … » (plus « 10b »).
 
@@ -121,7 +122,9 @@ Demande : un mode « bateaux spéciaux » avec (1) le catamaran solaire SeaZen (
 
 **Vérification ajoutée après revue** : les nuages ont été contrôlés de bout en bout dans le navigateur. En plaçant le bateau au centre de l'ombre d'un cumulus noir, le facteur d'ensoleillement passe de 1 à 0,14 et la production de 1,11 à 0,16 kW.
 
-### 6.2 Étape 2 — kiteboat SP80 (livrée)
+### 6.2 Étape 2 — kiteboat SP80 (livrée, puis refaite à l'étape 29 : voir §8.1)
+> Cette première version (foil, pilote automatique maison) a été jugée « pas intuitive, pas réaliste » par l'utilisateur ; elle est remplacée. Le texte ci-dessous décrit ce qui existait au commit 27.
+
 **Sources.** [yacht.de — Speed Project SP 80](https://www.yacht.de/en/regatta/races/speed-project-sp-80-achieving-the-speed-record-with-a-trimaran-and-kite/) (meilleur 58,26 nd, 48,6 nd de moyenne sur 500 m en mai 2025, premiers records potentiels du WSSRC), [Persico Marine — SP80](https://www.persicomarine.com/sp80.html) (kite de 20 à 50 m², foil superventilé relié au bras qui porte le kite), recherche complémentaire (essais à Leucate et Port-la-Nouvelle ; kite de 25 m² en essai à ≈ 30 nd de vent). Le vent exact du run à 58 nd n'est **pas publié** dans ce que j'ai trouvé.
 
 **Port du modèle de kite de 5-Code** (`game/js/40_kite.js`, lu sur GitHub) dans `src/physics/kite.js` (module pur, testé en Node) :
@@ -166,7 +169,7 @@ Demande : un mode « bateaux spéciaux » avec (1) le catamaran solaire SeaZen (
 La baie coûte donc environ **+20 % de triangles** et un temps de chargement plus long (un seul essai par cas : ordre de grandeur, pas une mesure précise). Les 9 vues de caméra ont été parcourues à Saint-Jean : elles restent toutes autour du bateau. Le lien direct `/#port` fonctionne. **Non vérifié** : le ressenti de la distance entre ports, la fluidité sur un ordinateur plus faible, le rendu de nuit. La consommation (tokens, CO₂) des requêtes 13 et 14 n'a pas été recalculée.
 
 ### 6.4 À venir
-Trimaran SVR Lazartigue et IMOCA Initiatives-Cœur, avec réglages de foils et régates contre d'autres bateaux de couleurs différentes.
+Voir le §8 : la requête 15 réordonne la suite (voilier, solaire refait, SVR Lazartigue, IMOCA Initiatives-Cœur).
 
 ## 7. Consommation après la demande « mode voile »
 
@@ -180,3 +183,60 @@ J'ai donc compté directement les `usage` du transcript (messages uniques) :
 | dont à partir de 07:50 UTC (mode voile) | 190 k | 326 k | 15,9 M | ≈ 320 g |
 
 Méthode : CO₂ du transcript = 2 574 g × (activité pondérée du transcript ÷ activité pondérée de la base), pondération sortie ×5, écriture ×1,25, lecture ×0,1. C'est une **estimation de second ordre** : elle suppose que le CO₂ de claude-carbon suit cette pondération. À prendre comme ± 20 %.
+
+## 8. Refonte des bateaux spéciaux (requête n° 15, 15/12/2026 10:30)
+
+Demande : « fini l'implémentation des bateaux spéciaux et revois totalement […] la physique et le design […] pas intuitif, pas réaliste dans la physique. Pour le pilotage et les commandes du kite base-toi vraiment sur le mode expert du jeu Aether Swiss Kite […] ; pour le mode voilier, réglages de voiles beaucoup plus sensibles, ergonomie du piano et des winchs totalement repensée, éléments à l'écran qui bouchent la vue sur le bateau et les voiles. » Précision à 10:47 : « le SP80 n'a pas de foils, il part au planing ; il a une grosse dérive qui l'empêche de décoller, et il peut aller à 150 km/h. »
+
+Ordre retenu, un commit numéroté par étape : **29** kiteboat SP80, **30** voilier (sensibilité des réglages, panneau de réglage, visibilité), **31** catamaran solaire, **32** SVR Lazartigue (réglages de foils, régate contre des bateaux de la même classe), **33** IMOCA Initiatives-Cœur (même traitement).
+
+### 8.1 Étape 29 — kiteboat SP80 refait
+
+**Sources.** Le dépôt de l'utilisateur [theodorejl/5-Code](https://github.com/theodorejl/5-Code) (Aether Swiss Kite), lu fichier par fichier : `js/40_kite.js` (vol en mode expert, `kiteStepManual`), `js/06_strings.js` (textes), `index.html` (encart du kite, invite Espace), le module de caméra et la fenêtre de vol en 3D. Pour le bateau : [Persico Marine — SP80](https://www.persicomarine.com/sp80.html) (10,5 × 7,5 m, kite de 20 à 50 m², dérive superventilée reliée au bras du kite), [SP80](https://sp80.ch/) (objectif 80 nd), [yacht.de](https://www.yacht.de/en/regatta/races/speed-project-sp-80-achieving-the-speed-record-with-a-trimaran-and-kite/) (48,6 nd sur 500 m et 58,26 nd en pointe en 2025). L'absence de foil, le planing et le rôle de la dérive viennent de la précision de l'utilisateur.
+
+**Repris tel quel du mode expert de 5-Code** (`src/physics/kite.js`) :
+- état de l'aile : azimut, élévation, cap dans la fenêtre, réglage ; Espace la sort (elle part du zénith, cap 90°) ou la rentre ; elle ne tire qu'une fois sortie à 60 % (+0,8/s) ;
+- finesse 4,2·(0,5 + 0,5·réglage) ; vitesse de l'aile Wa·wf·LD + 0,12·Wa ; vitesse angulaire min(75, (18 + 30·√(vt/22))·√(200/L)) ; virage (80 + 50·vt/25)·agilité °/s ; agilité (25/S)^0,3 ; une aile trop lente retombe ;
+- tension ½ρ·S·CL·(0,1 + 0,9·réglage)·Va², limite 1,15 kN/m² : plus d'1 s au-dessus, la ligne casse (aile au tapis 4 s) ; sous 1,5° d'élévation, elle touche l'eau ;
+- commandes : ← → dirigent l'aile, ↓ borde, ↑ choque ; Q/D (A/D) barrent, la barre revient seule au centre ; F fenêtre, V vue, T trace, P pause ; surface et lignes verrouillées kite sorti ;
+- textes (« Appuie sur la barre d'espace pour lancer le kite ! », « 💥 Surcharge : la ligne a cassé », « 🌊 Le kite a touché l'eau », « choque (↑) ou sors de la zone de puissance »…), couleurs de la fenêtre et de la tension, encart du kite, cadrage de caméra « bateau en bas, aile en haut » (`computeCamera`).
+
+**Ce que j'ai changé dans le modèle d'aile, et pourquoi** (hypothèses, à lire comme telles) :
+- *Terme statique* (KS = 0,6) : Va² = Wa²·(wf²·(1 + LD²) + KS). Une aile immobile tire encore un peu (≈ 3 à 4 % de ce qu'elle tire au centre de la fenêtre). Négligeable pour la barge lente de 5-Code, mais c'est lui qui fait avancer à 50 nd, quand le vent apparent est très fort.
+- *Fenêtre arrêtée à 80°* au lieu de 88° : avec 88°, l'aile garée au bord tirait presque perpendiculairement au vent (finesse ≈ 28) et le bateau s'emballait à 100–134 nd. 80° correspond à une finesse d'environ 5,7.
+- *Décrochage au bord* : plaquée contre le bord, l'aile ne file plus et perd jusqu'à 60 % de sa traction.
+
+**Bateau** (`src/physics/kiteboat.js`) : 3 degrés de liberté (avance, dérive, lacet). La coque passe au planing entre 4,5 et 7,5 m/s, avec une bosse de traînée juste avant. La grande dérive, inclinée de 15°, encaisse l'effort latéral du kite et plaque le bateau (appui |Y|·tan 15°). Elle est superventilée : sa finesse passe de 12 à 5,5 entre 18 et 34 m/s. Si l'aile soulève plus que le poids et l'appui maximal de la dérive pendant 0,5 s, la sécurité largue le kite (« Le kite a soulevé le bateau »). Le braquage du safran passe de 14° à l'arrêt à 1,5° vers 40 m/s. **Hypothèses non publiées** : masse 900 kg avec pilotes, finesse de la coque au planing 7, surfaces de la dérive (0,30 m²) et du safran (0,06 m²), traînée aérodynamique 0,7 m², finesse de la dérive.
+
+**Kite assisté.** Il n'envoie que les commandes du joueur (← → ↑ ↓). Toutes les 0,15 s, il essaie 81 enchaînements de commandes sur 3,5 s avec les mêmes lois, et garde celui qui tire le plus vers l'avant sans approcher l'eau, la rupture ni le décollage. Quand le vent apparent devient fort, il gare l'aile bas contre le bord. La barre reste au joueur.
+
+**Calage** (kite assisté, barre tenue au cap, vent à 120° du couloir, moyenne mesurée de 30 à 90 s) :
+
+| Gréement | Vent 20 nd | 26 nd | 32 nd | 38 nd |
+|---|---|---|---|---|
+| 20 m², lignes 25 m | 8 nd | 18 nd | 12 nd (1 casse) | 28 nd |
+| 35 m², 100 m | 12 nd | 44 nd | 60 nd | 70 nd |
+| 50 m², 200 m | 43 nd | 59 nd | 69 nd | 84 nd (pointe 88) |
+
+L'aile vole 95 à 99 % du temps, avec presque aucune casse. Ordres de grandeur réels : 48,6 nd sur 500 m en 2025, objectif 80 nd (≈ 150 km/h). Barre : à 57 nd, une seconde à fond fait tourner de 11°, à 4 nd de moins d'un degré.
+
+**Interface** (`kiteboat.html`, `src/special/kite.css`, `src/special/kiteMain.js`, `src/render/sp80.js`) :
+- panneaux de verre clair aux quatre coins et une barre en bas au centre ;
+- caméra de poursuite qui garde le bateau vers 60 % de la hauteur, l'aile vers 12 % et dans les 58 % centraux de la largeur, donc hors des panneaux ;
+- messages passagers en bas au centre, entre le bateau et la barre, jamais plus de deux à la fois ; l'aide au pilotage passe sur le côté gauche dès que l'aile est en l'air ;
+- fenêtre de vol en 3D, atténuée quand la caméra se trouve dans son secteur (à grande vitesse elle tourne vers l'arrière) et non reflétée par l'eau ;
+- aile à caissons cintrée, quatre lignes colorées selon la tension, trace de l'aile, bras du module qui pivote vers l'aile ;
+- côte lointaine de type Leucate (plage, dunes, Corbières, Pyrénées) ;
+- trois vues : poursuite, poste de pilotage, dessus.
+
+**Vérifications.**
+- `tests/kite.test.mjs` : 36 contrôles. Ils couvrent les formules de 5-Code une à une, les écarts assumés, les événements, le verrouillage du gréement, les repères, le planing, la dérive, le décollage, les vitesses calées, la croissance avec le vent et la surface, et la barre. `npm test` : 501 contrôles au vert.
+- En navigateur (Chrome sans tête, 1280×720 et 1024×640) : aucune erreur de console. Un contrôle automatique projette l'étrave, l'arrière, les flotteurs, le bras et l'aile à l'écran 10 fois par seconde et vérifie qu'aucun panneau ni message ne les recouvre. Sur 30 à 40 s, en assisté et en manuel, rien n'est recouvert et rien ne sort de l'image. Ce n'était pas le cas au premier essai : aide, messages et cadrage ont été déplacés et corrigés pour y arriver.
+
+**Limites et points non vérifiés.**
+- Le mode manuel n'a pas été joué à la main : je ne peux pas juger le ressenti. Seuls le pilote d'essai et les formules sont testés.
+- Si personne ne barre, le bateau abat vent arrière. L'aile manque alors de vent apparent et le kite assisté passe environ la moitié du temps près du zénith (≈ 24 nd de moyenne). Une pénalité de zénith dans le pilote a été essayée : elle faisait tomber la moyenne barre tenue de 45 à 5 nd, je l'ai retirée.
+- Petite aile par vent faible (20 m² par 26 nd, 35 m² par 20 nd) : le kite assisté reste lent.
+- Lignes raccourcies à l'écran (18 + 0,27·L m) et virages ralentis : choix de jeu hérités de 5-Code.
+- Pas de sons, pas de concurrents. Fluidité non mesurée sur un ordinateur plus faible.
+- La consommation (tokens, CO₂) de cette requête n'a pas été recalculée.
