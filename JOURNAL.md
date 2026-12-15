@@ -432,5 +432,7 @@ Le meilleur résultat ne vient pas d'une vitesse constante. Il vient d'une alter
 - **Coque.** Les coefficients sont calés, pas mesurés. La largeur des coques, le V, la masse et le centre de gravité sont supposés. Savitsky est appliqué à chaque coque séparément, sans effet de tunnel ni interaction entre les coques. Le passage archimédien → planant est un fondu entre deux modèles, pas un modèle validé.
 - Hors du modèle : marsouinage, ventilation de l'hélice, embardée de bouchain. Les vagues n'ajoutent toujours pas de résistance.
 - Les extraits NauticExpo et ePropulsion n'ont pas été lus à la source.
+- Le tableau des stratégies vient d'un pilote automatique en eau calme, sans nuage. Le jeu démarre par défaut avec 8 nd de vent et « Nuages rares » : les scores réels seront un peu plus bas, et l'ombre change le meilleur partage entre allure lente et passages déjaugés.
+- La phrase du menu « avec 6 kWh au départ, impossible de tout faire déjaugé » ne vaut que pour la charge par défaut (le curseur va jusqu'à 23 kWh).
 - La consommation (tokens, CO₂) de cette étape n'a pas été recalculée.
 

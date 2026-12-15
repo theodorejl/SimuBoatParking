@@ -24,7 +24,7 @@ const sgn = (x, d = 1) => (x >= 0 ? '+' : '−') + fr(Math.abs(x), d);
 const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const cfg = { course: 0, tod: 'midi', clouds: 1, wkn: 8, wave: 20, soc: 6, wdir: 200 };
 const PACE = 6;                                                          // délai = parcours à 6 nd de moyenne
-const COURSES = [{ n: 'Boucle courte', Rc: 600, d: '1,9 mille, délai 19 min' }, { n: 'Grand tour', Rc: 1200, d: '3,9 milles, délai 39 min : la batterie de départ ne suffit pas pour tout faire déjaugé' }];
+const COURSES = [{ n: 'Boucle courte', Rc: 600, d: '1,9 mille, délai 19 min' }, { n: 'Grand tour', Rc: 1200, d: '3,9 milles, délai 39 min : avec 6 kWh au départ, impossible de tout faire déjaugé' }];
 const TODS = ['matin', 'midi', 'soir'], CLOUDS = [{ n: 'Aucun nuage', d: 'ciel dégagé' }, { n: 'Nuages rares', d: 'quelques ombres à contourner' }, { n: 'Ciel chargé', d: 'cumulus noirs fréquents' }];
 const WARPS = [1, 2, 4, 8], VIEWS = ['Poursuite', 'Poste de barre', 'Travers', 'Vue du dessus'];
 
