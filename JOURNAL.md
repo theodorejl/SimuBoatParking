@@ -35,6 +35,8 @@ Source : base `~/.claude/claude-carbon/carbon.db`, table `sessions`, relevée le
 | 9 | 15/12/2026 07:20 | « continue » (reprise, trafic, finitions) | 95 k | 412 k | 10.8 M | 224 g | 5.3 $ |
 | 10 | 15/12/2026 07:57 | Seconde liste de 9 améliorations (commits 12–21) | 145 k | 303 k | 22.9 M | 366 g | 8.7 $ |
 | 11 | 15/12/2026 08:59 | Mode voile (cette demande) | 7 k | 25 k | 1.0 M | 18 g | 0.4 $ |
+| 12 | 15/12/2026 08:59 | Mode voile : accueil, physique, piano/winches, océan, écoulement, leçons (**partiel dans la base**, voir §6) | 190 k | 326 k | 15.9 M | ≈ 320 g | — |
+| 13 | 15/12/2026 vers 09:20 | Journal markdown (documentation, horodatage, tokens et CO₂) — arrivée en cours de route ; comptée dans la ligne 12 | — | — | — | — | — |
 
 Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1. … » à « 21. … » (plus « 10b »).
 
@@ -59,21 +61,51 @@ Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1
 7. **Amarres** : 4 aussières ; clic sur un point du bateau, puis un taquet, puis l'aussière pour régler la tension ; réussite quand les 4 sont entre 50 et 96 % et le bateau immobile 3 s.
 8. **Marche arrière** : poussée évanouie quand `u` atteint `vRev` : voiliers ≈ 4 nd, catamarans ≈ 4,7, yacht ≈ 7,4, semi-rigide ≈ 8,6 (contre 95 et 12 nd avant).
 9. **Vagues 0–2 m** :
-   - H = creux à crête = 2 × somme des amplitudes ; longueurs d'onde ∝ √H (jusqu'à ×4,5), pente d'un train < 0,12.
+   - H = creux à crête = 2 × somme des amplitudes ; longueurs d'onde ∝ √H (le ×4,5 n'est que le plafond du clamp ; le facteur réel à 2 m est √10 ≈ ×3,2), pente d'un train < 0,12.
    - Relief réel : maillage polaire centré sur la caméra, déplacé dans le vertex shader avec les mêmes trains que la physique.
    - Résistance ajoutée R = 0,18·ρ·g·ζa²·B²/L. Le coefficient 0,18 est **calé** (0,8 puis 0,3 donnaient 0,8 et 1,8 nd pour un voilier de face, trop sévère) pour qu'un voilier passe de 6,8 à 3,8 nd dans 2 m.
    - Tape d'étrave : étrave qui retombe dans l'eau montante plus vite qu'un seuil. Après revue : le rebond est **vers le haut** (l'eau repousse l'étrave).
    - **Abri du port** (ajouté après revue) : houle ramenée à 18 % derrière la digue, rampe lisse de 150 à 240 m.
    - Limites assumées : le vent ne règle plus la hauteur des vagues ; le semi-rigide, très puissant, avance encore à ≈ 85 nd dans 2 m ; sons non écoutés.
 
-## 5. Mode voile (en cours)
+## 5. Mode voile (requête n° 12)
 
-Demande du 15/12/2026 vers 08:59. Les décisions seront consignées ici au fil de l'implémentation.
+Demande du 15/12/2026 vers 08:59 (Paris), dans un seul message : page d'accueil, mode voile (physique, piano, winches, océan sans fin, écoulement, leçons, virement/empannage). Un message en cours de route a ajouté **la demande de ce journal** (requête n° 13, même matinée).
 
 ### 5.1 Sources techniques
-- [Les tutos de la croisière — Réglage de voile](https://les-tutos-de-la-croisiere.com/reglage-de-voile/). L'article est court et qualitatif : pas de chiffres, rien sur hale-bas, ris, spi, virement ni empannage. Retenu : le vent apparent ; l'aspiration sous le vent (extrados) fournit l'essentiel de la force ; creux ≈ un tiers en arrière du bord d'attaque ; avancer le creux = guindant, pataras, cunningham ; choquer la bordure = creux et puissance ; le chariot de grand-voile sous le vent réduit le vrillage ; chariot de génois reculé quand on lofe ; penons en trois étages, horizontaux = écoulement attaché.
-- Pour les chiffres, les compléments seront cherchés dans des sources techniques (voir plus bas) et cités.
+- [Les tutos de la croisière — Réglage de voile](https://les-tutos-de-la-croisiere.com/reglage-de-voile/) : article qualitatif, **sans chiffres**, qui ne traite ni vit-de-mulet, ni ris, ni spi, ni virement, ni empannage. Il a servi de fil pédagogique (creux, vrillage, penons, écoute, chariot) ; le reste vient d'ailleurs.
+- Modèle de voiles par coefficients de portance et de traînée avec décrochage : principe de la VPP, tel que décrit dans Larsson & Eliasson, *Principles of Yacht Design* (connu de seconde main) et dans la [documentation ORC VPP 2023](https://orc2.orc.org/rules/ORC%20VPP%20Documentation%202023.pdf) (**seule la table des matières a pu être lue : les coefficients ne sont pas repris de ce document**).
+- Spinnaker : tableau (β, CL, CD) de type Hazen, d'après [la thèse Chalmers 2022](https://zenodo.org/records/7864730/files/Masters_Thesis_2022_X_22_396.pdf).
+- Dimensions du 50 pieds : fiches [Cruising World](https://www.cruisingworld.com/beneteau-511-boat-review/), [Boat-specs](https://www.boat-specs.com/sailing/sailboats/beneteau/oceanis-51-1-performance), [Sailboatlab](https://sailboatlab.com/data_sheet/5393/0) (valeurs I/J/P/E **non confirmées**, arrondies).
 
-### 5.2 Hypothèses de départ
-- Le modèle aérodynamique sera un **modèle simplifié de type VPP** (coefficients de portance et de traînée par voile, fonction de l'angle d'incidence, du creux et du vrillage), pas de la CFD. Objectif : que chaque réglage ait l'effet **qualitativement exact** et d'un ordre de grandeur plausible.
-- Voilier de référence : « Croiseur 50 » (15,2 m, 15,5 t) déjà présent dans le projet.
+### 5.2 Choix de modélisation (et ce qu'ils valent)
+- **Voiles par tranches** (3 hauteurs par voile) : gradient de vent (z/10)^0,14 ; vrillage (twist) et creux dépendent de l'écoute, du hale-bas, du Cunningham, de l'étarque-point et du pataras. C'est ce qui permet d'expliquer *chaque* réglage par un effet mesurable.
+- **Coefficients calés, pas mesurés** : pente CL de type Prandtl corrigée de l'allongement, décrochage logistique, traînée induite, « pénalité de pincement » ajoutée pour que le bateau ne remonte pas à 28° du vent. Résultats à 12 nœuds de vent : près ≈ 6,7 nd à 52°, travers ≈ 7,6 nd, grand largue ≈ 6,2 nd, dérive 2–7°. Ce sont des ordres de grandeur plausibles pour un croiseur de 15 t, **non comparés à une polaire constructeur**.
+- **Dynamique 4 ddl** (avance, dérive, lacet, gîte) à 120 Hz ; résistance de coque = frottement ITTC + résiduelle fonction de Froude ; quille et safran = surfaces portantes ; gîte avec GM 1,8 m. Un virement dure ≈ 9 s avec un minimum ≈ 1,5 nd ; un virement trop lent échoue (« dans le vent »).
+- **Piano** : on choisit une manœuvre (taquet), on la passe sur un winch, puis ↑ borde / ↓ choque. À la main, on ne borde pas au-delà de 1,5 kN ; un winch encaisse 18 kN (cockpit) ou 10 kN (rouf). Choquer sous charge sans winch fait **filer** la ligne (×3,5). Les ris se prennent par crans (1,2 s par cran).
+- **Deux cartes** : leçons dans l'océan sans fin (repères tous les 3 km, chaque amer recopié à son image la plus proche), mode libre dans la carte du port, digue active.
+- **Écoulement** : vue de dessus, champ de tourbillons ponctuels + 320 particules qui contournent les voiles ; zones décrochées turbulentes ; penons. Illustration pédagogique, **pas une CFD**. Le signe des tourbillons a été contrôlé à l'œil : le sillage et l'accélération sous le vent sont visibles ; je n'ai pas fait de contrôle numérique.
+- **Autres types de bateaux** (dériveur, catamaran, spi asymétrique) : **expliqués dans les leçons de virement et d'empannage, non simulés** (une seule coque : le croiseur 50).
+- **Accueil** : superposition dans `index.html` (deux cartes avec dessins SVG), décor vivant = la marina avec le croiseur 50. Le mode port n'est pas modifié (`#port` dans l'URL saute l'accueil).
+
+### 5.3 Ce qui n'est pas fait, ou pas vérifié
+- Penons **3D** sur les voiles : non réalisés (les penons existent dans le panneau d'écoulement et dans les instruments).
+- **Sons** de voile (vent, faseyement, eau) : non réalisés ; je ne peux d'ailleurs pas écouter.
+- Leçons 3 à 9 : étapes testées par la logique (tests) mais **pas toutes jouées de bout en bout** ; leçons 1 et 2 jouées en navigateur sans tête.
+- Contrôles visuels faits à 1280×720 et 1024×640 sur Chrome sans tête ; pas de test sur écran tactile.
+
+### 5.4 Avancement par commits
+22 (physique + 20 tests), 23 (page, océan, gréement 3D, piano, instruments, écoulement, leçons), 24 (accueil), 25 (tests du piano, journal, documentation).
+
+## 6. Consommation après la demande « mode voile »
+
+La base claude-carbon n'a **pas été rafraîchie** depuis le relevé du §1 (même total, `ended_at` = 15/12 07:54 UTC) : elle ne couvre donc que le début du travail sur le mode voile. Elle ne stocke par ailleurs **qu'un seul modèle** (`claude-opus-5-5`) pour toute la session : ses chiffres supposent Opus partout.
+
+J'ai donc compté directement les `usage` du transcript (messages uniques) :
+
+| Périmètre | Sortie | Écriture cache | Lecture cache | CO₂ (est.) |
+|---|---|---|---|---|
+| Session entière (transcript) | 1 465 k | 3 332 k | 149,4 M | ≈ 2 870 g |
+| dont à partir de 07:50 UTC (mode voile) | 190 k | 326 k | 15,9 M | ≈ 320 g |
+
+Méthode : CO₂ du transcript = 2 574 g × (activité pondérée du transcript ÷ activité pondérée de la base), pondération sortie ×5, écriture ×1,25, lecture ×0,1. C'est une **estimation de second ordre** : elle suppose que le CO₂ de claude-carbon suit cette pondération. À prendre comme ± 20 %.

@@ -3,6 +3,10 @@
 Entraînement aux manœuvres de port sous moteur (5 voiliers, 5 catamarans, un semi-rigide et un yacht de 30 m), dans le navigateur, avec une zone de navigation au large du port.
 La physique de manœuvre est réaliste. Le monde autour est vivant et réagit, dans l'esprit de bruno-simon.com.
 
+## Deux modes
+
+L'accueil propose **Manœuvres de port** (ce simulateur) et **Réglage des voiles** (`voile.html`) : océan sans fin, piano de taquets coinceurs et winches, écoulement de l'air, gîte, virement/empannage, spi, leçons guidées et mode libre dans le port. Code du mode voile : `src/physics/sails.js`, `src/physics/sailsim.js`, `src/sail/`, `src/render/sailRig.js`. Détails et hypothèses : `JOURNAL.md`.
+
 ## Lancer / arrêter
 
 - **Lancer** : double-clic sur `Lancer.command`. Il démarre le serveur et ouvre http://127.0.0.1:5173.
@@ -252,7 +256,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 323 vérifications. Elles portent sur :
+`npm test` lance 362 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - vagues de 0 à 2 m : hauteur, cambrure, résistance ajoutée, tapes d'étrave, vitesse perdue de face ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;

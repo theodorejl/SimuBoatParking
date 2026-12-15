@@ -31,7 +31,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 6000); scene.add(camera); camera.layers.enable(1);
 const foam = createFoam(scene); foam.mesh.layers.set(1);
 let ENV = null, R = null, T = 0, paused = true, inMenu = true, viewIdx = 0, lookYaw = 0, lookPitch = 0, zoom = 1, chaseYaw = 0, flowT = 0;
-window.__sail = () => R; window.__r = renderer;
+window.__sail = () => R; window.__ctx = ctxNow; window.__r = renderer;
 const keys = new Set(), flowCanvas = $('cFlow'), flow = createFlow(flowCanvas), graph = createGraph($('cGraph'));
 const dummyTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); dummyTex.needsUpdate = true;
 
