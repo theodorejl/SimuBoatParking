@@ -278,8 +278,8 @@ function updateHelp() {
 function toggleHelp() { $('helpov').classList.toggle('hidden'); paused = !$('helpov').classList.contains('hidden'); }
 $('helpov').onclick = e => { if (e.target === $('helpov')) toggleHelp(); };
 function openMenu() { inMenu = true; paused = true; $('pmenu').classList.remove('hidden'); $('hud').classList.add('hidden'); refreshMenu(); }
-function mk(parent, items, key, render) { const el = $(parent); el.innerHTML = ''; items.forEach((it, i) => { const d = document.createElement('div'); d.className = 'opt' + (it.off ? ' off' : ''); d.innerHTML = render(it, i); d._v = it.v ?? i; d._k = key; if (!it.off) d.onclick = () => { cfg[key] = d._v; refreshMenu(); }; el.appendChild(d); }); }
-mk('boats', [{ v: 'solar', t: 'Catamaran solaire', d: '7,5 m · 1,6 kWp · batterie 23 kWh · foils, 20 nd' }, { off: 1, t: 'Kiteboat SP80', d: 'Bientôt' }, { off: 1, t: 'Trimaran volant SVR Lazartigue', d: 'Bientôt' }, { off: 1, t: 'IMOCA Initiatives-Cœur', d: 'Bientôt' }], 'boat', o => `<b>${o.t}</b><span>${o.d}</span>`);
+function mk(parent, items, key, render) { const el = $(parent); el.innerHTML = ''; items.forEach((it, i) => { const d = document.createElement('div'); d.className = 'opt' + (it.off ? ' off' : ''); d.innerHTML = render(it, i); d._v = it.v ?? i; d._k = key; if (it.href) d.onclick = () => { location.href = it.href; }; else if (!it.off) d.onclick = () => { cfg[key] = d._v; refreshMenu(); }; el.appendChild(d); }); }
+mk('boats', [{ v: 'solar', t: 'Catamaran solaire', d: '7,5 m · 1,6 kWp · batterie 23 kWh · foils, 20 nd' }, { href: 'kiteboat.html', t: 'Kiteboat SP80 →', d: 'Trimaran-foiler à kite · record de vitesse · fenêtre de vol' }, { off: 1, t: 'Trimaran volant SVR Lazartigue', d: 'Bientôt' }, { off: 1, t: 'IMOCA Initiatives-Cœur', d: 'Bientôt' }], 'boat', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('courses', COURSES, 'course', o => `<b>${o.n}</b><span>${o.d}</span>`);
 mk('tods', TODS.map(k => ({ v: k, t: TOD[k].n })), 'tod', o => `<b>${o.t}</b>`);
 mk('cloudsOpt', CLOUDS, 'clouds', o => `<b>${o.n}</b><span>${o.d}</span>`);

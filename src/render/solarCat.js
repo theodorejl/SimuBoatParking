@@ -2,7 +2,7 @@
 // deux moteurs-pods, deux foils en T rétractables. Repère : x vers l'avant, y vers le haut, z vers tribord ; flottaison y = 0.
 import * as THREE from 'three';
 
-function hullGeo(L, wMax, draft, deck, sign) {
+export function hullGeo(L, wMax, draft, deck, sign) {
   const NS = 28, NA = 10, pts = [], idx = [];
   for (let i = 0; i <= NS; i++) {
     const u = -1 + 2 * i / NS, t = Math.abs(u);

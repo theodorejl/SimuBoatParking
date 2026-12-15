@@ -9,7 +9,7 @@ L'accueil propose **Manœuvres de port** (ce simulateur) et **Réglage des voile
 
 ## Bateaux spéciaux (`speciaux.html`)
 
-Troisième mode, un bateau à la fois. Disponible : **catamaran solaire** (type SeaZen SRE23, foils et 20 nd en extrapolation) : parcours de six bouées, bilan d'énergie en direct (solaire, moteurs, batterie), nuages noirs et leurs ombres, score de sobriété. À venir : kiteboat SP80, trimaran SVR Lazartigue, IMOCA Initiatives-Cœur. Code : `src/physics/solar.js`, `src/render/solarCat.js`, `src/special/`.
+Troisième mode, un bateau à la fois. Disponible : **catamaran solaire** (type SeaZen SRE23, foils et 20 nd en extrapolation) : parcours de six bouées, bilan d'énergie en direct (solaire, moteurs, batterie), nuages noirs et leurs ombres, score de sobriété. **Kiteboat SP80** (`kiteboat.html`) : trimaran-foiler à kite, fenêtre de vol et commandes du kite portées du projet 5-Code, mesure de vitesse sur 500 m. À venir : trimaran SVR Lazartigue, IMOCA Initiatives-Cœur. Code : `src/physics/solar.js`, `src/physics/kite.js`, `src/physics/kiteboat.js`, `src/render/solarCat.js`, `src/render/sp80.js`, `src/special/`.
 
 ## Lancer / arrêter
 
@@ -260,7 +260,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 379 vérifications. Elles portent sur :
+`npm test` lance 396 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - vagues de 0 à 2 m : hauteur, cambrure, résistance ajoutée, tapes d'étrave, vitesse perdue de face ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;

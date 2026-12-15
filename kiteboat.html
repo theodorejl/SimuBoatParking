@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Kiteboat SP80 — Simu Bateau</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ctext y=%2726%27 font-size=%2726%27%3E🪁%3C/text%3E%3C/svg%3E" />
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="pmenu">
+  <div class="card">
+    <a class="back" href="./speciaux.html">← Bateaux spéciaux</a>
+    <h1>Kiteboat SP80</h1>
+    <p class="lead">Trimaran-foiler tracté par un kite, conçu pour battre le record de vitesse à la voile. Placez le kite dans la fenêtre de vol et mesurez votre vitesse moyenne sur 500 m.</p>
+    <h2>Pilotage du kite</h2><div class="row" id="pilots"></div>
+    <h2>Taille du kite <span class="note">— 20 à 50 m² d'après Persico Marine</span></h2><div class="row" id="areas"></div>
+    <h2>Conditions</h2><div class="row" id="tods"></div>
+    <div class="sliders">
+      <label>Force du vent<input type="range" id="skn" min="10" max="38" value="26"><b id="sknv"></b></label>
+      <label>Angle du vent vrai au départ<input type="range" id="stwa" min="90" max="165" value="125"><b id="stwav"></b></label>
+      <label>Hauteur des vagues<input type="range" id="swave" min="0" max="100" step="5" value="10"><b id="swavev"></b></label>
+      <label>Rafales<input type="range" id="sgust" min="0" max="60" value="20"><b id="sgustv"></b></label>
+    </div>
+    <div class="actions"><button class="go" id="sgo">Appareiller</button><button class="go sec hidden" id="sresume">Reprendre</button></div>
+    <p class="mini">Le SP80 a atteint 58,26 nd en pointe et 48,6 nd de moyenne sur 500 m (mai 2025). Masse, coefficients et fenêtre de vol sont des hypothèses du jeu : voir l'aide (H).</p>
+  </div>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="mission" class="glass"></div>
+  <div id="topbar" class="glass"><div id="viewName"></div><div class="keys"><kbd>←</kbd><kbd>→</kbd> kite · <kbd>↑</kbd><kbd>↓</kbd> choquer/border · <kbd>Q</kbd><kbd>D</kbd> barre · <kbd>K</kbd> pilote auto/manuel · <kbd>W</kbd> fenêtre · <kbd>1</kbd>-<kbd>4</kbd> vues · <kbd>H</kbd> aide · <kbd>M</kbd> menu</div></div>
+  <div id="smsg" class="glass"></div>
+  <div id="warn" class="glass hidden"></div>
+  <div id="energy" class="glass">
+    <div class="dtitle">Kite · fenêtre de vol</div>
+    <canvas id="cWin" width="336" height="150"></canvas>
+    <div class="flows">
+      <div class="fl sol"><span>Tension</span><b id="kT">0</b><small>kN</small></div>
+      <div class="fl mot"><span>Limite</span><b id="kTm">0</b><small>kN</small></div>
+      <div class="fl net"><span>Puissance</span><b id="kTrim">0</b><small>%</small></div>
+      <div class="fl hot"><span>Poussée av.</span><b id="kFwd">0</b><small>kN</small></div>
+    </div>
+    <div class="batbar" style="height:10px"><u id="tensFill" style="background:linear-gradient(90deg,#35e08a,#ffd166,#ff5d5d)"></u><i style="left:100%"></i></div>
+    <div class="rows" style="margin-top:6px"><div><span>Vent app.</span><b id="dAws">0</b></div><div><span>Angle app.</span><b id="dAwa">0</b></div><div><span>Vent vrai</span><b id="dTws">0</b></div><div><span>Résist.</span><b id="dRes">0</b></div></div>
+  </div>
+  <div id="speedo" class="glass">
+    <div class="spd"><b id="dSog">0.0</b><span>nœuds</span></div>
+    <div class="dtitle" style="margin:6px 0 0">Pointe <b id="dMax">0</b> nd · Cap <b id="dHdg">0°</b></div>
+    <div class="dtitle" style="margin:2px 0 0"><span id="dPilot"></span></div>
+  </div>
+  <div id="miniw" class="glass"><canvas id="cMini" width="190" height="190"></canvas></div>
+  <div id="tipbox" class="glass hidden"></div>
+  <div id="result" class="hidden"><div class="card glass"></div></div>
+  <div id="helpov" class="hidden"><div id="help" class="glass"></div></div>
+</div>
+</body>
+<script type="module" src="/src/special/kiteMain.js"></script>
+</html>

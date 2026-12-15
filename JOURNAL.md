@@ -117,8 +117,27 @@ Demande : un mode « bateaux spéciaux » avec (1) le catamaran solaire SeaZen (
 
 **Vérifications.** `tests/solar.test.mjs` (17 contrôles : vitesses avec et sans foils, bosse de résistance, conservation de l'énergie, solaire, mode secours, giration). Pages vérifiées à 1280×720 et 1024×640 sur Chrome sans tête.
 
-### 6.2 À venir
-Kiteboat SP80 (lecture du dépôt `5-Code` : `game/js/40_kite.js`, 50_barge.js, 70_race.js), trimaran SVR Lazartigue, IMOCA Initiatives-Cœur, avec régates.
+**Vérification ajoutée après revue** : les nuages ont été contrôlés de bout en bout dans le navigateur. En plaçant le bateau au centre de l'ombre d'un cumulus noir, le facteur d'ensoleillement passe de 1 à 0,14 et la production de 1,11 à 0,16 kW.
+
+### 6.2 Étape 2 — kiteboat SP80 (livrée)
+**Sources.** [yacht.de — Speed Project SP 80](https://www.yacht.de/en/regatta/races/speed-project-sp-80-achieving-the-speed-record-with-a-trimaran-and-kite/) (meilleur 58,26 nd, 48,6 nd de moyenne sur 500 m en mai 2025, premiers records potentiels du WSSRC), [Persico Marine — SP80](https://www.persicomarine.com/sp80.html) (kite de 20 à 50 m², foil superventilé relié au bras qui porte le kite), recherche complémentaire (essais à Leucate et Port-la-Nouvelle ; kite de 25 m² en essai à ≈ 30 nd de vent). Le vent exact du run à 58 nd n'est **pas publié** dans ce que j'ai trouvé.
+
+**Port du modèle de kite de 5-Code** (`game/js/40_kite.js`, lu sur GitHub) dans `src/physics/kite.js` (module pur, testé en Node) :
+- fenêtre de vol en azimut/élévation ; puissance ∝ cos(élévation)·cos(azimut) ; finesse effective 4,2·(0,5+0,5·trim) ; Va = Wa·wf·√(1+LD²) ; T = ½ρ·S·CL·(0,1+0,9·trim)·Va² ; tension limite 1,15 kN/m² ; vitesse angulaire « volontairement compressée » 20–75 °/s. **Ces compressions sont héritées de 5-Code : ce sont des choix de jeu, pas de la physique.**
+- pièges de portage évités : masse volumique de l'**air** 1,225 (et non l'eau 1025, qui aurait multiplié la force par ≈ 840) ; angles en degrés dans le module kite, radians dans le bateau, avec un seul adaptateur (`down` = sens où souffle le vent apparent depuis l'étrave, + tribord), testé ; `phi`/`theta` de 5-Code renommés `az`/`el` pour ne pas les confondre avec la gîte.
+- commandes reprises : ← → = lignes arrière (direction du kite), ↑ choquer / ↓ border = lignes avant (puissance), comme en mode expert de 5-Code ; Q/D = barre.
+- **Pilote automatique** : n'est pas celui de 5-Code (figures de 8 ajoutées à la main). J'en ai écrit un autre : il cherche dans la fenêtre la position qui maximise la poussée avant sous 80 % de la tension limite, avec hystérésis, et y guide le kite directement (le pilotage par les lignes oscillait). Le mode manuel garde la dynamique de 5-Code.
+
+**Hypothèses du bateau** (`src/physics/kiteboat.js`) : coque 10,5 × 7,5 m (les sources se contredisent : 7 × 6 m ou 10,5 × 7,5 m) ; masse 1,2 t avec pilote ; coque déjaugeante entre 6 et 13 m/s ; foil : finesse 20, CdA 0,010 m², ventilation en (u/35)⁴ ; kite relié à un mât-bras de 3 m. Le foil étant relié au bras du kite, **je ne modélise pas de gîte** (peu de moment sur la coque d'après Persico). Calage : **45,7 nd avec 25 m² par 28 nd de vent à 120°** (record réel 48,6 nd sur 500 m), 28 nd par 18 nd de vent, 55 nd avec 50 m². Pas de comparaison avec des données de télémétrie.
+
+**Jeu** : couloir de 500 m (ligne verte → rouge, dans les deux sens, entre deux bouées espacées de 260 m), vitesse moyenne affichée contre les références (48,6 / 58,26 / 65,45 nd). 500 m = distance des records WSSRC d'après l'article yacht.de (« first official records recognised by the WSSRC » sur 500 m). Fenêtre de vol en 3D (quart de sphère coloré par la puissance, W) et en 2D (bloc « Kite »), tension et limite, conseils contextuels.
+
+**Non réalisé / limites** : pas de réglage d'assiette du foil ni de ventilation qui fasse chuter le bateau ; pas de gîte ni d'aéro de coque ; kite dessiné en voile simple (pas de caissons) ; régates avec concurrents seulement prévues pour les étapes 3 et 4. Le record de 65,45 nd est cité comme dans les sources (une source donne 68,01 nd pour Vestas Sailrocket II : les chiffres divergent).
+
+**Vérifications** : `tests/kite.test.mjs` (17 contrôles : puissance max au centre, nulle au zénith et au bord, tension ∝ Va² et ∝ surface, rupture de lignes, kite à l'eau, adaptateur de repères, vitesse calibrée, bien placé dans la fenêtre ≫ stationnaire, résistance). Mesure de 500 m jouée en navigateur : 44,5 nd en 21,8 s.
+
+### 6.3 À venir
+Trimaran SVR Lazartigue et IMOCA Initiatives-Cœur, avec réglages de foils et régates contre d'autres bateaux de couleurs différentes.
 
 ## 7. Consommation après la demande « mode voile »
 
