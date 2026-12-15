@@ -106,7 +106,7 @@ function engineThrust(e, s, p) {
   let T = 0;
   if (e.gear !== 0 && e.shiftT <= 0) {
     const g = e.gear, eff = (g > 0 ? p.effFwd : p.effRev) * (p.prop === 'fixed' ? 1 : 0.3 + 0.7 * e.open);
-    const f = g > 0 ? clamp(1 - s.u / p.vpitch, 0, 1) : (s.u > 0 ? 0.7 : clamp(1 + s.u / p.vpitch, 0, 1));
+    const f = g > 0 ? clamp(1 - s.u / p.vpitch, 0, 1) : (s.u > 0 ? 0.7 : clamp(1 - (s.u / p.vRev) ** 2, 0, 1));   // en arrière la poussée s'annule à vRev
     T = g * p.T0 * eff * e.n * e.n * f;
   }
   e.T = T;

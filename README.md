@@ -102,6 +102,7 @@ Le modèle a 3 degrés de liberté (avance, dérive, lacet) et tourne à 120 Hz.
 - safran avec décrochage, alimenté par la vitesse et par le flux d'hélice ;
 - effet d'hélice : en marche arrière, l'arrière part à bâbord ;
 - différences hélice fixe / repliable ;
+- **marche arrière limitée** : la poussée s'annule à une vitesse propre à chaque type (hélice à l'envers : mauvais rendement, ventilation du hors-bord). Maximum mesuré : voiliers ≈ 4 nd, catamarans ≈ 4,7 nd, yacht ≈ 7,4 nd, semi-rigide ≈ 8,6 nd (au lieu de 95 nd, 6 à 7 nd et 12 nd) ; la marche avant n'a pas changé ;
 - inverseur avec délai de passage (la manette n'a plus de cran au point mort ; Espace la remet à zéro) ;
 - manette : 1,04 /s de course (0,4 /s à l'origine, 0,52 /s ensuite, puis doublée) : de point mort à plein avant en moins d'une seconde. La montée en régime du moteur n'a pas changé ;
 - barre :
@@ -244,7 +245,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 277 vérifications. Elles portent sur :
+`npm test` lance 302 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
 - navigation au large : plein gaz dans 16 directions sans sortir de la zone, limite sans choc, cap et roche solides, sortie par le chenal ;

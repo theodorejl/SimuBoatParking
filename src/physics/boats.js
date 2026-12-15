@@ -51,7 +51,15 @@ function strips(L, wraw) {
 const bowThruster = (boat, L) => ({ btT: boat.btKgf * G, btX: (isRib(boat) ? 0.36 : 0.40) * L, btHeatMax: 150 });
 
 // opts: { prop: 'fixed'|'folding', rudders: 1|2, handed: 1 (hélice à droite) | -1 } — ignorés pour le semi-rigide
+// Marche arrière : la poussée s'annule à vRev (nœuds). Hélice en sens inverse = mauvais rendement et cavitation ;
+// un voilier ne dépasse guère 3 à 4 nd en arrière, un hors-bord de 1500 ch environ 8 nd (au-delà il ventile), un yacht 7 nd.
+const VREV_KN = { mono: 4.6, cat: 5.4, rib: 9.5, yacht: 8.6 };
 export function makeParams(boat, opts = {}) {
+  const p = makeParamsBase(boat, opts);
+  p.vRev = VREV_KN[isRib(boat) ? 'rib' : isCat(boat) ? 'cat' : isYacht(boat) ? 'yacht' : 'mono'] * KN;
+  return p;
+}
+function makeParamsBase(boat, opts = {}) {
   if (isRib(boat)) return ribParams(boat, opts);
   if (isCat(boat)) return catParams(boat, opts);
   if (isYacht(boat)) return yachtParams(boat);
