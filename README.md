@@ -219,6 +219,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 **Hauteur réglable de 0 cm à 2 m** (curseur « Hauteur des vagues » du menu, 20 cm par défaut). H = creux à crête = 2 × la somme des amplitudes. Au-delà de 20 cm les longueurs d'onde grandissent en √H (jusqu'à ×3,2 à 2 m, pente d'un train < 0,12) pour garder une cambrure réaliste.
 - **Relief réel** : le maillage d'eau (polaire, centré sur la caméra, fin près des bateaux) est déplacé dans le vertex shader avec les mêmes trains que la physique ; les trains plus courts que le maillage local sont estompés.
+- **Abri du port** : derrière la digue (y < 150 m) la houle est réduite à 18 % de sa hauteur (≤ 0,4 m creux-crête avec 2 m au large), avec une rampe lisse jusqu'à 100 % à 240 m (`shelterAt`). Physique, coques, bouées, shader et son utilisent le même facteur. Les caméras restent au-dessus des crêtes.
 - **Résistance ajoutée** (`src/physics/seaway.js`, `waveDragFx`) : R = 0,18·ρ·g·ζa²·B²/L, proportionnelle à H², pleine de face, nulle de l'arrière et à l'arrêt. Un voilier de 41 pieds passe de 6,8 à 3,8 nd de face dans 2 m, à manette identique.
 - **Tape d'étrave** (`stepSlam`) : quand l'étrave retombe dans l'eau montante plus vite qu'un seuil (1,6 m/s pour le semi-rigide, 1,4 + 0,06·L sinon), on a un coup sourd de la coque, une gerbe, une secousse de caméra, un cabrage inverse et une petite perte de vitesse.
 - **Son** : la mer plus forte rend le ressac plus présent et plus brillant ; quand la proue plonge la poupe se soulève, le régime monte (jusqu'à +11 %) et la charge baisse (hélice qui se désamorce) ; quand elle remonte, le moteur peine. La tape ajoute un coup grave, un claquement et une gerbe.
@@ -251,7 +252,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 321 vérifications. Elles portent sur :
+`npm test` lance 323 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - vagues de 0 à 2 m : hauteur, cambrure, résistance ajoutée, tapes d'étrave, vitesse perdue de face ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;

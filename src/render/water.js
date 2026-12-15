@@ -5,19 +5,19 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 
 const VS = `
 uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW;
-uniform float uT; uniform vec4 uWA[5]; uniform vec2 uWB[5];
+uniform float uT; uniform vec4 uWA[5]; uniform vec2 uWB[5]; uniform vec3 uSh;
 void main(){
   vUv = textureMatrix * vec4(position,1.0); vec4 w = modelMatrix*vec4(position,1.0);
   // relief réel de la houle (mêmes trains que la physique) ; les trains plus courts que le maillage local sont estompés
   float r = length(w.xz - cameraPosition.xz), sp = 0.05 + 0.21*pow(r, 0.6) + 0.0262*r;
-  float h = 0.0;
+  float h = 0.0; float u = clamp((w.z-uSh.x)/(uSh.y-uSh.x),0.,1.); float sh = uSh.z + (1.-uSh.z)*u*u*(3.-2.*u);
   for (int i=0;i<5;i++){ vec4 A=uWA[i]; vec2 B=uWB[i]; float lam = 6.2832/A.z; float fade = smoothstep(2.0*sp, 5.0*sp, lam);
-    h += fade*B.x*sin(dot(w.xz,A.xy)*A.z - A.w*uT + B.y); }
+    h += sh*fade*B.x*sin(dot(w.xz,A.xy)*A.z - A.w*uT + B.y); }
   w.y += h; vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
 
 const FS = `
 uniform vec3 color; uniform sampler2D tDiffuse;
-uniform float uT; uniform vec4 uWA[5]; uniform vec2 uWB[5];
+uniform float uT; uniform vec4 uWA[5]; uniform vec2 uWB[5]; uniform vec3 uSh;
 uniform vec2 uWindT; uniform float uAdv, uGustAmp, uRough;
 uniform vec3 uSunDir, uSunCol, uFogCol; uniform float uFogNear, uFogFar;
 uniform vec3 uDeep, uShallow; uniform float uLight;
@@ -33,8 +33,8 @@ float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
 
 void main(){
   vec2 p = vW.xz; float dist = length(cameraPosition - vW);
-  vec2 grad = vec2(0.);
-  for (int i=0;i<5;i++){ vec4 A=uWA[i]; vec2 B=uWB[i]; float ph = dot(p,A.xy)*A.z - A.w*uT + B.y; grad += A.xy*(B.x*A.z*cos(ph)); }
+  vec2 grad = vec2(0.); float us = clamp((p.y-uSh.x)/(uSh.y-uSh.x),0.,1.); float shF = uSh.z + (1.-uSh.z)*us*us*(3.-2.*us);
+  for (int i=0;i<5;i++){ vec4 A=uWA[i]; vec2 B=uWB[i]; float ph = dot(p,A.xy)*A.z - A.w*uT + B.y; grad += A.xy*(shF*B.x*A.z*cos(ph)); }
   float g = gust(p); float gpat = smoothstep(0.15,0.85,g); float lull = smoothstep(0.25,0.85,-g);
   float rough = uRough * (0.55 + 1.6*gpat*uGustAmp - 0.4*lull*uGustAmp) / (1.0 + dist*0.012);
   vec2 d1 = normalize(uWindT + vec2(0.3,-0.2)), d2 = normalize(uWindT + vec2(-0.45,0.5)), d3 = normalize(uWindT*0.6 + vec2(uWindT.y,-uWindT.x));
@@ -98,7 +98,7 @@ export function createWater(quality, size) {
     name: 'EauPort',
     uniforms: {
       color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null },
-      uT: { value: 0 }, uWA: { value: Array.from({ length: 5 }, () => new THREE.Vector4()) }, uWB: { value: Array.from({ length: 5 }, () => new THREE.Vector2()) },
+      uT: { value: 0 }, uWA: { value: Array.from({ length: 5 }, () => new THREE.Vector4()) }, uWB: { value: Array.from({ length: 5 }, () => new THREE.Vector2()) }, uSh: { value: new THREE.Vector3(0, 1, 1) },
       uWindT: { value: new THREE.Vector2(1, 0) }, uAdv: { value: 0 }, uGustAmp: { value: 0.3 }, uRough: { value: 1 },
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uFogCol: { value: new THREE.Color() }, uFogNear: { value: 300 }, uFogFar: { value: 1800 },
       uDeep: { value: new THREE.Color() }, uShallow: { value: new THREE.Color() }, uLight: { value: 1 },
@@ -116,6 +116,7 @@ export function createWater(quality, size) {
 
 export function setWaves(water, ws) {
   const U = water.material.uniforms;
+  const q = ws.shelter; U.uSh.value.set(q ? q.y0 : 0, q ? q.y1 : 1, q ? q.k : 1);
   ws.forEach((w, i) => { U.uWA.value[i].set(w.dx, w.dy, w.k, w.w); U.uWB.value[i].set(w.amp, w.ph); });
 }
 

@@ -1,5 +1,5 @@
 // Vagues réglables de 0 à 2 m : hauteur, longueur d'onde, résistance ajoutée, tape d'étrave, effet sur la vitesse.
-import { waveSet, waveHeight } from '../src/physics/wave.js';
+import { waveSet, waveHeight, shelterAt } from '../src/physics/wave.js';
 import { FloatMotion } from '../src/render/float.js';
 import { createSlam, stepSlam, waveDragFx } from '../src/physics/seaway.js';
 import { BOATS, makeParams, KN } from '../src/physics/boats.js';
@@ -16,6 +16,12 @@ ok('longueurs d\'onde allongées avec la hauteur (cambrure réaliste)', 2 * Math
 const steep = w => Math.max(...w.map(x => x.amp * x.k));   // pente maximale d'un train (rad)
 ok(`pente d'un train ≤ 0,12 à 2 m (${steep(w200).toFixed(3)})`, steep(w200) < 0.12);
 ok('sans hauteur donnée : l\'ancien clapot (≈ 20 cm à 12 nd)', Math.abs(waveSet(200, 12).H - 0.2) < 0.05);
+
+// abri du port : 2 m au large, ≤ 0,4 m derrière la digue, rampe continue
+const wsh = waveSet(200, 12, 200); wsh.shelter = { y0: 150, y1: 240, k: 0.18 };
+const amp = (ws, y0) => { let m = 0; for (let t = 0; t < 120; t += 0.37) for (let x = -50; x < 300; x += 3.1) m = Math.max(m, Math.abs(waveHeight(ws, x, y0, t))); return m; };
+ok(`2 m : creux-crête max dans le port ${(2 * amp(wsh, 60)).toFixed(2)} m (≤ 0,45), au large ${(2 * amp(wsh, 400)).toFixed(2)} m`, 2 * amp(wsh, 60) <= 0.45 && 2 * amp(wsh, 400) > 1.5);
+ok('abri : continu à la sortie du port', [150, 195, 240].every((y, i, a) => i === 0 || shelterAt(wsh, y) > shelterAt(wsh, a[i - 1])) && Math.abs(shelterAt(wsh, 100) - 0.18) < 1e-9 && shelterAt(wsh, 300) === 1);
 
 // résistance ajoutée : de face > de travers > de l'arrière ; croît avec la hauteur ; nulle à l'arrêt
 const p = makeParams(BOATS.find(b => b.id === 'd41'), {});

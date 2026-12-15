@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BOATS, CATS, makeParams, KN, isRib, isCat, isYacht, catGeom } from './physics/boats.js';
 import { createState, stepSim, LIM_DECEL } from './physics/sim.js';
 import { createWind, updateWind, windAt, windVector } from './physics/wind.js';
-import { waveSet, waveHeight } from './physics/wave.js';
+import { waveSet, waveHeight, shelterAt } from './physics/wave.js';
 import { createSlam, stepSlam } from './physics/seaway.js';
 import { createDyn, stepDyn } from './physics/dynamics.js';
 import { buildLayout, parkingStatus, wrapPi } from './world/layout.js';
@@ -154,7 +154,7 @@ function newGame(preview = false) {
   const g = { p, layout, preview, ex: cfg.ex, acc: 0, parkT: 0, parked: false, smooth: { roll: 0 }, emitT: 0, shake: 0, prevU: 0, accel: 0 };
   g.target = pickTarget(g, cfg.ex);
   if (!preview) reserveBerths(layout, cfg.traffic, g.target);   // places réservées au trafic : jamais proposées au joueur
-  g.ws = waveSet(cfg.wdir, cfg.wkn, cfg.wave); setWaves(ENV.water, g.ws); g.slam = createSlam();
+  g.ws = waveSet(cfg.wdir, cfg.wkn, cfg.wave); g.ws.shelter = { y0: 150, y1: 240, k: 0.18 }; setWaves(ENV.water, g.ws); g.slam = createSlam();
   g.shore = bakeShore(layout); const U = ENV.water.material.uniforms; U.uShore.value = g.shore.tex; U.uShoreRect.value.copy(g.shore.rect);
   g.world = buildWorld(scene, layout, { tod: ENV.sky.t, sunDir: ENV.sky.dir, quality: cfg.q, target: g.target });
   g.boat = new THREE.Group(); g.tilt = new THREE.Group(); g.boat.add(g.tilt); scene.add(g.boat);
@@ -431,6 +431,7 @@ function cameras(dt) {
   const fov = trans.fov + (camT.fov - trans.fov) * e; if (Math.abs(fov - camera.fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); }
   if (G.shake > 0.002) { const k = G.shake * (v.a ? 0.06 : 0.25); camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }
   G.shake *= Math.exp(-dt * 6);
+  { const wy = waveHeight(G.ws, camera.position.x, camera.position.z, T) + 0.3; if (camera.position.y < wy) camera.position.y = wy; }   // jamais sous une crête
 }
 
 // ---------- entrées ----------
@@ -736,13 +737,13 @@ function syncScene(dt, run) {
   }
   const f = g.float.update(dt, g.ws, T, s.x, s.y, s.h, heel, pitchExt);
   // tape de l'étrave dans la vague : bruit sourd, gerbe, secousse, cabrage inverse et petite perte de vitesse
-  g.sea = { H: g.ws.H, dir: g.ws.dir, vp: f.vp, slam: 0 }; s.sea = g.sea.H > 0.01 ? g.sea : null;
+  g.sea = { H: g.ws.H * shelterAt(g.ws, s.y), dir: g.ws.dir, vp: f.vp, slam: 0 }; s.sea = g.sea.H > 0.01 ? g.sea : null;
   if (run && g.ws.H > 0.05) {
     const e = stepSlam(g.slam, f, g.ws, T, s, L, dt, g.rib);
     if (e) {
       const k = e.k * Math.min(1, 0.4 + 0.6 * g.ws.H / 1.0); g.sea.slam = k;
-      f.kick(0, -0.5 * k * (g.rib ? 1.2 : 0.7), -0.8 * k); s.u *= 1 - 0.04 * k * (g.rib ? 1.5 : 1);
-      g.shake = Math.min(1.5, g.shake + 0.5 * k);
+      f.kick(0, 0.25 * k * (g.rib ? 1.2 : 0.7), 0.5 * k); s.u *= 1 - 0.04 * k * (g.rib ? 1.5 : 1);
+      g.shake = Math.min(1.5, g.shake + 0.5 * k); g.slamN = (g.slamN || 0) + 1;
       splash.burst(T, e.x, 0.25, e.y, Math.round(10 + 50 * k), 0.8 + 2.2 * k); foam.emit(T, e.x, e.y, 0, 0, 0.9, 2.5, 3, Math.min(0.8, 0.3 + k));
       sound.slam(k, g.rib ? 1 : g.yacht ? 1.4 : 0.8);
     }

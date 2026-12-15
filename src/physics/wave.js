@@ -20,8 +20,14 @@ export function waveSet(windFromDeg, kn, heightCm) {
   return ws;
 }
 
+// Abri du port : derrière la digue la houle est réduite à `k` de sa hauteur, puis revient à 100 % au large (rampe lisse en y).
+export function shelterAt(ws, y) {
+  const q = ws.shelter; if (!q) return 1;
+  const u = Math.min(1, Math.max(0, (y - q.y0) / (q.y1 - q.y0)));
+  return q.k + (1 - q.k) * u * u * (3 - 2 * u);
+}
 export function waveHeight(ws, x, y, t) {
   let h = 0;
   for (const w of ws) h += w.amp * Math.sin((w.dx * x + w.dy * y) * w.k - w.w * t + w.ph);
-  return h;
+  return h * shelterAt(ws, y);
 }
