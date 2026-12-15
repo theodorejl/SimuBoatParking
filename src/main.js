@@ -823,6 +823,11 @@ function fillThumbs() {
   };
   setTimeout(step, 400);
 }
+cfg.boat = Math.max(0, BOATS.findIndex(b => b.id === 'c50'));   // décor de l'accueil : le croiseur 50
 newGame(true);
+{ const L = $('landing'), dflt = 2;
+  $('lgPort').onclick = () => { cfg.boat = dflt; L.classList.add('hidden'); document.body.classList.remove('onland'); newGame(true); refreshMenu(); };
+  $('lgSail').onclick = () => { location.href = 'voile.html'; };
+  if (location.hash === "#port") { cfg.boat = dflt; L.classList.add("hidden"); document.body.classList.remove("onland"); newGame(true); refreshMenu(); } }
 frame();
 fillThumbs();
