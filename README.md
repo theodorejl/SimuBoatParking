@@ -7,6 +7,10 @@ La physique de manœuvre est réaliste. Le monde autour est vivant et réagit, d
 
 L'accueil propose **Manœuvres de port** (ce simulateur) et **Réglage des voiles** (`voile.html`) : océan sans fin, piano de taquets coinceurs et winches, écoulement de l'air, gîte, virement/empannage, spi, leçons guidées et mode libre dans le port. Code du mode voile : `src/physics/sails.js`, `src/physics/sailsim.js`, `src/sail/`, `src/render/sailRig.js`. Détails et hypothèses : `JOURNAL.md`.
 
+## Bateaux spéciaux (`speciaux.html`)
+
+Troisième mode, un bateau à la fois. Disponible : **catamaran solaire** (type SeaZen SRE23, foils et 20 nd en extrapolation) : parcours de six bouées, bilan d'énergie en direct (solaire, moteurs, batterie), nuages noirs et leurs ombres, score de sobriété. À venir : kiteboat SP80, trimaran SVR Lazartigue, IMOCA Initiatives-Cœur. Code : `src/physics/solar.js`, `src/render/solarCat.js`, `src/special/`.
+
 ## Lancer / arrêter
 
 - **Lancer** : double-clic sur `Lancer.command`. Il démarre le serveur et ouvre http://127.0.0.1:5173.
@@ -256,7 +260,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 362 vérifications. Elles portent sur :
+`npm test` lance 379 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - vagues de 0 à 2 m : hauteur, cambrure, résistance ajoutée, tapes d'étrave, vitesse perdue de face ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;

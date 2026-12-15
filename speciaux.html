@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Bateaux spéciaux — Simu Bateau</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ctext y=%2726%27 font-size=%2726%27%3E☀️%3C/text%3E%3C/svg%3E" />
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="pmenu">
+  <div class="card">
+    <a class="back" href="./index.html">← Accueil</a>
+    <h1>Bateaux spéciaux</h1>
+    <p class="lead">Des bateaux hors du commun, chacun avec son défi. Pour commencer : le catamaran solaire. Faites un parcours en dépensant le moins d'énergie possible, au rythme des nuages noirs.</p>
+    <h2>Bateau</h2>
+    <div class="row" id="boats"></div>
+    <h2>Parcours <span class="note">— six bouées à contourner dans l'ordre</span></h2>
+    <div class="row" id="courses"></div>
+    <h2>Conditions</h2>
+    <div class="row" id="tods"></div>
+    <div class="row" id="cloudsOpt" style="margin-top:8px"></div>
+    <div class="sliders">
+      <label>Force du vent<input type="range" id="skn" min="0" max="25" value="8"><b id="sknv"></b></label>
+      <label>Hauteur des vagues<input type="range" id="swave" min="0" max="150" step="5" value="20"><b id="swavev"></b></label>
+      <label>Charge initiale de la batterie<input type="range" id="ssoc" min="2" max="23" step="0.5" value="6"><b id="ssocv"></b></label>
+      <label>Direction du vent<input type="range" id="sdir" min="0" max="359" value="200"><b id="sdirv"></b></label>
+    </div>
+    <div class="actions"><button class="go" id="sgo">Appareiller</button><button class="go sec hidden" id="sresume">Reprendre</button></div>
+    <p class="mini">Les caractéristiques viennent du SeaZen SRE23 (7,5 m, 1,6 kWp, batterie jusqu'à 23 kWh). Les foils et les 2 × 20 kW pour atteindre 20 nœuds sont une extrapolation du jeu : voir l'aide (H).</p>
+  </div>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="mission" class="glass"></div>
+  <div id="topbar" class="glass"><div id="viewName"></div><div class="keys"><kbd>↑</kbd><kbd>↓</kbd> gaz · <kbd>←</kbd><kbd>→</kbd> barre · <kbd>F</kbd> foils · <kbd>X</kbd> gaz 0 · <kbd>1</kbd>-<kbd>4</kbd> vues · <kbd>T</kbd> temps ×<span id="warp">1</span> · <kbd>H</kbd> aide · <kbd>M</kbd> menu</div></div>
+  <div id="smsg" class="glass"></div>
+  <div id="warn" class="glass hidden"></div>
+  <div id="energy" class="glass">
+    <div class="dtitle">Énergie</div>
+    <div class="bat"><div class="batbar"><u id="batFill"></u><i id="batMark"></i></div><div class="batnum"><b id="batKwh">0</b> kWh <span id="batPct"></span></div></div>
+    <div class="flows">
+      <div class="fl sol"><span>☀ Solaire</span><b id="fSol">0.0</b><small>kW</small></div>
+      <div class="fl mot"><span>⚙ Moteurs</span><b id="fMot">0.0</b><small>kW</small></div>
+      <div class="fl hot"><span>⌂ Bord</span><b id="fHot">0.3</b><small>kW</small></div>
+      <div class="fl net"><span>Batterie</span><b id="fNet">0.0</b><small>kW</small></div>
+    </div>
+    <div class="rows">
+      <div><span>Conso</span><b id="dWhnm">—</b></div><div><span>Autonomie</span><b id="dAuto">—</b></div>
+      <div><span>Portée</span><b id="dRange">—</b></div><div><span>Cloud</span><b id="dCloud">☀ 100 %</b></div>
+      <div><span>Poussée</span><b id="dThrust">0</b></div><div><span>Résist.</span><b id="dRes">0</b></div>
+      <div><span>Foils</span><b id="dFoil">—</b></div><div><span>Fn</span><b id="dFn">0</b></div>
+    </div>
+    <canvas id="cGraph" width="336" height="110"></canvas>
+    <div class="legend"><i style="background:#ff8a5c"></i>moteurs <i style="background:#ffd166"></i>solaire <i style="background:#5ee3d0"></i>batterie %</div>
+  </div>
+  <div id="speedo" class="glass">
+    <div class="spd"><b id="dSog">0.0</b><span>nœuds</span></div>
+    <div class="thr"><label>GAZ <b id="thrV">0 %</b></label><input type="range" id="thr" min="-25" max="100" value="0" orient="horizontal"></div>
+    <button id="foilBtn" class="foilb">Foils rentrés</button>
+    <div class="dtitle" style="margin:6px 0 0">Cap <b id="dHdg">0°</b> · Barre <b id="dRud">0°</b></div>
+  </div>
+  <div id="miniw" class="glass"><canvas id="cMini" width="190" height="190"></canvas></div>
+  <div id="tipbox" class="glass hidden"></div>
+  <div id="result" class="hidden"><div class="card glass"></div></div>
+  <div id="helpov" class="hidden"><div id="help" class="glass"></div></div>
+</div>
+</body>
+<script type="module" src="/src/special/main.js"></script>
+</html>

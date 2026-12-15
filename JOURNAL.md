@@ -97,7 +97,30 @@ Demande du 15/12/2026 vers 08:59 (Paris), dans un seul message : page d'accueil,
 ### 5.4 Avancement par commits
 22 (physique + 20 tests), 23 (page, océan, gréement 3D, piano, instruments, écoulement, leçons), 24 (accueil), 25 (tests du piano, journal, documentation).
 
-## 6. Consommation après la demande « mode voile »
+## 6. Bateaux spéciaux (requête n° 13, 15/12/2026 09:48)
+
+Demande : un mode « bateaux spéciaux » avec (1) le catamaran solaire SeaZen (parcours à faire en minimisant la consommation, nuages noirs, données d'énergie, moteur permettant de déjauger et d'aller à 20 nœuds), (2) le kiteboat SP80 inspiré du dépôt `theodorejl/5-Code`, (3) le trimaran volant SVR Lazartigue et l'IMOCA Initiatives-Cœur avec leurs réglages de foils, plus des régates avec d'autres concurrents de couleurs différentes.
+
+**Décisions prises avec l'utilisateur** (questions posées une fois) : livraison **un bateau à la fois** (1 solaire, 2 kiteboat, 3 trimaran, 4 IMOCA), sur une **nouvelle page** `speciaux.html` avec sa propre carte d'océan sans fin. Le mode port et le mode voile restent inchangés.
+
+### 6.1 Étape 1 — catamaran solaire (livrée)
+**Sources.** [SeaZen](https://seazen.fr/fr/constructeur-bateau-solaire/) (page gamme SRE23) : 7,5 × 2,5 m, 1,8 t en charge, tirant d'eau 0,5 m, 1,6 kWp, batterie 5 à 23 kWh, moteur 3 à 20 kW, vitesse de coque 7 nd, croisière 2–12 nd ; version Powercat « 20 kW, dépassez les 12 nœuds ». **Le site ne donne ni surface de panneaux, ni autonomie, ni foils, ni vitesse maximale** : ce sont des hypothèses de ma part.
+
+**Hypothèses, à lire comme telles :**
+- **Foils et 20 nœuds = extrapolation du jeu**, demandée par l'utilisateur, pas une donnée constructeur. J'ai donc mis 2 × 20 kW (40 kW) et des foils en T rétractables ; masse 2,0 t.
+- **Résistance** : frottement ITTC-57 + résiduelle ∝ poids × f(Froude) avec une bosse vers Fn 0,6 et un plateau semi-planant ; foils : portance ∝ u², surface×CL = 0,55 m², finesse 16, mât 0,006 m². Coefficients **calés** pour obtenir 20,1 nd avec foils / 15,6 nd sans, ≈ 1,6 kW à 5 nd. Pas d'essais comparés.
+- **Solaire** : G = 1000·sin(h)^1,15 W/m² (ciel clair), panneau à plat, rendement 0,82 → 1,1 kW à midi ; nuage noir 14 % (lumière diffuse, ordre de grandeur de la littérature : 10–25 %), voile mince 55 %. Bord : 0,28 kW.
+- **BMS** : < 10 % de charge → 6 kW max ; < 3 % → seulement le surplus solaire.
+- **Nuages** : cumulus noirs et voiles minces dérivent avec le vent ; l'ombre est décalée de alt/tan(hauteur du soleil) à l'opposé du soleil, dessinée sur l'eau et sur la mini-carte.
+- **Parcours** : six bouées sur un hexagone (rayon 600 m = 2 nm ; 1200 m = 4 nm). **Score** = 600 pts d'énergie (Wh/nm net : 600 → 0, production ≥ conso → 600) + 400 pts de temps (objectif calé sur 5 nd). Choix de gameplay assumé : l'optimum est la croisière éco à 4–5 nd, ce qui est cohérent avec « minimiser la consommation » mais rend le temps secondaire. Touche T : temps ×1/2/4/8 pour les parcours éco.
+- **Non réalisé** : récupération d'énergie (hydrogénération), pannes, météo variable dans le temps, sons. Les vagues n'ajoutent pas de résistance au catamaran solaire (contrairement au mode port).
+
+**Vérifications.** `tests/solar.test.mjs` (17 contrôles : vitesses avec et sans foils, bosse de résistance, conservation de l'énergie, solaire, mode secours, giration). Pages vérifiées à 1280×720 et 1024×640 sur Chrome sans tête.
+
+### 6.2 À venir
+Kiteboat SP80 (lecture du dépôt `5-Code` : `game/js/40_kite.js`, 50_barge.js, 70_race.js), trimaran SVR Lazartigue, IMOCA Initiatives-Cœur, avec régates.
+
+## 7. Consommation après la demande « mode voile »
 
 La base claude-carbon n'a **pas été rafraîchie** depuis le relevé du §1 (même total, `ended_at` = 15/12 07:54 UTC) : elle ne couvre donc que le début du travail sur le mode voile. Elle ne stocke par ailleurs **qu'un seul modèle** (`claude-opus-5-5`) pour toute la session : ses chiffres supposent Opus partout.
 

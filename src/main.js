@@ -828,6 +828,7 @@ newGame(true);
 { const L = $('landing'), dflt = 2;
   $('lgPort').onclick = () => { cfg.boat = dflt; L.classList.add('hidden'); document.body.classList.remove('onland'); newGame(true); refreshMenu(); };
   $('lgSail').onclick = () => { location.href = 'voile.html'; };
+  $('lgSpec').onclick = () => { location.href = 'speciaux.html'; };
   if (location.hash === "#port") { cfg.boat = dflt; L.classList.add("hidden"); document.body.classList.remove("onland"); newGame(true); refreshMenu(); } }
 frame();
 fillThumbs();
