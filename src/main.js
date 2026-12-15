@@ -21,9 +21,10 @@ import { createMob, stepMob, mobBearing, MOB } from './physics/mob.js';
 import { boatKind, helpHtml, menuHint } from './help.js';
 import { createThumbs } from './render/thumbs.js';
 import { placeMarker, fmtDist } from './marker.js';
+import { TRAFFIC_MODES, reserveBerths, createTraffic, stepTraffic } from './physics/traffic.js';
 
 const $ = id => document.getElementById(id);
-const cfg = { boat: 2, prop: 'fixed', rud: 1, wdir: 200, wkn: 12, gust: 35, shift: 10, ex: 'B', tod: 'soir', q: 'haut' };
+const cfg = { boat: 2, prop: 'fixed', rud: 1, wdir: 200, wkn: 12, gust: 35, shift: 10, ex: 'B', traffic: 'none', tod: 'soir', q: 'haut' };
 
 // ---------- rendu ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
@@ -91,6 +92,7 @@ mk('cats', CATS.map(b => ({ ...b, v: BOATS.indexOf(b) })), 'boat', b => `<i clas
 mk('prop', [{ v: 'fixed', t: 'Fixe', d: 'Pleine efficacité en marche arrière, effet d\'hélice marqué.' }, { v: 'folding', t: 'Repliable', d: 'Marche arrière plus faible ; les pales mettent un instant à s\'ouvrir.' }], 'prop', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('rud', [{ v: 1, t: '1 safran', d: 'Dans le flux de l\'hélice : un coup de gaz fait tourner l\'arrière à l\'arrêt.' }, { v: 2, t: '2 safrans', d: 'De part et d\'autre de l\'hélice : pas de flux, peu d\'effet sans vitesse.' }], 'rud', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('ex', [{ v: 'A', t: 'Allée A — large', d: 'Allée ≈ 2 longueurs de bateau, places avec 1,4 m de jeu total. Pour débuter.' }, { v: 'B', t: 'Allée B — moyenne', d: 'Allée ≈ 1,5 longueur, places avec 1,0 m de jeu.' }, { v: 'C', t: 'Allée C — étroite', d: 'Allée ≈ 1,25 longueur, places avec 0,7 m de jeu. Pour experts.' }, { v: 'Q', t: 'Ponton visiteur', d: 'Accostage le long du ponton, sans place.' }, { v: 'M', t: 'Homme à la mer', d: 'Au large, devant le port : accélérez, un équipier tombe à l\'eau. Revenez le récupérer le long du bord, moteur au point mort.' }], 'ex', o => `<b>${o.t}</b><span>${o.d}</span>`);
+mk('traffic', Object.entries(TRAFFIC_MODES).map(([k, t]) => ({ v: k, t: t.n, d: t.d })), 'traffic', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('tod', Object.entries(TOD).map(([k, t]) => ({ v: k, t: t.n, d: { matin: 'Lumière rasante et fraîche.', midi: 'Soleil haut, ombres courtes.', soir: 'Lumière dorée, ombres longues.', coucher: 'Ciel orangé, lampadaires allumés.', nuit: 'Clair de lune, feux de navigation, phares à éclats, projecteur de pont.' }[k] })), 'tod', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('q', [{ v: 'haut', t: 'Haute', d: 'Reflets nets, halo lumineux, 70 000 brins d\'herbe.' }, { v: 'eco', t: 'Économie', d: 'Pour un ordinateur moins puissant.' }], 'q', o => `<b>${o.t}</b><span>${o.d}</span>`);
 [['wdir', 'wdir'], ['wkn_i', 'wkn'], ['wgust', 'gust'], ['wshift', 'shift']].forEach(([id, k]) => { $(id).oninput = e => { cfg[k] = +e.target.value; refreshMenu(); }; });
@@ -127,7 +129,7 @@ function say(t, ok, dur = ok ? 99999 : 3) { const m = $('msg'); m.textContent = 
 function pickTarget(g, ex) {
   if (ex === 'M') return null;   // homme à la mer : pas de place
   if (ex === 'Q') return { ...g.layout.quayTarget, alongside: true };
-  const free = g.layout.berths.filter(b => b.fairway === ex && b.free);
+  const free = g.layout.berths.filter(b => b.fairway === ex && b.free && !b.reserved);
   const fit = free.filter(b => b.clear >= g.p.boat.beam + 0.5);
   const pool = fit.length ? fit : free;
   return pool[Math.floor(Math.random() * pool.length)] || g.layout.berths.find(b => b.fairway === ex);
@@ -136,6 +138,7 @@ function pickTarget(g, ex) {
 function disposeGame(g) {
   g.world.dispose(); scene.remove(g.boat, g.mobMesh); g.fenders.dispose(); g.mobMesh.userData.tag.material.map.dispose();
   if (g.shore) g.shore.tex.dispose();
+  trafficClear(g);
 }
 
 // Construit tout le monde : marina, bateaux amarrés, bateau du joueur. preview = décor derrière le menu.
@@ -146,6 +149,7 @@ function newGame(preview = false) {
   const layout = buildLayout(1 + Math.floor(Math.random() * 1e6) % 50, boat);
   const g = { p, layout, preview, ex: cfg.ex, acc: 0, parkT: 0, parked: false, smooth: { roll: 0 }, emitT: 0, shake: 0, prevU: 0, accel: 0 };
   g.target = pickTarget(g, cfg.ex);
+  if (!preview) reserveBerths(layout, cfg.traffic, g.target);   // places réservées au trafic : jamais proposées au joueur
   g.ws = waveSet(cfg.wdir, cfg.wkn); setWaves(ENV.water, g.ws);
   g.shore = bakeShore(layout); const U = ENV.water.material.uniforms; U.uShore.value = g.shore.tex; U.uShoreRect.value.copy(g.shore.rect);
   g.world = buildWorld(scene, layout, { tod: ENV.sky.t, sunDir: ENV.sky.dir, quality: cfg.q, target: g.target });
@@ -177,6 +181,7 @@ function resetRun() {
   // homme à la mer : au large, devant l'entrée du port, étrave vers le large (sud), entre le port et l'îlot
   const sp = cfg.ex === 'Q' ? { x: 78, y: 122, h: Math.PI } : cfg.ex === 'M' ? { x: (g.layout.gap[0] + g.layout.gap[1]) / 2, y: 260, h: Math.PI / 2 } : g.layout.spawn(cfg.ex);
   g.s = createState(g.p, sp.x, sp.y, sp.h); g.s.lever = 0;
+  trafficClear(g); g.traffic = createTraffic(g.layout, g.preview ? 'none' : cfg.traffic, { seed: 1 + Math.floor(Math.random() * 1e6), player: playerOf(g) }); g.dyn.traffic = g.traffic.boats;
   g.mob = cfg.ex === 'M' ? createMob() : null; g.mobLast = '';
   if (g.mob && !g.preview) say('Homme à la mer : accélérez cap au large (↑) et attendez — un équipier va tomber à l\'eau.', false, 99999);
   applyFenders();
@@ -186,6 +191,35 @@ function resetRun() {
   g.parkT = 0; g.parked = false; g.shake = 0; g.st = null;
   isoF.set(g.s.x, 0, g.s.y); chaseYaw = g.s.h;
   setView(viewIdx, true); updateTargetHUD();
+}
+
+// ---------- trafic : un modèle par bateau du trafic, recyclé quand le bateau disparaît ----------
+function playerOf(g) { const s = g.s, c = Math.cos(s.h), n = Math.sin(s.h); return { x: s.x, y: s.y, h: s.h, L: g.p.L, B: g.p.boat.beam, vx: s.u * c - s.v * n, vy: s.u * n + s.v * c }; }
+const trPool = new Map();   // id de modèle -> entrées libres
+function trModel(bt) {
+  return isYacht(bt) ? createYachtModel(bt, { dynamic: true }) : isRib(bt) ? createRibModel(bt, { dynamic: true }) : isCat(bt) ? createCatModel(bt, { hull: 0xf8f8f4, accent: 0x1d3557, dynamic: true }) : createBoatModel(bt, { hull: 0xf6f5f0, accent: [0x1d3557, 0x8a1c2b, 0x1f5c45, 0x2b2b2b][bt.id % 4], dynamic: true, twin: bt.loa >= 13.5 });
+}
+function trafficClear(g) {
+  if (!g.trView) return;
+  for (const e of g.trView.values()) { scene.remove(e.outer); (trPool.get(e.bt.id) || trPool.set(e.bt.id, []).get(e.bt.id)).push(e); }
+  g.trView.clear();
+}
+function syncTraffic(dt) {
+  const g = G; if (!g.traffic) return;
+  g.trView ||= new Map();
+  const live = new Set(g.traffic.boats.map(b => b.id));
+  for (const [id, e] of g.trView) if (!live.has(id)) { scene.remove(e.outer); (trPool.get(e.bt.id) || trPool.set(e.bt.id, []).get(e.bt.id)).push(e); g.trView.delete(id); }
+  for (const b of g.traffic.boats) {
+    let e = g.trView.get(b.id);
+    if (!e) {
+      const pooled = (trPool.get(b.boat.id) || []).pop();
+      if (pooled) e = pooled; else { const outer = new THREE.Group(), tilt = new THREE.Group(); outer.add(tilt); tilt.add(trModel(b.boat)); e = { outer, tilt, bt: b.boat }; }
+      e.float = new FloatMotion(b.boat.loa, b.boat.beam, isYacht(b.boat) ? { Th: 3.0, Tr: 5.5, Tp: 3.6, zeta: 0.35 } : isRib(b.boat) ? { Th: 1.4, Tr: 2.2, Tp: 1.6, zeta: 0.3 } : { Th: 2.0 + 0.03 * b.boat.loa, Tr: 2.8 + 0.08 * b.boat.loa });
+      scene.add(e.outer); g.trView.set(b.id, e);
+    }
+    const sp = Math.hypot(b.vx, b.vy), f = e.float.update(dt, g.ws, T, b.x, b.y, b.h, 0, THREE.MathUtils.clamp(sp * 0.004, 0, 0.03));
+    e.outer.position.set(b.x, f.z, b.y); e.outer.rotation.y = -b.h; e.tilt.rotation.set(f.r, 0, f.p);
+  }
 }
 
 // ---------- caméras ----------
@@ -428,6 +462,7 @@ function frame() {
       if (run) stepSim(g.s, g.p, inp, windVector(windAt(g.wind, g.s.x, g.s.y)), g.layout.obstacles, DT, g.dyn);
       if (run && g.mob) { const m = g.mob, e = stepMob(m, g.s, g.p, windVector(windAt(g.wind, m.phase === 'wait' ? g.s.x : m.x, m.phase === 'wait' ? g.s.y : m.y)), DT); if (e && e !== g.mobLast) mobEvent(e); g.mobLast = e; }
       stepDyn(g.dyn, g.wind, DT);
+      if (run && g.traffic) stepTraffic(g.traffic, DT, playerOf(g));
       g.acc -= DT;
     }
   }
@@ -549,6 +584,7 @@ function syncScene(dt, run) {
       P.userData.tag.material.opacity = THREE.MathUtils.clamp((camera.position.distanceTo(P.position) - 10) / 15, 0, 1); } }
   // bateaux amarrés
   g.dyn.boats.forEach((b, i) => g.moorFloats[i].update(dt, g.ws, T, b.x, b.y, b.h, THREE.MathUtils.clamp((b.windFy || 0) / (b.p.m * 9.81 * 0.55), -0.25, 0.25), 0));
+  syncTraffic(dt);
   // eau
   const U = ENV.water.material.uniforms, th = w.cfg.fromDeg * Math.PI / 180, sp = Math.hypot(s.u, s.v);
   U.uT.value = T; U.uWindT.value.set(-Math.sin(th), Math.cos(th)); U.uAdv.value = w.t * w.cfg.kn * KN * 0.7; U.uGustAmp.value = w.cfg.gustPct / 100;

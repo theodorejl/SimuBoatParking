@@ -152,6 +152,18 @@ Le modèle a 3 degrés de liberté (avance, dérive, lacet) et tourne à 120 Hz.
 - Côtes, cap, îlot et roche sont solides : un contact compte comme un choc (« Sur les rochers ! »).
 - Au bord de la zone, un frein progressif arrête le bateau sans choc ni rebond ; un message prévient dès que le freinage commence.
 
+### Trafic (`src/physics/traffic.js`)
+Menu « Trafic » : **Aucun** (défaut), **Modéré** ou **Intense**.
+
+| Mode | Places réservées | Bateaux en même temps | Nouveau bateau | Passages au large |
+|---|---|---|---|---|
+| Modéré | 3 | 4 | toutes les ~30 s | 2 |
+| Intense | 8 | 9 | toutes les ~9 s | 5, dont un yacht |
+
+- Les bateaux entrent par le chenal, vont dans une allée, pivotent, s'amarrent, restent un moment, puis ressortent en marche arrière et repartent au large. D'autres traversent la mer sans entrer.
+- Ils sont cinématiques (suivent des trajets) mais ont une vraie coque : un contact avec eux est un choc comme avec un voisin. Vitesse limitée par zone (3 nd dans le port, 4 nd à l'entrée), priorité au joueur, circulation à droite, une seule manœuvre à la fois par allée.
+- Leurs places sont retirées de celles proposées au joueur ; la tienne et ses voisines immédiates ne sont jamais prises.
+
 ### Exercice « homme à la mer » (`src/physics/mob.js`)
 
 - Départ au large, devant l'entrée du port, étrave vers le large (entre le port et l'îlot). Consigne : accélérer et attendre.
@@ -211,7 +223,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 214 vérifications. Elles portent sur :
+`npm test` lance 238 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
 - navigation au large : plein gaz dans 16 directions sans sortir de la zone, limite sans choc, cap et roche solides, sortie par le chenal ;
@@ -242,6 +254,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 | `src/physics/dynamics.js` | Monde dynamique |
 | `src/physics/mob.js` | Exercice homme à la mer |
 | `src/render/thumbs.js` | Vignettes des bateaux du menu (rendu hors écran des modèles 3D) |
+| `src/physics/traffic.js` | Trafic : arrivées, départs, passages au large (logique pure, testée) |
 | `src/marker.js` | Placement de la pastille de la cible à l'écran |
 | `src/help.js` | Aide en jeu (H) : touches par type de bateau et règles par exercice |
 | `src/world/layout.js` | Plan du port (places dimensionnées selon le bateau choisi) et zone de navigation au large |

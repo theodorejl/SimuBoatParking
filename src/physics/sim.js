@@ -241,7 +241,7 @@ function collide(s, p, obstacles, out, dyn) {
   }
   // corps dynamiques : bateaux amarrés (défenses) et bouées — action / réaction
   if (dyn) {
-    const bodies = [...dyn.boats, ...dyn.buoys];
+    const bodies = [...dyn.boats, ...(dyn.traffic || []), ...dyn.buoys];
     for (let bi = 0; bi < bodies.length; bi++) {
       const b = bodies[bi], isBoat = b.kind === 'bateau';
       const reach = p.L / 2 + (isBoat ? b.R : b.r) + 1.5;
