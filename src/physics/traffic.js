@@ -60,7 +60,7 @@ function vLimit(x, y, cruise) {
 export function reserveBerths(layout, mode, exclude) {
   const M = TRAFFIC_MODES[mode]; if (!M || !M.berths || layout.trafficBerths) return layout.trafficBerths || [];
   const nb = (a, c) => a && c && a.fairway === c.fairway && a.dir === c.dir && Math.abs(+a.id.slice(2) - +c.id.slice(2)) <= 1;
-  const cand = layout.berths.filter(b => b.free && !nb(b, exclude) && b !== exclude);
+  const cand = layout.berths.filter(b => b.free && !b.rot && !nb(b, exclude) && b !== exclude);
   const out = []; for (let i = 0; i < cand.length && out.length < M.berths; i += Math.max(1, Math.floor(cand.length / M.berths))) out.push(cand[i]);
   for (const b of cand) if (out.length < M.berths && !out.includes(b)) out.push(b);
   out.forEach(b => { b.free = false; b.reserved = true; b.tr = { boat: null, booked: false }; });

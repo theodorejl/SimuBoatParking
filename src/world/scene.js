@@ -433,14 +433,14 @@ export function buildWorld(scene, L, opts) {
   function setTarget(tg) {
     if (tgtGroup) { root.remove(tgtGroup); tgtGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); } }); }
     tgtGroup = new THREE.Group(); root.add(tgtGroup); marker = null;
-    L.berths.forEach(b => { if (!b.free && b !== tg) return; const s = textSprite(b.label, b === tg); s.position.set(b.tipX + b.dir * 0.4, 2.4, b.yc); tgtGroup.add(s); });
+    L.berths.forEach(b => { if (!b.free && b !== tg) return; const s = textSprite(b.label, b === tg); s.position.set(b.lab.x, 2.4, b.lab.z); tgtGroup.add(s); });
     if (!tg) return;
     marker = new THREE.Group(); const dia = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), diaMat);
     if (tg.alongside) { const w = tg.wid + 0.2; marker.add(outline(tg.x, (tg.face ?? 138) - w / 2 - 0.1, tg.len + 1, w)); dia.position.set(tg.x, 4, 139.2); }
-    else { marker.add(outline(tg.xs + tg.dir * tg.fl / 2, tg.yc, tg.fl, tg.clear)); dia.position.set(tg.tipX + tg.dir * 0.5, 4, tg.yc); }
+    else { const ol = outline(tg.cx, tg.cy, tg.fl, tg.clear); ol.rotation.y = tg.rot ? -Math.PI / 2 : 0; marker.add(ol); dia.position.set(tg.sx + tg.ux * (tg.fl + 0.5), 4, tg.sy + tg.uy * (tg.fl + 0.5)); }
     const ring = marker.children[0], cx = ring.position.x, cz = ring.position.z;
     const rb = ring.children.map(m => m.geometry.parameters), fl = rb[0].width, fw = rb[2].depth;   // longueur et largeur du contour
-    const fill = new THREE.Mesh(new THREE.PlaneGeometry(fl, fw), fillMat); fill.rotation.x = -Math.PI / 2; fill.position.set(cx, 0.055, cz); marker.add(fill);
+    const fill = new THREE.Mesh(new THREE.PlaneGeometry(fl, fw), fillMat); fill.rotation.x = -Math.PI / 2; if (tg.rot) fill.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), -Math.PI / 2); fill.position.set(cx, 0.055, cz); marker.add(fill);
     beam.position.set(cx, 0.1, cz); marker.add(beam);
     marker.userData.lines = ring.children; marker.userData.ctr = new THREE.Vector3(cx, 3, cz);
     marker.add(dia); marker.userData.dia = dia; tgtGroup.add(marker);

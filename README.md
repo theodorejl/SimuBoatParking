@@ -150,6 +150,7 @@ Le modèle a 3 degrés de liberté (avance, dérive, lacet) et tourne à 120 Hz.
 
 ### Zone de navigation (`src/world/layout.js`)
 
+- **Quatre allées, toutes différentes** : A large (≈ 2 longueurs), B moyenne (1,5), C étroite (1,25) et **D en L** (≈ 1,45). L'allée D n'est pas une ligne droite : on entre par un couloir qui monte vers le nord le long de la dernière estacade, puis il faut tourner à 90° vers l'est ; le bras compte 5 places au nord et 4 au sud, perpendiculaires à celles des autres allées. Le trafic n'y réserve jamais de place. Exercice « Allée D — en L » dans le menu.
 - Le port ouvre au sud sur une zone d'environ 1,5 km d'est en ouest et 1 km vers le large, surtout pour le semi-rigide.
 - Côtes rocheuses de part et d'autre du port, un cap à l'est, un îlot avec un phare, une roche à fleur d'eau balisée par une cardinale sud, un chenal d'approche balisé (IALA A).
 - Côtes, cap, îlot et roche sont solides : un contact compte comme un choc (« Sur les rochers ! »).
@@ -234,7 +235,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 245 vérifications. Elles portent sur :
+`npm test` lance 261 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
 - navigation au large : plein gaz dans 16 directions sans sortir de la zone, limite sans choc, cap et roche solides, sortie par le chenal ;

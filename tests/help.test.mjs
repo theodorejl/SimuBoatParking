@@ -4,7 +4,7 @@ import { keyTable, letterKeys, rules, helpHtml, menuHint, boatKind } from '../sr
 import { MOB } from '../src/physics/mob.js';
 let fail = 0; const ok = (n, c, i = '') => { console.log((c ? 'OK   ' : 'FAIL ') + n + ' ' + i); if (!c) fail++; };
 const src = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-const kinds = ['mono', 'rib', 'cat', 'yacht'], exs = ['A', 'B', 'C', 'Q', 'M', 'K'];
+const kinds = ['mono', 'rib', 'cat', 'yacht'], exs = ['A', 'B', 'C', 'D', 'Q', 'M', 'K'];
 
 // 1) aucune touche promise deux fois pour un même bateau
 for (const k of kinds) { const l = letterKeys(k, 'A'), dup = l.filter((x, i) => l.indexOf(x) !== i); ok('pas de touche en double · ' + k, dup.length === 0, l.join(' ') + (dup.length ? ' doublon : ' + dup : '')); }

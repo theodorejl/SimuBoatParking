@@ -15,7 +15,7 @@ const drift = b => Math.hypot(b.x - b.x0, b.y - b.y0);
 const seeded = (a = 12345) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 { const L = buildLayout(5, BOATS[2]), dyn = createDyn(L), w = createWind({ fromDeg: 90, kn: 25, gustPct: 60, shiftDeg: 15 }, seeded());
   let m = 0; for (let t = 0; t < 40; t += dt) { updateWind(w, dt); stepDyn(dyn, w, dt); m = Math.max(m, ...dyn.boats.map(drift)); }
-  ok('voisins tenus par 25 nd', m < 0.8 && isFinite(m), 'dérive max ' + m.toFixed(2) + ' m'); }
+  ok('voisins tenus par 25 nd (ceux de l\'allée en L reçoivent le vent par le travers)', m < 1.0 && isFinite(m), 'dérive max ' + m.toFixed(2) + ' m'); }
 // 3. on percute un voisin à ~1 nd : il bouge puis revient
 { const b = BOATS[2], L = buildLayout(5, b), dyn = createDyn(L), w = createWind({ kn: 0, gustPct: 0, shiftDeg: 0 }, () => 0.5), p = makeParams(b, {});
   const tgt = dyn.boats.find(q => L.berths.find(x => x.id === L.moored[q.i].berth && x.fairway === 'B'));
