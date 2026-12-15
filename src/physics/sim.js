@@ -340,6 +340,7 @@ export function stepSim(s, p, inp, wv, obstacles, dt, dyn) {
   hullForces(s, p, out, p.twin ? s.eng.every(e => e.gear === 0) : s.gear === 0);
   rudderForces(s, p, s.T, out);
   windForces(s, p, wv, out);
+  if (s.exts) for (const e of s.exts) { const c = Math.cos(s.h), sn = Math.sin(s.h), fb = e.fx * c + e.fy * sn, fl = -e.fx * sn + e.fy * c; out.Fx += fb; out.Fy += fl; out.N += e.lx * fl - e.ly * fb; }   // aussières d'amarrage
   if (s.ext) { const c = Math.cos(s.h), sn = Math.sin(s.h), fb = s.ext.fx * c + s.ext.fy * sn, fl = -s.ext.fx * sn + s.ext.fy * c; out.Fx += fb; out.Fy += fl; out.N += fl * s.ext.lx; }   // force extérieure au point d'étrave (chaîne de mouillage)
   collide(s, p, obstacles, out, dyn);
 

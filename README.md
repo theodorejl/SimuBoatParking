@@ -169,6 +169,14 @@ Menu « Trafic » : **Aucun** (défaut), **Modéré** ou **Intense**.
 - Ils sont cinématiques (suivent des trajets) mais ont une vraie coque : un contact avec eux est un choc comme avec un voisin. Vitesse limitée par zone (3 nd dans le port, 4 nd à l'entrée), priorité au joueur, circulation à droite, une seule manœuvre à la fois par allée.
 - Leurs places sont retirées de celles proposées au joueur ; la tienne et ses voisines immédiates ne sont jamais prises.
 
+### Amarres à la souris (`src/physics/mooring.js`)
+Menu « Amarres » → « Avec amarres » (exercices avec une place ou le ponton visiteur). Quand le bateau est bien placé, le panneau « Amarres » apparaît :
+1. cliquez un des quatre points blancs sur le bateau (pointes avant bâbord / tribord, gardes arrière bâbord / tribord) ou la ligne du panneau ;
+2. cliquez un taquet jaune du ponton : l'aussière est frappée ;
+3. cliquez l'aussière : une petite jauge permet de la régler de lâche à tendue, avec la tension réelle en dessous ; « Détacher » la retire.
+- Chaque aussière est un ressort qui ne travaille qu'en tension (raideur 1,5 × la masse du bateau par mètre, amortissement 30 %), appliqué à son point d'attache : le bateau est vraiment tenu, dans le vent et dans les rafales.
+- Réglage : 0 % = 1 m de mou, 100 % = 15 cm trop courte. Réussi : 4 amarres frappées, réglées entre 50 et 96 % (ni lâches ni raides), bateau immobile 3 s.
+
 ### Exercice « mouillage » (`src/physics/anchor.js`)
 - Zone à l'ouest du cap, dont la face ouest sert de falaise (26 m). Fond de 4,5 m au pied de la falaise à 17 m au large. Le vent d'est est préréglé en choisissant l'exercice.
 - Chaîne : on la file avec **O** (2 m/s) et on la relève avec **L** (0,35 m/s, moins vite sous charge), ou avec les deux boutons du panneau. Le schéma montre le profil réel (caténaire) : fond, bateau, chaîne, et en vert la partie posée sur le fond.
@@ -236,7 +244,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 261 vérifications. Elles portent sur :
+`npm test` lance 277 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
 - navigation au large : plein gaz dans 16 directions sans sortir de la zone, limite sans choc, cap et roche solides, sortie par le chenal ;

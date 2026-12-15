@@ -24,7 +24,7 @@ export function keyTable(kind, ex) {
   const place = ex === 'Q' || ex === 'M' || ex === 'K' ? [] : [[['N'], 'Autre place libre']];
   return [
     { t: 'Barre et moteur', rows: [...steer, ...power, ...thruster] },
-    { t: 'Équipement', rows: [[['F'], 'Pare-battages : sortir, placer, rentrer'], ...anchor] },
+    { t: 'Équipement', rows: [[['F'], 'Pare-battages : sortir, placer, rentrer'], ...anchor, ...(ex === 'M' || ex === 'K' ? [] : [[['souris'], 'Option « avec amarres » : clic sur un point blanc du bateau, puis sur un taquet ; clic sur l\'amarre pour la régler']])] },
     { t: 'Caméra', rows: [[['1', '–', '9'], 'Choisir une vue'], [['V'], 'Vue suivante'], [['B'], 'Regarder derrière (vues à bord)'], [['T'], 'Vue du dessus : nord en haut ou cap en haut'], [['souris'], 'Glisser : regarder autour · molette : zoom']] },
     { t: 'Partie', rows: [[['R'], ex === 'M' || ex === 'K' ? 'Recommencer l\'exercice' : 'Recommencer, même place'], ...place, [['Échap'], 'Menu (la partie est mise en pause)'], [['M'], 'Son : activer / couper'], [['H'], 'Cette aide']] },
   ];

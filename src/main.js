@@ -21,17 +21,18 @@ import { createMob, stepMob, mobBearing, MOB } from './physics/mob.js';
 import { boatKind, helpHtml, menuHint } from './help.js';
 import { createThumbs } from './render/thumbs.js';
 import { placeMarker, fmtDist } from './marker.js';
+import { cleatsOf, createMooring, attach, detach, setTension, stepMooring, tensionPct, judge, LINES } from './physics/mooring.js';
 import { depthAt as depthAtX, createAnchor, stepAnchor, localWind, createFleet, stepFleet, chainProfile, fairleadH } from './physics/anchor.js';
 import { TRAFFIC_MODES, reserveBerths, createTraffic, stepTraffic } from './physics/traffic.js';
 
 const $ = id => document.getElementById(id);
-const cfg = { boat: 2, prop: 'fixed', rud: 1, wdir: 200, wkn: 12, gust: 35, shift: 10, ex: 'B', traffic: 'none', tod: 'soir', q: 'haut' };
+const cfg = { boat: 2, prop: 'fixed', rud: 1, wdir: 200, wkn: 12, gust: 35, shift: 10, ex: 'B', moor: 0, traffic: 'none', tod: 'soir', q: 'haut' };
 
 // ---------- rendu ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-window.__r = renderer; window.__G = () => G; renderer.info.autoReset = false;   // compteurs cumulés sur toutes les passes d'une image
+window.__r = renderer; window.__G = () => G; window.__scr = (x, y, z) => { camera.updateMatrixWorld(); return scr(new THREE.Vector3(x, y, z)); }; renderer.info.autoReset = false;   // compteurs cumulés sur toutes les passes d'une image
 const scene = new THREE.Scene(); window.__s = scene;
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 6000); scene.add(camera);
 camera.layers.enable(1);   // calque 1 = objets visibles mais absents des reflets de l'eau (nuages, écume, lignes de vent, étiquettes)
@@ -93,6 +94,7 @@ mk('cats', CATS.map(b => ({ ...b, v: BOATS.indexOf(b) })), 'boat', b => `<i clas
 mk('prop', [{ v: 'fixed', t: 'Fixe', d: 'Pleine efficacité en marche arrière, effet d\'hélice marqué.' }, { v: 'folding', t: 'Repliable', d: 'Marche arrière plus faible ; les pales mettent un instant à s\'ouvrir.' }], 'prop', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('rud', [{ v: 1, t: '1 safran', d: 'Dans le flux de l\'hélice : un coup de gaz fait tourner l\'arrière à l\'arrêt.' }, { v: 2, t: '2 safrans', d: 'De part et d\'autre de l\'hélice : pas de flux, peu d\'effet sans vitesse.' }], 'rud', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('ex', [{ v: 'A', t: 'Allée A — large', d: 'Allée ≈ 2 longueurs de bateau, places avec 1,4 m de jeu total. Pour débuter.' }, { v: 'B', t: 'Allée B — moyenne', d: 'Allée ≈ 1,5 longueur, places avec 1,0 m de jeu.' }, { v: 'C', t: 'Allée C — étroite', d: 'Allée ≈ 1,25 longueur, places avec 0,7 m de jeu. Pour experts.' }, { v: 'D', t: 'Allée D — en L', d: 'Couloir d\'entrée, puis un coude à 90° vers l\'est : places de chaque côté du bras, perpendiculaires aux autres. Pour experts.' }, { v: 'Q', t: 'Ponton visiteur', d: 'Accostage le long du ponton, sans place.' }, { v: 'K', t: 'Mouillage', d: 'Mouillez l\'ancre près de la falaise, parmi une dizaine de bateaux. Réglez la longueur de chaîne (O / L) et vérifiez que l\'ancre croche. Vent d\'est conseillé : la falaise y crée un rotor.' }, { v: 'M', t: 'Homme à la mer', d: 'Au large, devant le port : accélérez, un équipier tombe à l\'eau. Revenez le récupérer le long du bord, moteur au point mort.' }], 'ex', o => `<b>${o.t}</b><span>${o.d}</span>`);
+mk('moorrow', [{ v: 0, t: 'Sans amarres', d: 'Réussi dès que le bateau est bien placé.' }, { v: 1, t: 'Avec amarres', d: 'Une fois placé, frappez les 4 aussières sur les taquets et réglez-les.' }], 'moor', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('traffic', Object.entries(TRAFFIC_MODES).map(([k, t]) => ({ v: k, t: t.n, d: t.d })), 'traffic', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('tod', Object.entries(TOD).map(([k, t]) => ({ v: k, t: t.n, d: { matin: 'Lumière rasante et fraîche.', midi: 'Soleil haut, ombres courtes.', soir: 'Lumière dorée, ombres longues.', coucher: 'Ciel orangé, lampadaires allumés.', nuit: 'Clair de lune, feux de navigation, phares à éclats, projecteur de pont.' }[k] })), 'tod', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('q', [{ v: 'haut', t: 'Haute', d: 'Reflets nets, halo lumineux, 70 000 brins d\'herbe.' }, { v: 'eco', t: 'Économie', d: 'Pour un ordinateur moins puissant.' }], 'q', o => `<b>${o.t}</b><span>${o.d}</span>`);
@@ -139,7 +141,7 @@ function pickTarget(g, ex) {
 function disposeGame(g) {
   g.world.dispose(); scene.remove(g.boat, g.mobMesh); g.fenders.dispose(); g.mobMesh.userData.tag.material.map.dispose();
   if (g.shore) g.shore.tex.dispose();
-  trafficClear(g);
+  trafficClear(g); moorReset(g);
 }
 
 // Construit tout le monde : marina, bateaux amarrés, bateau du joueur. preview = décor derrière le menu.
@@ -185,7 +187,7 @@ function resetRun() {
   trafficClear(g); g.traffic = createTraffic(g.layout, g.preview || cfg.ex === 'K' ? 'none' : cfg.traffic, { seed: 1 + Math.floor(Math.random() * 1e6), player: playerOf(g) }); g.dyn.traffic = g.traffic.boats;
   g.mob = cfg.ex === 'M' ? createMob() : null; g.mobLast = '';
   $('anc').classList.toggle('hidden', cfg.ex !== 'K');
-  g.anc = null; g.fleet = null; g.s.ext = null;
+  g.anc = null; g.fleet = null; g.s.ext = null; g.s.exts = null; moorReset(g);
   if (cfg.ex === 'K') {   // mouillage : chaîne, bateaux au mouillage, vent déformé par la falaise
     g.anc = { a: createAnchor(), hold: 0, ok: false, done: false, msg: '' };
     g.fleet = createFleet(g.layout.anchorage, 1 + Math.floor(Math.random() * 1e6)); g.dyn.traffic = g.fleet.boats; stepFleet(g.fleet, g.layout.anchorage, (x, y) => windAt(g.wind, x, y), 0, 1e-3);
@@ -269,6 +271,75 @@ function ancHUD(g) {
 }
 ['apay', 'ahaul'].forEach(id => { const k = id === 'apay' ? 'pay' : 'haul', b = $(id);
   b.onpointerdown = e => { ancBtn[k] = true; b.setPointerCapture(e.pointerId); e.preventDefault(); }; b.onpointerup = b.onpointercancel = () => { ancBtn[k] = false; }; b.onmousedown = e => e.preventDefault(); });
+
+// ---------- amarres du joueur (souris) ----------
+const MO = { rope: null, cl: null, bm: [], drag0: null };
+function moorReset(g) {
+  if (MO.rope) { scene.remove(MO.rope, MO.cl); MO.rope.geometry.dispose(); MO.cl.geometry.dispose(); MO.rope = MO.cl = null; }
+  for (const o of MO.bm) o.parent && o.parent.remove(o); MO.bm = [];
+  $('moor').classList.add('hidden'); $('lgauge').classList.add('hidden'); g.mo = null;
+  if (!cfg.moor || g.preview || !g.target) return;
+  g.mo = { m: createMooring(), cleats: cleatsOf(g.target), phase: 'wait', sel: null, gauge: null, done: false, hold: 0 };
+  const SEG = 8, cyl = new THREE.CylinderGeometry(0.035, 0.035, 1, 5); cyl.translate(0, 0.5, 0);
+  MO.rope = new THREE.InstancedMesh(cyl, new THREE.MeshStandardMaterial({ color: 0xe9e2c8, roughness: 0.8 }), 4 * SEG); MO.rope.frustumCulled = false; MO.rope.count = 0; scene.add(MO.rope);
+  const cg = new THREE.CylinderGeometry(0.09, 0.11, 0.1, 10); cg.translate(0, 0.05, 0);
+  MO.cl = new THREE.InstancedMesh(cg, new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0x806010, roughness: 0.4 }), 24); MO.cl.frustumCulled = false; MO.cl.count = 0; scene.add(MO.cl);
+  const fb = g.model.userData.fb || 0.6;
+  LINES.forEach(l => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); m.position.set(l.lx * g.p.boat.loa, fb + 0.28, l.ly * g.p.boat.beam); m.userData.id = l.id; m.visible = false; g.tilt.add(m); MO.bm.push(m); });
+  $('mlines').innerHTML = LINES.map(l => `<div class="ml" data-id="${l.id}"><i></i><b>${l.n}</b><span></span></div>`).join('');
+  $('mlines').querySelectorAll('.ml').forEach(el => { el.onclick = () => { if (g.mo.phase === 'lines') moorSelect(el.dataset.id); }; });
+}
+const P3 = new THREE.Vector3();
+function scr(v) { const q = v.clone().applyMatrix4(camera.matrixWorldInverse), n = v.clone().project(camera); return { x: (n.x + 1) / 2 * innerWidth, y: (1 - n.y) / 2 * innerHeight, front: q.z < 0 }; }
+function lineEnds(g, ln) { const a = new THREE.Vector3(ln.lx * g.p.boat.loa, (g.model.userData.fb || 0.6) + 0.28, ln.ly * g.p.boat.beam); g.tilt.localToWorld(a); return a; }
+function moorSelect(id) { const mo = G.mo; mo.sel = mo.sel === id ? null : id; mo.gauge = null; $('lgauge').classList.add('hidden'); }
+function ropePts(g, ln) {
+  const a = lineEnds(g, ln), b = new THREE.Vector3(ln.cleat.x, 0.5, ln.cleat.y), d = a.distanceTo(b), slack = Math.max(0, ln.len - d), sag = Math.sqrt(0.375 * d * slack) + 0.02 * d, pts = [];
+  for (let i = 0; i <= 8; i++) { const t = i / 8, p = a.clone().lerp(b, t); p.y -= sag * 4 * t * (1 - t); pts.push(p); }
+  return pts;
+}
+function moorClick(x, y) {
+  const g = G; if (!g || !g.mo || g.mo.phase !== 'lines' || paused || showHelp) return; const mo = g.mo;
+  camera.updateMatrixWorld();
+  if (mo.sel) {   // un taquet pour l'amarre choisie
+    let best = null, bd = 34; for (const c of mo.cleats) { const p = scr(P3.set(c.x, 0.5, c.y)); if (!p.front) continue; const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = c; } }
+    if (best) { const ln = attach(mo.m, mo.sel, best, g.s, g.p); if (ln.d0 > 1.2 * g.p.boat.loa) say('Taquet un peu loin : choisissez-en un plus proche de l\'amarre.', false, 3); mo.sel = null; mo.gauge = ln.id; openGauge(ln, x, y); return; }
+    mo.sel = null; return;
+  }
+  let hit = null, hd = 14; for (const ln of mo.m.lines) { if (!ln.cleat) continue; for (const q of ropePts(g, ln)) { const p = scr(q); if (p.front && Math.hypot(p.x - x, p.y - y) < hd) { hd = Math.hypot(p.x - x, p.y - y); hit = ln; } } }
+  if (hit) { mo.gauge = hit.id; openGauge(hit, x, y); return; }
+  let bl = null, bdd = 26; for (const l of mo.m.lines) { const p = scr(lineEnds(g, l)); const d = Math.hypot(p.x - x, p.y - y); if (p.front && d < bdd) { bdd = d; bl = l; } }
+  if (bl) { moorSelect(bl.id); return; }
+  mo.gauge = null; $('lgauge').classList.add('hidden');
+}
+function openGauge(ln, x, y) {
+  const el = $('lgauge'); el.classList.remove('hidden'); $('lgname').textContent = ln.n; $('lgr').value = Math.round(ln.g * 100);
+  el.style.left = Math.max(8, Math.min(innerWidth - 214, x - 100)) + 'px'; el.style.top = Math.max(70, Math.min(innerHeight - 190, y + 16)) + 'px';
+}
+$('lgr').oninput = e => { const g = G; if (!g || !g.mo || !g.mo.gauge) return; setTension(g.mo.m.lines.find(l => l.id === g.mo.gauge), +e.target.value / 100); };
+$('lgdet').onclick = () => { const g = G; if (!g || !g.mo || !g.mo.gauge) return; detach(g.mo.m, g.mo.gauge); g.mo.gauge = null; $('lgauge').classList.add('hidden'); };
+$('lgauge').addEventListener('pointerdown', e => e.stopPropagation());
+$('c').addEventListener('pointerdown', e => { MO.drag0 = [e.clientX, e.clientY]; });
+$('c').addEventListener('pointerup', e => { if (MO.drag0 && Math.hypot(e.clientX - MO.drag0[0], e.clientY - MO.drag0[1]) < 5) moorClick(e.clientX, e.clientY); MO.drag0 = null; });
+function moorUI(dt) {
+  const g = G, mo = g.mo, m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), vs = new THREE.Vector3(), vm = new THREE.Vector3();
+  const active = mo.phase === 'lines';
+  MO.bm.forEach(b => { const ln = mo.m.lines.find(l => l.id === b.userData.id); b.visible = active; b.material.color.set(mo.sel === ln.id ? 0xffd166 : ln.cleat ? 0x35e08a : 0xffffff); b.scale.setScalar(mo.sel === ln.id ? 1.4 + 0.2 * Math.sin(T * 8) : 1); });
+  let n = 0;
+  if (active) for (const ln of mo.m.lines) { if (!ln.cleat) continue; const pts = ropePts(g, ln);
+    for (let i = 0; i < 8; i++) { const a = pts[i], b = pts[i + 1], d = vm.subVectors(b, a), len = d.length(); q4.setFromUnitVectors(up, d.normalize()); m4.compose(a, q4, vs.set(1, len, 1)); MO.rope.setMatrixAt(n++, m4); } }
+  MO.rope.count = n; MO.rope.instanceMatrix.needsUpdate = true;
+  let k = 0; if (active && mo.sel) for (const c of mo.cleats) { m4.compose(vm.set(c.x, 0.44, c.y), q4.identity(), vs.setScalar(1 + 0.18 * Math.sin(T * 6))); MO.cl.setMatrixAt(k++, m4); }
+  MO.cl.count = k; MO.cl.instanceMatrix.needsUpdate = true;
+  if (!active) return;
+  const jd = judge(mo.m, g.p); let hint = '';
+  $('mlines').querySelectorAll('.ml').forEach(el => { const ln = mo.m.lines.find(l => l.id === el.dataset.id); el.classList.toggle('att', !!ln.cleat); el.classList.toggle('sel', mo.sel === ln.id); el.querySelector('span').textContent = ln.cleat ? `${tensionPct(ln, g.p).toFixed(0)} %` : '—'; });
+  if (mo.sel) hint = 'Cliquez le taquet (point jaune) où frapper cette amarre.'; else if (jd.attached < 4) hint = 'Cliquez un point blanc sur le bateau (ou une ligne du panneau), puis un taquet du ponton.'; else hint = jd.ok ? '' : jd.hints[0] + ' — cliquez l\'amarre pour régler sa tension.';
+  $('mtext').textContent = mo.done ? '✅ Amarré dans les règles de l\'art.' : hint; $('mstat').textContent = mo.done ? 'terminé' : `${jd.attached}/4 frappées`;
+  mo.hold = jd.ok && Math.hypot(g.s.u, g.s.v) < 0.2 ? mo.hold + dt : 0;
+  if (!mo.done && mo.hold > 3) { mo.done = true; say('⚓ Amarré dans les règles de l\'art : 4 amarres frappées et réglées. [R] recommencer · [N] autre place', true); }
+  if (mo.gauge) { const ln = mo.m.lines.find(l => l.id === mo.gauge), tp = tensionPct(ln, g.p); $('lgbar').style.width = Math.min(100, tp) + '%'; $('lgbar').style.background = tp > 90 ? '#ff6a5a' : tp > 60 ? '#ffd166' : '#35e08a'; $('lgval').textContent = ln.g < 0.5 ? 'lâche' : ln.g > 0.96 ? 'trop tendue' : `tension ${tp.toFixed(0)} %`; }
+}
 
 // ---------- trafic : un modèle par bateau du trafic, recyclé quand le bateau disparaît ----------
 function playerOf(g) { const s = g.s, c = Math.cos(s.h), n = Math.sin(s.h); return { x: s.x, y: s.y, h: s.h, L: g.p.L, B: g.p.boat.beam, vx: s.u * c - s.v * n, vy: s.u * n + s.v * c }; }
@@ -376,7 +447,7 @@ addEventListener('keydown', e => {
   else if (k === 'v') setView(viewIdx + 1);
   else if (k === 't') topNorth = !topNorth;
   else if (k === 'r') { resetRun(); startBlink(); if (!G.mob) say('Nouvelle tentative — même place'); }
-  else if (k === 'n' && cfg.ex !== 'Q' && cfg.ex !== 'M' && cfg.ex !== 'K') { G.target = pickTarget(G, cfg.ex); G.world.setTarget(G.target); updateTargetHUD(); G.parked = false; $('msg').style.opacity = 0; }
+  else if (k === 'n' && cfg.ex !== 'Q' && cfg.ex !== 'M' && cfg.ex !== 'K') { G.target = pickTarget(G, cfg.ex); G.world.setTarget(G.target); updateTargetHUD(); G.parked = false; moorReset(G); $('msg').style.opacity = 0; }
   else if (k === 'm') sound.toggle();
   else if (k === 'h') setHelp(true);
   else if (k === 'f') showFenders($('fpanel').classList.contains('hidden'));
@@ -548,6 +619,7 @@ function frame() {
       if (run) stepSim(g.s, g.p, inp, windVector(windFor(g, g.s.x, g.s.y)), g.layout.obstacles, DT, g.dyn);
       if (run && g.mob) { const m = g.mob, e = stepMob(m, g.s, g.p, windVector(windAt(g.wind, m.phase === 'wait' ? g.s.x : m.x, m.phase === 'wait' ? g.s.y : m.y)), DT); if (e && e !== g.mobLast) mobEvent(e); g.mobLast = e; }
       stepDyn(g.dyn, g.wind, DT);
+      if (run && g.mo) g.s.exts = stepMooring(g.mo.m, g.s, g.p);
       if (run && g.anc) {
         const A = g.anc.a, an = g.layout.anchorage; stepAnchor(A, g.s, g.p, an, DT, ancCtl());
         g.s.ext = A.down ? { fx: A.fx, fy: A.fy, lx: g.p.L * 0.48 } : null;
@@ -564,11 +636,13 @@ function frame() {
     if (sea && g.limT === 0 && g.s.y > 150 && Math.min(g.s.x - sea.x0, sea.x1 - g.s.x, sea.y1 - g.s.y) < 60 + (g.s.u * g.s.u + g.s.v * g.s.v) / (2 * LIM_DECEL)) { say('Limite de la zone de navigation — faites demi-tour'); g.limT = 8; }
     const st = g.st, sp = Math.hypot(g.s.u, g.s.v);
     if (st && st.inside && sp < 0.15 && Math.abs(g.s.r) < 0.02) g.parkT += dt; else g.parkT = 0;
-    if (g.parkT > 2.5 && !g.parked) { g.parked = true; const lat = st.lat !== undefined ? `décalage ${(Math.abs(st.lat) * 100).toFixed(0)} cm` : `à ${(Math.abs(st.off) * 100).toFixed(0)} cm du ponton`; say(`⚓ Bien amarré ! ${lat}, angle ${st.angDeg.toFixed(0)}°, ${g.s.hits} choc(s). [R] recommencer · [N] autre place`, true); }
+    if (g.parkT > 2.5 && !g.parked && g.mo) { g.parked = true; g.mo.phase = 'lines'; $('moor').classList.remove('hidden'); say('Bien placé ! Frappez maintenant les 4 amarres : cliquez une amarre sur le bateau, puis un taquet du ponton.', true); }
+    else if (g.parkT > 2.5 && !g.parked) { g.parked = true; const lat = st.lat !== undefined ? `décalage ${(Math.abs(st.lat) * 100).toFixed(0)} cm` : `à ${(Math.abs(st.off) * 100).toFixed(0)} cm du ponton`; say(`⚓ Bien amarré ! ${lat}, angle ${st.angDeg.toFixed(0)}°, ${g.s.hits} choc(s). [R] recommencer · [N] autre place`, true); }
     if (msgT < 90000) { msgT -= dt; if (msgT < 0) $('msg').style.opacity = 0; }
     updateTargetHUD(); hud(windFor(g, g.s.x, g.s.y)); if (g.anc) ancHUD(g);
     sound.update(g.s, g.wind, dt, g.p);
   }
+  if (g.mo && run) moorUI(dt);
   syncScene(dt, run);
   updateMarker();
   renderer.info.reset(); ENV.post.render(dt);
