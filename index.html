@@ -54,6 +54,12 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #finfo{font-size:11px;opacity:.8;min-height:15px;text-align:center}
 .opt.dis{opacity:.35;pointer-events:none}
 #msg{left:50%;top:70px;transform:translateX(-50%);font-size:18px;font-weight:600;text-align:center;padding:10px 20px!important;transition:opacity .4s;opacity:0}
+/* pastille de la cible : à sa place si visible, sinon au bord de l'écran avec une flèche */
+#tmark{position:absolute;left:0;top:0;--tm:#5ff0a8}
+#tmark .tm-chip{position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:flex;align-items:center;gap:7px;padding:5px 11px 5px 9px;border-radius:999px;background:rgba(16,34,52,.82);border:2px solid var(--tm);color:#fff;font-size:13px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#tmark .tm-chip b{font-size:14px}#tmark .tm-ar{color:var(--tm);font-size:16px;line-height:1;display:inline-block}
+#tmark.on .tm-chip{transform:translate(-50%,calc(-100% - 11px))}#tmark.on .tm-ar{display:none}
+#tmark .tm-pin{position:absolute;left:-8px;top:-11px;border:8px solid transparent;border-top:10px solid var(--tm);border-bottom:0;display:none}#tmark.on .tm-pin{display:block}
 /* aide (H) : fenêtre centrée, la partie est en pause */
 #helpov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,20,32,.55);pointer-events:auto;z-index:4;padding:12px}
 #help{width:min(920px,96vw);max-height:92vh;overflow:auto;padding:16px 22px;font-size:13.5px;line-height:1.5;background:rgba(16,34,52,.92)}
@@ -90,6 +96,7 @@ kbd{background:rgba(255,255,255,.2);border-radius:5px;padding:1px 6px;font-size:
 <body>
 <canvas id="c"></canvas>
 <div id="hud" class="hidden">
+  <div id="tmark" class="hidden"><div class="tm-chip"><span class="tm-ar">➤</span><b id="tmname"></b><span id="tmdist"></span></div><i class="tm-pin"></i></div>
   <div id="top-l" class="p glass"><div class="lab" id="tgtName">Place cible</div><div style="font-size:22px;font-weight:700" id="tgtLabel">—</div>
     <div style="font-size:13px;opacity:.85;margin-top:4px" id="tgtInfo"></div></div>
   <div id="top-r" class="p glass"><div><div id="viewName" class="vn"></div>

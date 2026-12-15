@@ -20,6 +20,7 @@ import { Sound } from './audio.js';
 import { createMob, stepMob, mobBearing, MOB } from './physics/mob.js';
 import { boatKind, helpHtml, menuHint } from './help.js';
 import { createThumbs } from './render/thumbs.js';
+import { placeMarker, fmtDist } from './marker.js';
 
 const $ = id => document.getElementById(id);
 const cfg = { boat: 2, prop: 'fixed', rud: 1, wdir: 200, wkn: 12, gust: 35, shift: 10, ex: 'B', tod: 'soir', q: 'haut' };
@@ -443,7 +444,25 @@ function frame() {
     sound.update(g.s, g.wind, dt, g.p);
   }
   syncScene(dt, run);
+  updateMarker();
   renderer.info.reset(); ENV.post.render(dt);
+}
+
+// pastille de la cible (place, ponton ou personne à l'eau) : nom et distance, collée au bord avec une flèche si hors champ
+const MK = new THREE.Vector3();
+function updateMarker() {
+  const el = $('tmark'); let P = null, name = '', col = '#5ff0a8';
+  if (G && !G.preview && !paused) {
+    if (G.mob) { const m = G.mob; if (m.phase === 'water') { P = MK.set(m.x, 1.2, m.y); name = 'MOB'; col = '#ff8a3d'; } }
+    else if (G.target && !G.parked) { const tp = G.world.targetPoint(); if (tp) { P = MK.copy(tp); name = G.target.alongside ? 'Ponton' : G.target.label; } }
+  }
+  if (!P) { el.classList.add('hidden'); return; }
+  camera.updateMatrixWorld(); const d = camera.position.distanceTo(P), q = P.clone().applyMatrix4(camera.matrixWorldInverse), front = q.z < 0;
+  const n = P.clone().project(camera), W = innerWidth, H = innerHeight, r = placeMarker((n.x + 1) / 2 * W, (1 - n.y) / 2 * H, front, W, H);
+  el.classList.remove('hidden'); el.classList.toggle('on', r.on); el.style.setProperty('--tm', col);
+  el.style.transform = `translate(${r.x.toFixed(1)}px,${r.y.toFixed(1)}px)`;
+  el.style.opacity = r.on ? Math.min(1, Math.max(0, (d - 15) / 15)) : 1;   // de près, le contour au sol suffit
+  $('tmname').textContent = name; $('tmdist').textContent = fmtDist(d); $('tmark').querySelector('.tm-ar').style.transform = `rotate(${r.ang.toFixed(0)}deg)`;
 }
 
 // ---------- homme à la mer ----------

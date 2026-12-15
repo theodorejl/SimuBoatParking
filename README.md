@@ -72,6 +72,12 @@ Les vues :
 - Sur le yacht : les deux manettes, et le propulseur (touches W / X).
 - Sur un écran étroit, le bandeau central se décale vers la gauche pour ne jamais passer sous les commandes.
 
+## Repérer la place de loin
+
+- **Pastille à l'écran** : nom de la cible (place, « Ponton », ou « MOB » en orange) et distance, au-dessus de la cible quand elle est visible. Hors champ ou derrière la caméra, la pastille se colle au bord de l'écran avec une flèche vers la cible (les coins restent libres pour les panneaux). De près (moins de 15 à 30 m) elle s'efface : le contour au sol suffit.
+- **Faisceau vert vertical** de 80 m sur la place, sans brouillard, qui s'élargit avec la distance et disparaît de près pour ne pas gêner la manœuvre.
+- **Contour au sol** dont l'épaisseur grandit avec la distance (jusqu'à 7 fois), avec un remplissage vert léger. Le losange flottant grossit aussi.
+
 ## Pare-battages (touche F)
 
 - Chaque bateau en a **8**.
@@ -205,7 +211,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 204 vérifications. Elles portent sur :
+`npm test` lance 214 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
 - navigation au large : plein gaz dans 16 directions sans sortir de la zone, limite sans choc, cap et roche solides, sortie par le chenal ;
@@ -214,6 +220,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 - yacht : vitesse (29 nœuds), passage de la bosse, ralenti sur un ou deux moteurs, pivot, propulseur W / X sans coupure, place au ponton visiteur ;
 - homme à la mer : chute après 5 s de marche avant (voilier, semi-rigide, catamaran, yacht), dérive au vent, récupération le long du bord au point mort, échecs hélice et coque ;
 - aide (H) : table des touches sans doublon et identique aux touches lues par le jeu, règles par exercice liées aux constantes de l'exercice homme à la mer ;
+- pastille de la cible : placement à l'écran, bord, derrière la caméra, coins libres ;
 - pare-battages : pas de choc compté, coque tenue écartée du ponton, mauvais bord, 4 + 4 à l'activation ;
 - effet d'hélice ;
 - 1 safran contre 2 ;
@@ -235,6 +242,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 | `src/physics/dynamics.js` | Monde dynamique |
 | `src/physics/mob.js` | Exercice homme à la mer |
 | `src/render/thumbs.js` | Vignettes des bateaux du menu (rendu hors écran des modèles 3D) |
+| `src/marker.js` | Placement de la pastille de la cible à l'écran |
 | `src/help.js` | Aide en jeu (H) : touches par type de bateau et règles par exercice |
 | `src/world/layout.js` | Plan du port (places dimensionnées selon le bateau choisi) et zone de navigation au large |
 | `src/world/scene.js` | Décor |

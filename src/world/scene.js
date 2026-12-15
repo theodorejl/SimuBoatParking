@@ -417,7 +417,15 @@ export function buildWorld(scene, L, opts) {
   let marker = null, tgtGroup = null;
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x5ff0a8, transparent: true, opacity: 0.85, depthWrite: false });
   const diaMat = new THREE.MeshStandardMaterial({ color: 0x5ff0a8, emissive: 0x2fd07a, emissiveIntensity: 1.2 });
-  const outline = (x, z, len, wid) => { const g = new THREE.Group(); for (const [w, d, ox, oz] of [[len, 0.12, 0, -wid / 2], [len, 0.12, 0, wid / 2], [0.12, wid, -len / 2, 0], [0.12, wid, len / 2, 0]]) { const mm = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), ringMat); mm.position.set(ox, 0, oz); g.add(mm); } g.position.set(x, 0.06, z); return g; };
+  const outline = (x, z, len, wid) => { const g = new THREE.Group(); for (const [w, d, ox, oz] of [[len, 0.12, 0, -wid / 2], [len, 0.12, 0, wid / 2], [0.12, wid, -len / 2, 0], [0.12, wid, len / 2, 0]]) { const mm = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), ringMat); mm.position.set(ox, 0, oz); mm.userData.th = w > d ? 'z' : 'x'; g.add(mm); } g.position.set(x, 0.06, z); return g; };
+  // faisceau vertical, visible de loin : sans brouillard, plus large avec la distance, s'efface de près pour ne pas gêner la manœuvre
+  const beamGeo = new THREE.CylinderGeometry(1, 1, 80, 20, 1, true); beamGeo.translate(0, 40, 0);
+  const beamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
+    uniforms: { uFade: { value: 1 }, uCol: { value: new THREE.Color(0x5ff0a8) } },
+    vertexShader: 'varying float vH; varying float vE; void main(){ vH = uv.y; vec4 mv = modelViewMatrix*vec4(position,1.); vec3 n = normalize(normalMatrix*vec3(position.x,0.,position.z)); vE = abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix*mv; }',
+    fragmentShader: 'uniform float uFade; uniform vec3 uCol; varying float vH; varying float vE; void main(){ float a = pow(1.-vH, 1.3)*(0.25+0.75*vE)*uFade; gl_FragColor = vec4(uCol, a); }' });
+  const beam = new THREE.Mesh(beamGeo, beamMat); beam.frustumCulled = false; beam.renderOrder = 3;
+  const fillMat = new THREE.MeshBasicMaterial({ color: 0x5ff0a8, transparent: true, opacity: 0.16, depthWrite: false });
   function setTarget(tg) {
     if (tgtGroup) { root.remove(tgtGroup); tgtGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); } }); }
     tgtGroup = new THREE.Group(); root.add(tgtGroup); marker = null;
@@ -426,6 +434,11 @@ export function buildWorld(scene, L, opts) {
     marker = new THREE.Group(); const dia = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), diaMat);
     if (tg.alongside) { const w = tg.wid + 0.2; marker.add(outline(tg.x, (tg.face ?? 138) - w / 2 - 0.1, tg.len + 1, w)); dia.position.set(tg.x, 4, 139.2); }
     else { marker.add(outline(tg.xs + tg.dir * tg.fl / 2, tg.yc, tg.fl, tg.clear)); dia.position.set(tg.tipX + tg.dir * 0.5, 4, tg.yc); }
+    const ring = marker.children[0], cx = ring.position.x, cz = ring.position.z;
+    const rb = ring.children.map(m => m.geometry.parameters), fl = rb[0].width, fw = rb[2].depth;   // longueur et largeur du contour
+    const fill = new THREE.Mesh(new THREE.PlaneGeometry(fl, fw), fillMat); fill.rotation.x = -Math.PI / 2; fill.position.set(cx, 0.055, cz); marker.add(fill);
+    beam.position.set(cx, 0.1, cz); marker.add(beam);
+    marker.userData.lines = ring.children; marker.userData.ctr = new THREE.Vector3(cx, 3, cz);
     marker.add(dia); marker.userData.dia = dia; tgtGroup.add(marker);
     tgtGroup.traverse(o => o.layers.set(1));
   }
@@ -433,7 +446,7 @@ export function buildWorld(scene, L, opts) {
 
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), va = new THREE.Vector3(), vb = new THREE.Vector3(), vd = new THREE.Vector3(), vm = new THREE.Vector3(), vsc = new THREE.Vector3(), pp = new THREE.Vector3(), prev = new THREE.Vector3();
   return {
-    root, U, setTarget,
+    root, U, setTarget, targetPoint: () => marker && marker.userData.ctr,
     update(c) { // c: { t, wind, dyn, moorFloats, buoyBob, focus, light }
       const w = c.wind, th = w.cfg.fromDeg * Math.PI / 180, tx = -Math.sin(th), ty = Math.cos(th);
       U.uT.value = c.t; U.uWindT.value.set(tx, ty); U.uAdv.value = w.t * w.cfg.kn * 0.514444 * 0.7; U.uGustAmp.value = w.cfg.gustPct / 100;
@@ -462,7 +475,11 @@ export function buildWorld(scene, L, opts) {
       c.dyn.buoys.forEach((q, i) => { const m = buoyMeshes[i]; m.position.set(q.x, c.buoyBob(q.x, q.y) - 0.15, q.y);
         m.rotation.set(Math.sin(c.t * 1.3 + i) * 0.06 + q.vy * 0.25 + (q.hitT > 0 ? Math.sin(q.hitT * 14) * 0.15 * q.hitT : 0), 0, Math.cos(c.t * 1.1 + i) * 0.06 - q.vx * 0.25); });
       if (c.cam && tgtGroup) for (const o of tgtGroup.children) if (o.isSprite) o.visible = o.position.distanceTo(c.cam) > 9;
-      if (marker) { const dia = marker.userData.dia; dia.rotation.y = c.t * 1.5; dia.position.y = 4 + Math.sin(c.t * 2) * 0.25; }
+      if (marker) { const dia = marker.userData.dia; dia.rotation.y = c.t * 1.5; dia.position.y = 4 + Math.sin(c.t * 2) * 0.25;
+        if (c.cam) { const d = c.cam.distanceTo(marker.userData.ctr), k = THREE.MathUtils.clamp(d / 28, 1, 7), kb = THREE.MathUtils.clamp(d / 55, 0.5, 8);
+          for (const ln of marker.userData.lines) ln.scale[ln.userData.th] = k;   // contour : épaisseur ~ constante à l'écran
+          beam.scale.set(kb, 1, kb); beamMat.uniforms.uFade.value = THREE.MathUtils.smoothstep(d, 16, 60);
+          dia.scale.setScalar(THREE.MathUtils.clamp(d / 25, 1, 6)); } }
       for (const f of flashers) { const tt = ((c.t + f.ph) % f.per + f.per) % f.per; f.mat.emissiveIntensity = f.pat.some(([a, d]) => tt >= a && tt < a + d) ? f.on : f.off; }
       if (flashers.beams) flashers.beams.rotation.y = -c.t * Math.PI * 2 / 10;
     },
