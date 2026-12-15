@@ -6,65 +6,68 @@
 <title>Bateaux spéciaux — Simu Bateau</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ctext y=%2726%27 font-size=%2726%27%3E☀️%3C/text%3E%3C/svg%3E" />
 </head>
-<body>
+<body class="solar">
 <canvas id="c"></canvas>
 
 <div id="pmenu">
-  <div class="card">
+  <div class="card glass">
     <a class="back" href="./index.html">← Accueil</a>
     <h1>Bateaux spéciaux</h1>
-    <p class="lead">Des bateaux hors du commun, chacun avec son défi. Pour commencer : le catamaran solaire. Faites un parcours en dépensant le moins d'énergie possible, au rythme des nuages noirs.</p>
+    <p class="lead">Pour commencer, le catamaran solaire. Bouclez le parcours dans le délai en tirant le moins possible sur la batterie : choisissez quand rester lent au soleil et quand déjauger, et contournez l'ombre des nuages.</p>
     <h2>Bateau</h2>
-    <div class="row" id="boats"></div>
-    <h2>Parcours <span class="note">— six bouées à contourner dans l'ordre</span></h2>
-    <div class="row" id="courses"></div>
-    <h2>Conditions</h2>
-    <div class="row" id="tods"></div>
-    <div class="row" id="cloudsOpt" style="margin-top:8px"></div>
+    <div class="opts" id="boats"></div>
+    <h2>Parcours</h2>
+    <div class="opts" id="courses"></div>
+    <h2>Soleil et nuages</h2>
+    <div class="opts three" id="tods"></div>
+    <div class="opts three" id="cloudsOpt" style="margin-top:8px"></div>
     <div class="sliders">
-      <label>Force du vent<input type="range" id="skn" min="0" max="25" value="8"><b id="sknv"></b></label>
-      <label>Hauteur des vagues<input type="range" id="swave" min="0" max="150" step="5" value="20"><b id="swavev"></b></label>
-      <label>Charge initiale de la batterie<input type="range" id="ssoc" min="2" max="23" step="0.5" value="6"><b id="ssocv"></b></label>
-      <label>Direction du vent<input type="range" id="sdir" min="0" max="359" value="200"><b id="sdirv"></b></label>
+      <label><span>Charge de la batterie au départ</span><input type="range" id="ssoc" min="2" max="23" step="0.5" value="6"><b id="ssocv"></b></label>
+      <label><span>Force du vent</span><input type="range" id="skn" min="0" max="25" value="8"><b id="sknv"></b></label>
+      <label><span>Direction du vent</span><input type="range" id="sdir" min="0" max="359" value="200"><b id="sdirv"></b></label>
+      <label><span>Hauteur des vagues</span><input type="range" id="swave" min="0" max="150" step="5" value="20"><b id="swavev"></b></label>
     </div>
-    <div class="actions"><button class="go" id="sgo">Appareiller</button><button class="go sec hidden" id="sresume">Reprendre</button></div>
-    <p class="mini">Les caractéristiques viennent du SeaZen SRE23 (7,5 m, 1,6 kWp, batterie jusqu'à 23 kWh). Les foils et les 2 × 20 kW pour atteindre 20 nœuds sont une extrapolation du jeu : voir l'aide (H).</p>
+    <div class="actions"><button class="btn go" id="sgo">Appareiller</button><button class="btn" id="sresume" hidden>Reprendre</button></div>
+    <p class="mini">D'après le SeaZen SRE 23 « Powercat » : 7,5 m, 1,6 kWp de panneaux, batterie de 23 kWh. Les deux hors-bord de 25 kW qui le font déjauger et tenir 20 nœuds sont une hypothèse du jeu (aide, touche H).</p>
   </div>
 </div>
 
-<div id="hud" class="hidden">
-  <div id="mission" class="glass"></div>
-  <div id="topbar" class="glass"><div id="viewName"></div><div class="keys"><kbd>↑</kbd><kbd>↓</kbd> gaz · <kbd>←</kbd><kbd>→</kbd> barre · <kbd>F</kbd> foils · <kbd>X</kbd> gaz 0 · <kbd>1</kbd>-<kbd>4</kbd> vues · <kbd>T</kbd> temps ×<span id="warp">1</span> · <kbd>H</kbd> aide · <kbd>M</kbd> menu</div></div>
-  <div id="smsg" class="glass"></div>
-  <div id="warn" class="glass hidden"></div>
-  <div id="energy" class="glass">
-    <div class="dtitle">Énergie</div>
-    <div class="bat"><div class="batbar"><u id="batFill"></u><i id="batMark"></i></div><div class="batnum"><b id="batKwh">0</b> kWh <span id="batPct"></span></div></div>
-    <div class="flows">
-      <div class="fl sol"><span>☀ Solaire</span><b id="fSol">0.0</b><small>kW</small></div>
-      <div class="fl mot"><span>⚙ Moteurs</span><b id="fMot">0.0</b><small>kW</small></div>
-      <div class="fl hot"><span>⌂ Bord</span><b id="fHot">0.3</b><small>kW</small></div>
-      <div class="fl net"><span>Batterie</span><b id="fNet">0.0</b><small>kW</small></div>
+<div id="hud" hidden>
+  <section id="run" class="glass" aria-label="Parcours"></section>
+
+  <section id="tools" class="glass" aria-label="Outils">
+    <div class="tbtns">
+      <button data-k="p" title="Pause (P ou Espace)"><b>P</b>Pause</button>
+      <button data-k="v" title="Changer de vue (V, ou 1 à 4)"><b>V</b>Vue</button>
+      <button data-k="t" title="Accélérer le temps (T)"><b>T</b><span id="warp">×1</span></button>
+      <button data-k="r" title="Recommencer (R)"><b>R</b>Rejouer</button>
+      <button data-k="h" title="Aide (H)"><b>H</b>Aide</button>
+      <button data-k="m" title="Menu (M ou Échap)"><b>M</b>Menu</button>
     </div>
-    <div class="rows">
-      <div><span>Conso</span><b id="dWhnm">—</b></div><div><span>Autonomie</span><b id="dAuto">—</b></div>
-      <div><span>Portée</span><b id="dRange">—</b></div><div><span>Cloud</span><b id="dCloud">☀ 100 %</b></div>
-      <div><span>Poussée</span><b id="dThrust">0</b></div><div><span>Résist.</span><b id="dRes">0</b></div>
-      <div><span>Foils</span><b id="dFoil">—</b></div><div><span>Fn</span><b id="dFn">0</b></div>
-    </div>
-    <canvas id="cGraph" width="336" height="110"></canvas>
-    <div class="legend"><i style="background:#ff8a5c"></i>moteurs <i style="background:#ffd166"></i>solaire <i style="background:#5ee3d0"></i>batterie %</div>
-  </div>
-  <div id="speedo" class="glass">
-    <div class="spd"><b id="dSog">0.0</b><span>nœuds</span></div>
-    <div class="thr"><label>GAZ <b id="thrV">0 %</b></label><input type="range" id="thr" min="-25" max="100" value="0" orient="horizontal"></div>
-    <button id="foilBtn" class="foilb">Foils rentrés</button>
-    <div class="dtitle" style="margin:6px 0 0">Cap <b id="dHdg">0°</b> · Barre <b id="dRud">0°</b></div>
-  </div>
-  <div id="miniw" class="glass"><canvas id="cMini" width="190" height="190"></canvas></div>
-  <div id="tipbox" class="glass hidden"></div>
-  <div id="result" class="hidden"><div class="card glass"></div></div>
-  <div id="helpov" class="hidden"><div id="help" class="glass"></div></div>
+    <canvas id="cMini" width="316" height="232"></canvas>
+  </section>
+
+  <section id="speed" class="glass" aria-label="Vitesse et commandes">
+    <div class="big"><span><b id="dSog">0,0</b> <span>nd</span></span><span id="dRegime" class="chip">À l'arrêt</span></div>
+    <div class="ctl" title="↑ ↓ (X : point mort), ou cliquer-glisser"><span>Gaz</span><div class="bar thrbar" id="thrBar"><i id="thrFill"></i><s></s></div><b id="dThr">0 %</b></div>
+    <div class="sub"><span>Moteurs <b id="dKw">0,0 kW</b></span><span><span class="wide">Poussée </span><b id="dThrust">0 N</b></span></div>
+    <div class="ctl" title="E relève, D rentre ; la plage verte est le meilleur trim à cette vitesse"><span>Trim</span><div class="bar trimbar" id="trimBar"><em id="trimBand"></em><s></s><u id="trimMark"></u></div><b id="dTrim">0°</b></div>
+    <div class="sub"><span>Assiette <b id="dTau">0,4°</b></span><span>Cap <b id="dHdg">000°</b></span></div>
+  </section>
+
+  <section id="energy" class="glass" aria-label="Énergie">
+    <div class="khead"><span>Coût d'un mille</span><em id="dWhnm">—</em></div>
+    <canvas id="cCurve" width="512" height="244"></canvas>
+    <div class="legend"><span class="lg-need" id="lgNeed"></span><span class="lg-eco" id="lgEco"></span><span class="lg-you">vous</span></div>
+    <div class="batrow"><div class="bat" title="Batterie (trait rouge : 10 %, le système de gestion bride les moteurs)"><i id="batFill"></i><s></s></div><b id="batKwh">0 kWh</b></div>
+    <div class="flows"><span class="sun">soleil<b id="fSol">0</b></span><span class="mot">moteurs<b id="fMot">0</b></span><span class="hot">bord<b id="fHot">0</b></span><span class="net">batterie<b id="fNet">0</b></span></div>
+    <div id="dAuto">—</div>
+  </section>
+
+  <div id="msgs"><div id="cwarn" class="glass warn cloud" hidden></div><div id="toasts"></div></div>
+  <div id="pausePop" class="glass pop" hidden>Pause — <kbd>P</kbd> pour reprendre</div>
+  <div id="result" hidden><div class="card glass"></div></div>
+  <div id="helpov" hidden><div id="help" class="glass"></div></div>
 </div>
 </body>
 <script type="module" src="/src/special/main.js"></script>

@@ -1,4 +1,4 @@
-// Socle de rendu commun aux pages de bateaux spéciaux (hors catamaran solaire, qui a son propre code) :
+// Socle de rendu commun aux pages de bateaux spéciaux (catamaran solaire, kiteboat) :
 // renderer, scène, caméra, ciel, eau, post-traitement, mousse.
 import * as THREE from 'three';
 import { createSky } from '../render/sky.js';

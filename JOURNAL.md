@@ -106,7 +106,9 @@ Demande : un mode « bateaux spéciaux » avec (1) le catamaran solaire SeaZen (
 
 **Décisions prises avec l'utilisateur** (questions posées une fois) : livraison **un bateau à la fois** (1 solaire, 2 kiteboat, 3 trimaran, 4 IMOCA), sur une **nouvelle page** `speciaux.html` avec sa propre carte d'océan sans fin. Le mode port et le mode voile restent inchangés.
 
-### 6.1 Étape 1 — catamaran solaire (livrée)
+### 6.1 Étape 1 — catamaran solaire (livrée, puis refaite à l'étape 31 : voir §8.3)
+> Cette première version (foils, 2 × 20 kW) a été jugée « pas intuitive, pas réaliste » ; elle est remplacée. Le texte ci-dessous décrit ce qui existait au commit 26.
+
 **Sources.** [SeaZen](https://seazen.fr/fr/constructeur-bateau-solaire/) (page gamme SRE23) : 7,5 × 2,5 m, 1,8 t en charge, tirant d'eau 0,5 m, 1,6 kWp, batterie 5 à 23 kWh, moteur 3 à 20 kW, vitesse de coque 7 nd, croisière 2–12 nd ; version Powercat « 20 kW, dépassez les 12 nœuds ». **Le site ne donne ni surface de panneaux, ni autonomie, ni foils, ni vitesse maximale** : ce sont des hypothèses de ma part.
 
 **Hypothèses, à lire comme telles :**
@@ -324,3 +326,111 @@ L'aile vole 95 à 99 % du temps, avec presque aucune casse. Ordres de grandeur r
 - Leçons 1, 7 et 8 (barre, virement, empannage) : non passées par l'élève automatique.
 - En vue de poursuite, au près, on voit les voiles presque par la tranche, car la caméra est côté au vent, derrière. La vue « Travers, côté au vent » (V) les montre de face.
 - La consommation (tokens, CO₂) de cette étape n'a pas été recalculée.
+
+### 8.3 Étape 31 — catamaran solaire refait : il déjauge sur ses coques, sans foils
+
+**Ce qui n'allait pas** (captures de l'ancienne version) :
+- **Les foils étaient une invention.** Ni SeaZen ni la demande n'en parlent. La demande de départ dit : « mets-lui un moteur qui permet de déjauger et d'aller à 20 nœuds ». Déjauger, c'est sortir la coque de sa vague et la faire glisser. C'est la même erreur que pour le SP80.
+- **Physique incohérente.** La portance des foils plafonnait à 92 % du poids, donc les coques ne sortaient jamais de l'eau alors que l'écran affichait « déjaugé ». L'assiette ne bougeait pas.
+- **Écran.** Un panneau d'énergie sombre et chargé de chiffres occupait un tiers de l'écran, et le bateau paraissait petit.
+
+**Sources :**
+- [SeaZen](https://seazen.fr/fr/constructeur-bateau-solaire/), gamme SRE 23 (déjà citée au §6.1) : 7,5 × 2,5 m, ≈ 1,8 t, 1,6 kWp, batterie 5 à 23 kWh, moteur 3 à 20 kW, vitesse de coque 7 nd.
+- Fiches NauticExpo de la version « Powercat » : [SRE 23 Powercat](https://www.nauticexpo.com/prod/seazen/product-4596939-618310.html) et [documentation SRE Line](https://pdf.nauticexpo.com/pdf/seazen/sre-line-documentation/4596939-137396.html). D'après les extraits du moteur de recherche, c'est une console centrale avec un hors-bord électrique ePropulsion de 20 kW, à trim et direction électriques. **Non vérifié** : les deux pages refusent la lecture automatique (erreur 403).
+- [ePropulsion, série X](https://www.epropulsion.com/outboards/x-series/) : X20 de 20 kW, rendement de chaîne de traction annoncé ≈ 88 %. Chiffre lu dans les extraits de recherche (pages de revendeurs), pas sur la fiche elle-même.
+- Méthode de Savitsky (« Hydrodynamic Design of Planing Hulls », *Marine Technology*, 1964) : méthode classique de calcul des coques planantes.
+- J'avais aussi relevé les chiffres du Candela C-8, un bateau électrique à foils, pour caler des foils. Ils n'ont plus servi une fois les foils retirés.
+
+**Hypothèses du jeu, à lire comme telles :**
+- **Deux hors-bord de 25 kW (50 kW).** Avec 40 kW (2 × 20 kW), le calcul plafonne à 18,4 nd. Il en faut environ 47 pour tenir 20 nd. J'ai donc donné au bateau la puissance qu'il faut pour 20 nd, plutôt que de tricher sur la traînée.
+- **Coque et masse.** 1,9 t. Coques planantes de 0,85 m au bouchain, avec un V de 15°. Centre de gravité à 2,7 m du tableau.
+- **Hélices.** Deux disques de 0,33 m, calculés par la quantité de mouvement. Rendement de pales de 0,52 à basse vitesse (une hélice de planing tourne alors loin de son point de fonctionnement), qui monte à 0,72 en route. À ça s'ajoutent un rendement moteur et variateur de 0,90 et 0,15 kW de pertes fixes par moteur. À l'arrêt, l'hélice n'absorbe que 78 % de la puissance (limite de couple).
+- **Batterie.** Sous 10 % de charge, les moteurs sont bridés à 8 kW (6 kW avant). Sous 3 %, il ne reste que les panneaux.
+- **Panneaux.** Inchangés : 1,6 kWp à plat, 82 % de rendement global, 1,1 kW à midi. Sous un nuage noir, 14 % de la production.
+
+**Physique** (`src/physics/solar.js`) :
+- **Régime archimédien.** Frottement ITTC-57 (facteur de forme 1,22) plus une résistance de vague, qui fait une bosse vers Froude 0,6 (14 % du poids). Sur cette bosse, l'étrave se cabre jusqu'à 6° et l'arrière s'enfonce de 10 cm.
+- **Régime planant.** Méthode de Savitsky, coque par coque. Elle donne la portance, le centre de poussée, l'assiette naturelle et la longueur mouillée. Le passage d'un régime à l'autre se fait progressivement, entre Froude volumique 1,4 et 2,4 (≈ 9,5 à 16 nd). Une fois déjaugée, la coque se soulève de 16 cm et l'assiette retombe vers 3,3°.
+- **Trim des moteurs.** Il va de −4° à +6°, et chaque degré de trim décale l'assiette de 0,55°. Trim rentré, l'étrave se cabre moins sur la bosse : −12 % de puissance à 10 nd. Trop rentré à grande vitesse, l'étrave laboure. La plage verte de l'instrument donne le meilleur trim, calculé à chaque vitesse.
+- **Manette.** Elle règle le régime des hélices, et la puissance suit à peu près son cube (loi d'hélice). À l'origine, toute l'allure économique tenait entre 2 et 15 % de la manette, impossible à doser au clavier. Désormais, 5 nd demandent 37 % de manette et la bosse 84 %. Un appui bref donne un cran de 2 % ; un appui maintenu avance de 40 % par seconde.
+- **Résistance stockée en table.** Elle est calculée au chargement, par vitesse et par trim, puis interpolée. L'écart avec le calcul direct est de 0,13 %.
+- **Direction.** Les hors-bord pivotent de ±30°. C'est la poussée orientée qui fait tourner, plus un peu la portance des embases : sans gaz, la barre n'agit presque pas. Rayon de giration : 36 m à 5 nd, 44 m déjaugé à 18,5 nd.
+
+| Vitesse | Régime | Résistance (% du poids) | Assiette | Puissance électrique | Manette | Wh par mille (sans soleil) |
+|---|---|---|---|---|---|---|
+| 3 nd | archimédien | 0,6 % | 0,4° | 0,7 kW | 24 % | 331 |
+| 4 nd | archimédien | 0,9 % | 0,4° | 1,0 kW | 27 % | 328 |
+| 5 nd | archimédien | 2,1 % | 0,7° | 2,6 kW | 37 % | 578 |
+| 6 nd | vitesse de coque | 4,6 % | 1,7° | 6,4 kW | 50 % | 1113 |
+| 8 nd | vitesse de coque | 10,7 % | 4,5° | 18,8 kW | 72 % | 2380 |
+| 10 nd | bosse | 14,4 % | 5,9° | 28,5 kW | 83 % | 2874 |
+| 12 nd | déjauge | 13,1 % | 4,9° | 27,4 kW | 82 % | 2310 |
+| 14 nd | déjauge | 11,3 % | 3,5° | 25,5 kW | 80 % | 1838 |
+| 16 nd | déjaugé | 11,4 % | 3,0° | 28,5 kW | 83 % | 1801 |
+| 20 nd | déjaugé | 14,4 % | 3,4° | 44,1 kW | 96 % | 2219 |
+
+Ce qu'il faut retenir :
+- **Il y a une hystérésis.** Partant de l'arrêt, il faut 59 % de la puissance (84 % de manette) pour passer la bosse. Une fois déjaugé, 56 % suffisent à tenir 15 nd, alors que la même puissance donne 9,6 nd si l'on part de l'arrêt.
+- **Plein gaz.** 20,6 nd en eau calme. Le bateau déjauge en 7 s.
+- **Coût par mille.** Au soleil de midi, on avance gratuitement jusqu'à environ 3,3 nd. Déjaugé, le mille coûte 5 à 6 fois plus cher qu'à 4 nd, mais moins cher que sur la bosse.
+
+**Le défi** : boucler six bouées avant le délai, calculé pour une moyenne de 6 nd. Le score vaut 1000 si les panneaux ont tout payé et tombe à 0 à 2000 Wh par mille tirés de la batterie. Chaque pour-cent de retard retire 3 % du score. Avant, le temps rapportait 400 points ; on gagnait alors à ignorer le délai en roulant à 5 nd. Un pilote automatique, en eau calme, à midi, sans nuage, avec 6 kWh au départ, donne sur la boucle courte :
+
+| Stratégie | Temps (délai 19:26) | Tiré de la batterie | Score |
+|---|---|---|---|
+| 5 nd constant | 23,1 min | 373 Wh/mille | 359 (en retard) |
+| 6 nd constant | 19,1 min | 955 Wh/mille | 523 |
+| 7 nd constant | 16,4 min | 1650 Wh/mille | 175 |
+| Plein gaz | 8,2 min | 2154 Wh/mille | 0 |
+| 2 côtés déjaugés, le reste à 4,5 nd | 19,4 min | 765 Wh/mille | 617 |
+| 1 côté déjaugé, le reste à 5 nd | 20,4 min | 632 Wh/mille | 581 (léger retard) |
+
+Le meilleur résultat ne vient pas d'une vitesse constante. Il vient d'une alternance : lent au soleil, déjaugé sur quelques côtés, et jamais sur la bosse. Sur le grand tour (3,9 milles), tout faire déjaugé vide la batterie : le système de gestion bride les moteurs avant l'arrivée. Étoiles : 300, 500 et 600 points.
+
+**Interface** (`speciaux.html`, `src/special/main.js`, `solar.css` par-dessus `kite.css`) :
+- **Mise en page.** Verre clair, comme le kiteboat, avec quatre coins et rien au centre.
+  - En haut à gauche, le parcours : bouée suivante, temps et délai, heure d'arrivée à l'allure du moment (verte ou rouge), énergie nette tirée, moyenne, score à ce rythme.
+  - En haut à droite, les outils et la mini-carte des ombres de nuages.
+  - En bas à gauche, la vitesse et l'étiquette de régime (archimédien, vitesse de coque, sur la bosse, déjauge, déjaugé), la manette avec ses kW et la poussée, le trim avec sa plage verte, l'assiette et le cap.
+  - En bas à droite, la **courbe « coût d'un mille »**, avec la batterie et les flux (soleil, moteurs, bord, batterie), puis l'autonomie et la portée à ce rythme, comparées à la distance restante.
+- **La courbe.** C'est la pièce maîtresse. Elle donne l'énergie nette par mille en fonction de la vitesse, au soleil du moment et avec le trim choisi. Les zones « bosse » et « déjaugé » sont teintées, le point rose est votre mesure, une ligne en tirets donne l'allure qu'il faut tenir pour finir dans le délai, et un point vert marque la vitesse jusqu'où le soleil paie tout. La légende est sous la courbe, pour ne rien chevaucher.
+- **Messages.** Les conseils ne sont plus un pavé permanent : chacun apparaît une seule fois, au bon moment (vitesse de coque, bosse, déjaugé, ombre, batterie bridée). Les alertes d'ombre s'affichent en bas au centre.
+- **Caméra.** Même solveur de cadrage qu'en voile : en poursuite et en vue de travers, le toit se place vers 35 % de la hauteur et la flottaison vers 67 %, entre les panneaux. Le bateau reste au milieu de l'écran tant que les panneaux le permettent. La vue de travers montre l'assiette : on voit le bateau se cabrer sur la bosse puis s'aplatir en déjaugeant.
+- **Commandes.**
+  - Au clavier : <kbd>↑</kbd> <kbd>↓</kbd> manette (<kbd>X</kbd> point mort), <kbd>←</kbd> <kbd>→</kbd> barre, <kbd>E</kbd> <kbd>D</kbd> trim, <kbd>V</kbd> et <kbd>1</kbd>–<kbd>4</kbd> vues, <kbd>T</kbd> temps ×1 à ×8, <kbd>P</kbd> ou <kbd>Espace</kbd> pause, <kbd>R</kbd> recommencer, <kbd>H</kbd> aide, <kbd>M</kbd> menu.
+  - À la souris : la manette et le trim se règlent en cliquant-glissant sur leur barre.
+  - La touche F des foils a disparu.
+- **Menu.** Verre clair. Le bouton « Appareiller » reste visible en bas sur les écrans bas. Les cartes « SVR Lazartigue » et « IMOCA » sont marquées « Bientôt », et le lien vers le kiteboat fonctionne.
+
+**Modèle 3D** (`src/render/solarCat.js`) : coques planantes à bouchain avec tableau arrière, antifouling sous la flottaison, console centrale avec pare-brise, banquettes, bain de soleil et toit photovoltaïque sur quatre montants. Les deux hors-bord pivotent avec la barre, se relèvent avec le trim, et leurs hélices tournent. L'ancienne coque ronde reste exportée, car le modèle du SP80 s'en sert. L'écume vient des étraves en archimédien, d'une grosse vague de tableau sur la bosse, puis des embruns le long du bouchain une fois déjaugé.
+
+**Vérifications :**
+- `tests/solar.test.mjs` réécrit, avec 41 contrôles :
+  - pas de foils ;
+  - 20 à 21,5 nd à 50 kW, et moins de 19 nd à 40 kW ;
+  - pic de résistance entre 9 et 11 nd, à 12–16 % du poids ;
+  - assiette sur la bosse et une fois déjaugé ;
+  - Savitsky à 20 nd ;
+  - seuil de puissance pour déjauger et hystérésis ;
+  - loi de manette ;
+  - effets du trim ;
+  - coût par mille ;
+  - poussée à point fixe ;
+  - conservation de l'énergie ;
+  - batterie pleine, bridée, vide ;
+  - temps pour déjauger ;
+  - giration lente et déjaugée, sens de la barre, barre sans gaz ;
+  - dérive au vent ;
+  - table de résistance ;
+  - cohérence de la page (touches, `__proj`, hypothèse des 2 × 25 kW annoncée).
+- `npm test` : 555 contrôles au vert. Le build passe.
+- **Chrome sans tête, 1280×720 et 1024×640.** Aucune erreur de console. Le contrôle d'occultation porte sur cinq situations (arrêt, 38 % de manette, bosse, déjaugé, virage déjaugé), en poursuite et de travers : aucun point du bateau caché, aucun panneau qui en chevauche un autre ni les messages.
+- **Autres contrôles dans le navigateur.** Appui bref sur ↑ : 0,02. Une seconde d'appui : 0,40 à 0,44. Clic sur la barre de gaz : bonne valeur. Écran de résultat, puis R, et lien vers le kiteboat : tout fonctionne.
+
+**Limites et points non vérifiés :**
+- Pas joué à la main. La sensibilité de la manette, la difficulté du délai et la lisibilité de la courbe restent à juger par l'utilisateur.
+- **Coque.** Les coefficients sont calés, pas mesurés. La largeur des coques, le V, la masse et le centre de gravité sont supposés. Savitsky est appliqué à chaque coque séparément, sans effet de tunnel ni interaction entre les coques. Le passage archimédien → planant est un fondu entre deux modèles, pas un modèle validé.
+- Hors du modèle : marsouinage, ventilation de l'hélice, embardée de bouchain. Les vagues n'ajoutent toujours pas de résistance.
+- Les extraits NauticExpo et ePropulsion n'ont pas été lus à la source.
+- La consommation (tokens, CO₂) de cette étape n'a pas été recalculée.
+

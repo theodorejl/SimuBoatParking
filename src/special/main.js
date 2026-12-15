@@ -1,55 +1,55 @@
-// Mode « bateaux spéciaux » — étape 1 : catamaran solaire. Parcours de six bouées, énergie solaire + batterie, nuages noirs.
+// Bateaux spéciaux — menu de la catégorie et jeu du catamaran solaire.
+// Le catamaran déjauge sur ses coques (pas de foils) : ↑ ↓ gaz, ← → barre (les hors-bord pivotent), E / D trim des moteurs.
+// Défi : boucler six bouées avant le délai en tirant le moins d'énergie possible de la batterie ; les ombres des nuages
+// coupent les panneaux. Interface en verre clair cantonnée aux coins (comme le kiteboat) ; la caméra cadre le bateau dans
+// l'espace laissé libre par les panneaux (contrôle d'occultation : window.__proj).
 import * as THREE from 'three';
-import './special.css';
+import './kite.css';
+import './solar.css';
 import { createWind, updateWind, windAt, windVector } from '../physics/wind.js';
 import { waveSet, waveHeight } from '../physics/wave.js';
-import { SOLAR_BOAT as P, createSolarState, stepSolar, wrap, KN, resistance } from '../physics/solar.js';
-import { createSky, TOD } from '../render/sky.js';
-import { createWater, setWaves } from '../render/water.js';
-import { createPost } from '../render/post.js';
+import { SOLAR_BOAT as P, createSolarState, stepSolar, wrap, KN, resistance, bestTrim, powerFor, speedFor, leverFor, solarKW } from '../physics/solar.js';
+import { TOD } from '../render/sky.js';
+import { setWaves } from '../render/water.js';
 import { FloatMotion } from '../render/float.js';
-import { createFoam } from '../render/effects.js';
 import { createSolarCatModel } from '../render/solarCat.js';
 import { buildOcean, PERIOD } from './env.js';
 import { createClouds } from './clouds.js';
+import { createStage } from './stage.js';
 
-const $ = id => document.getElementById(id), D2R = Math.PI / 180, DT = 1 / 120, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const cfg = { boat: 'solar', course: 0, tod: 'midi', clouds: 1, wkn: 8, wave: 20, soc: 6, wdir: 200, q: 'haut' };
-const COURSES = [{ n: 'Boucle courte', Rc: 600, d: 'environ 2 milles, 25 à 40 minutes en éco' }, { n: 'Grand tour', Rc: 1200, d: 'environ 4 milles : la batterie ne suffit pas à tout faire à fond' }];
-const TODS = ['matin', 'midi', 'soir'], CLOUDS = [{ n: 'Aucun nuage', d: 'ciel dégagé' }, { n: 'Nuages rares', d: '' }, { n: 'Ciel chargé', d: 'cumulus noirs fréquents' }];
+const $ = id => document.getElementById(id), D2R = Math.PI / 180, DT = 1 / 120;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
+const fr = (x, d = 1) => (Math.round(x * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',').replace('-', '−');
+const sgn = (x, d = 1) => (x >= 0 ? '+' : '−') + fr(Math.abs(x), d);
+const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+const cfg = { course: 0, tod: 'midi', clouds: 1, wkn: 8, wave: 20, soc: 6, wdir: 200 };
+const PACE = 6;                                                          // délai = parcours à 6 nd de moyenne
+const COURSES = [{ n: 'Boucle courte', Rc: 600, d: '1,9 mille, délai 19 min' }, { n: 'Grand tour', Rc: 1200, d: '3,9 milles, délai 39 min : la batterie de départ ne suffit pas pour tout faire déjaugé' }];
+const TODS = ['matin', 'midi', 'soir'], CLOUDS = [{ n: 'Aucun nuage', d: 'ciel dégagé' }, { n: 'Nuages rares', d: 'quelques ombres à contourner' }, { n: 'Ciel chargé', d: 'cumulus noirs fréquents' }];
+const WARPS = [1, 2, 4, 8], VIEWS = ['Poursuite', 'Poste de barre', 'Travers', 'Vue du dessus'];
 
-// ---------- rendu ----------
-const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 7000); scene.add(camera); camera.layers.enable(1);
-const foam = createFoam(scene); foam.mesh.layers.set(1);
-const dummyTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); dummyTex.needsUpdate = true;
+const stage = createStage($('c'), { far: 7000, fogNear: 500, fogFar: 4500 }), { scene, camera, foam } = stage;
 let ENV = null, R = null, T = 0, paused = true, inMenu = true, viewIdx = 0, lookYaw = 0, lookPitch = 0, zoom = 1, chaseYaw = 0, warpI = 0;
-const WARPS = [1, 2, 4, 8], keys = new Set(), graphData = [];
-window.__special = () => R; window.__r = renderer;
+const keys = new Set();
+window.__special = () => R; window.__r = stage.renderer;
 
-function ensureEnv() {
-  if (ENV && ENV.tod === cfg.tod) return;
-  if (ENV) { ENV.sky.dispose(); scene.remove(ENV.water); ENV.water.dispose(); ENV.post.dispose(); }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight);
-  const sky = createSky(renderer, scene, cfg.tod, cfg.q), t = sky.t; renderer.toneMappingExposure = t.expo;
-  const water = createWater(cfg.q, renderer.getDrawingBufferSize(new THREE.Vector2())); water.renderOrder = 20; scene.add(water);
-  const U = water.material.uniforms;
-  U.uSunDir.value.copy(sky.dir); U.uSunCol.value.set(t.sun).multiplyScalar(t.sunI * 0.4); U.uFogCol.value.set(t.hor); U.uFogNear.value = 500; U.uFogFar.value = 4500;
-  U.uDeep.value.set(t.deep); U.uShallow.value.set(t.shal); U.uShore.value = dummyTex; U.uShoreRect.value.set(1e7, 1e7, 1, 1);
-  const post = createPost(renderer, scene, camera, cfg.q); post.setSize(innerWidth, innerHeight);
-  scene.fog.near = 500; scene.fog.far = 4500;
-  ENV = { tod: cfg.tod, sky, water, post, light: 0.55 + 0.15 * t.sunI };
+// ---------- messages ----------
+const TOASTS = new Map();
+function toast(text, kind = '', key = null, dur = 4) {
+  const box = $('toasts'); let el = key && TOASTS.get(key);
+  if (!el) { el = document.createElement('div'); box.appendChild(el); if (key) TOASTS.set(key, el); }
+  el.className = 'toast ' + kind; el.innerHTML = text; el.style.opacity = 1; clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.opacity = 0; setTimeout(() => { el.remove(); if (key && TOASTS.get(key) === el) TOASTS.delete(key); }, 400); }, dur * 1000);
+  while (box.children.length > 2) { const f = box.firstChild; for (const [kk, v] of TOASTS) if (v === f) TOASTS.delete(kk); f.remove(); }
 }
-function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (!ENV) return; ENV.post.setSize(innerWidth, innerHeight); const sz = renderer.getDrawingBufferSize(new THREE.Vector2()); ENV.water.getRenderTarget().setSize(Math.round(sz.x * ENV.water.userData.scale), Math.round(sz.y * ENV.water.userData.scale)); }
-addEventListener('resize', resize);
+const once = (g, key, text, kind = '', dur = 6) => { if (g.seen.has(key)) return; g.seen.add(key); toast(text, kind, key, dur); };
 
-// ---------- parcours ----------
+// ---------- parcours : six bouées sur un hexagone, la dernière ramène au départ ----------
 function buildCourse(Rc) {
   const pts = []; for (let k = 1; k <= 6; k++) { const th = k * Math.PI / 3; pts.push({ x: Rc * Math.sin(th), y: Rc - Rc * Math.cos(th) }); }
   const grp = new THREE.Group(), meshes = [];
   pts.forEach((p, i) => {
-    const b = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.1, 2.4, 12), new THREE.MeshStandardMaterial({ color: i === 5 ? 0x222222 : 0xd9442b, roughness: 0.5 })); body.position.y = 0.9; b.add(body);
+    const b = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.1, 2.4, 12), new THREE.MeshStandardMaterial({ color: 0xd9442b, roughness: 0.5 })); body.position.y = 0.9; b.add(body);
     const top = new THREE.Mesh(new THREE.ConeGeometry(0.7, 2.6, 12), new THREE.MeshStandardMaterial({ color: 0xf2f2ee })); top.position.y = 3.4; b.add(top);
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd166 })); ball.position.y = 5; b.add(ball);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 160, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, fog: false })); beam.position.y = 80; b.add(beam);
@@ -59,108 +59,151 @@ function buildCourse(Rc) {
   let L = Math.hypot(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
   return { pts, grp, meshes, dist: L, next: 0, R: 30 };
 }
-function paintCourse(c) {
-  c.meshes.forEach((m, i) => { const done = i < c.next, cur = i === c.next; m.beam.visible = cur; m.ball.visible = !done; m.body.material.color.setHex(done ? 0x35c27a : i === 5 ? 0x222222 : 0xd9442b); });
+function paintCourse(c) { c.meshes.forEach((m, i) => { const done = i < c.next, cur = i === c.next; m.beam.visible = cur; m.ball.visible = !done; m.body.material.color.setHex(done ? 0x35c27a : 0xd9442b); }); }
+// distance restant à parcourir (bouée suivante puis les côtés suivants)
+function remaining(g) {
+  const c = g.course, s = g.s; if (c.next >= c.pts.length) return 0;
+  let d = Math.hypot(c.pts[c.next].x - s.x, c.pts[c.next].y - s.y);
+  for (let i = c.next + 1; i < c.pts.length; i++) d += Math.hypot(c.pts[i].x - c.pts[i - 1].x, c.pts[i].y - c.pts[i - 1].y);
+  return d;
 }
 
 // ---------- partie ----------
-function say(t, dur = 3.5) { const m = $('smsg'); m.textContent = t; m.style.opacity = 1; if (R) R.msgT = dur; }
 function disposeRun() {
   if (!R) return; scene.remove(R.boat); R.model.traverse(o => { o.geometry && o.geometry.dispose(); });
   R.world.dispose(); R.clouds.dispose(); scene.remove(R.course.grp); R.course.grp.traverse(o => { o.geometry && o.geometry.dispose(); });
 }
 function startRun() {
-  disposeRun(); ensureEnv(); resize();
+  disposeRun(); ENV = stage.ensureEnv(cfg.tod); stage.resize();
   const world = buildOcean(scene), C = COURSES[cfg.course], course = buildCourse(C.Rc);
-  const g = { world, course, acc: 0, emitT: 0, msgT: 0, hudT: 0, t: 0, done: false, tipT: 0, best: 0, underT: 0, shadeT: 0, warnedCloud: false };
+  const g = { world, course, acc: 0, emitT: 0, hudT: 0, t: 0, done: false, seen: new Set(), shadowK: 1, curveT: 0, curve: null, liveWh: null, humpT: 0, regime: '', bestT: null };
+  g.deadline = course.dist / (PACE * KN);
   g.wind = createWind({ fromDeg: cfg.wdir, kn: cfg.wkn, gustPct: 20, shiftDeg: 6 }); updateWind(g.wind, 0.01);
   g.ws = waveSet(cfg.wdir, cfg.wkn, cfg.wave); setWaves(ENV.water, g.ws);
   g.model = createSolarCatModel(); g.boat = new THREE.Group(); g.tilt = g.model.userData.tilt; g.boat.add(g.model); scene.add(g.boat);
-  g.float = new FloatMotion(P.L, P.B, { Th: 1.7, Tr: 1.9, Tp: 1.8, zeta: 0.5 });
+  g.float = new FloatMotion(P.L, P.B, { Th: 1.6, Tr: 1.8, Tp: 1.7, zeta: 0.45 });
   const h0 = Math.atan2(course.pts[0].y, course.pts[0].x);
   g.s = createSolarState(0, 0, h0, cfg.soc);
   const tod = TOD[cfg.tod];
   g.clouds = createClouds(scene, { density: cfg.clouds, windFromRad: cfg.wdir * D2R, windMs: cfg.wkn * KN, sunDir: ENV.sky.dir, elevDeg: tod.elev, seed: 7 + cfg.course });
   if (cfg.clouds > 0) { g.clouds.spawn(0, 0, true, 650); g.clouds.spawn(300, 300, false, 900); }
-  g.elev = tod.elev; g.warn = null; g.shadowK = 1;
-  R = g; graphData.length = 0; paintCourse(course); chaseYaw = h0; viewIdx = 0; lookYaw = lookPitch = 0; zoom = 1; T = 0; warpI = 0; $('warp').textContent = 1;
-  $('hud').classList.remove('hidden'); $('pmenu').classList.add('hidden'); $('sresume').classList.remove('hidden'); $('result').classList.add('hidden'); paused = false; inMenu = false;
-  $('thr').value = 0; $('tipbox').classList.remove('hidden'); setView(0); updateHelp();
-  say('Cap sur la bouée en faisceau jaune. Gaz : ↑/↓, foils : F. Visez la sobriété !', 5);
+  g.elev = tod.elev;
+  R = g; T = 0; viewIdx = 0; lookYaw = lookPitch = 0; zoom = 1; warpI = 0; chaseYaw = h0; FR.snap = true; FR.freeT = 0;
+  paintCourse(course); $('warp').textContent = '×1';
+  $('hud').hidden = false; $('pmenu').hidden = true; $('sresume').hidden = false; $('result').hidden = true; $('pausePop').hidden = true;
+  paused = false; inMenu = false; updateHelp(); refreshCurve(g); updateHud(true);
+  toast('Cap sur la bouée au faisceau jaune. <kbd>↑</kbd> <kbd>↓</kbd> gaz, <kbd>←</kbd> <kbd>→</kbd> barre, <kbd>E</kbd> <kbd>D</kbd> trim.', '', 'start', 7);
 }
 
 // ---------- caméras ----------
-const VIEWS = ['Poursuite arrière', 'Poste de barre', 'Étrave', 'Vue du dessus'];
-const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), M4 = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), E1 = new THREE.Euler();
-function setView(i) { viewIdx = ((i % VIEWS.length) + VIEWS.length) % VIEWS.length; lookYaw = lookPitch = 0; $('viewName').textContent = `${viewIdx + 1} · ${VIEWS[viewIdx]}`; }
+// Poursuite et travers : cadrage calculé sur les points du bateau (coins du toit, étraves, tableaux) : toit vers 35 % de la
+// hauteur, flottaison vers 67 %, le tout entre les panneaux de gauche et de droite. Le reste est fixé au bateau.
+const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), V4 = new THREE.Vector3(), M4 = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), E1 = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0);
+const FR = { d: 24, ty: 1.4, tx: 0, free: { xl: -0.96, xr: 0.96 }, freeT: 0, snap: true };
+const TOP = 0.30, BOT = -0.34;
+function setView(i) { viewIdx = ((i % VIEWS.length) + VIEWS.length) % VIEWS.length; lookYaw = 0; lookPitch = 0; FR.snap = true; toast(`Vue : ${VIEWS[viewIdx]}`, '', 'view', 1.6); }
+function keyPoints() {
+  const u = R.model.userData; R.tilt.updateWorldMatrix(true, false);
+  const mw = R.tilt.matrixWorld, Pt = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(mw), pts = {};
+  const rx0 = u.roofX - u.roofL / 2, rx1 = u.roofX + u.roofL / 2, ry = u.roofY + 0.03, rz = u.roofW / 2, zo = u.zc + u.b / 2;
+  pts.roofFp = Pt(rx1, ry, -rz); pts.roofFs = Pt(rx1, ry, rz); pts.roofAp = Pt(rx0, ry, -rz); pts.roofAs = Pt(rx0, ry, rz);
+  pts.bowP = Pt(u.L / 2, u.deckY + 0.18, -u.zc); pts.bowS = Pt(u.L / 2, u.deckY + 0.18, u.zc);
+  pts.bowWLp = Pt(u.L / 2 - 0.5, 0, -u.zc); pts.bowWLs = Pt(u.L / 2 - 0.5, 0, u.zc);
+  pts.sternWLp = Pt(-u.L / 2, 0, -zo); pts.sternWLs = Pt(-u.L / 2, 0, zo);
+  pts.motorP = Pt(-u.L / 2 - 0.3, u.deckY + 0.3, -u.zc); pts.motorS = Pt(-u.L / 2 - 0.3, u.deckY + 0.3, u.zc);
+  return pts;
+}
+function freeBand() {   // zone libre de panneaux dans la bande verticale du bateau, en ndc
+  let xl = -0.96, xr = 0.96; const H = innerHeight, y0 = H * (1 - TOP) / 2 - 8, y1 = H * (1 - BOT) / 2 + 8;
+  for (const e of document.querySelectorAll('#hud > section.glass')) {
+    if (e.hidden || !e.offsetWidth) continue; const r = e.getBoundingClientRect();
+    if (r.bottom < y0 || r.top > y1) continue;
+    if (r.left + r.width / 2 < innerWidth / 2) xl = Math.max(xl, (r.right + 12) / innerWidth * 2 - 1); else xr = Math.min(xr, (r.left - 12) / innerWidth * 2 - 1);
+  }
+  FR.free = { xl, xr };
+}
+function placeCam(ang, el, d) {
+  const s = R.s, ch = Math.cos(el), dir = V3.set(Math.cos(ang) * ch, Math.sin(el), Math.sin(ang) * ch), right = V4.set(Math.sin(ang), 0, -Math.cos(ang));
+  const tgt = V1.set(s.x, FR.ty, s.y).addScaledVector(right, FR.tx);
+  camera.position.copy(tgt).addScaledVector(dir, d); camera.lookAt(tgt);
+}
+function solveFrame(ang, el, dt) {
+  const pts = Object.values(keyPoints()), th = Math.tan(camera.fov * D2R / 2);
+  for (let it = 0; it < (FR.snap ? 30 : 1); it++) {
+    placeCam(ang, el, FR.d); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+    for (const p of pts) { const q = V2.copy(p).project(camera); if (q.z > 1) continue; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
+    const { xl, xr } = FR.free, k = Math.max((y1 - y0) / (TOP - BOT), (x1 - x0) / Math.max(0.3, xr - xl)), gk = FR.snap ? 1 : Math.min(1, dt * 3);
+    const hw = Math.min((x1 - x0) / 2, (xr - xl) / 2), cx = clamp(0, xl + hw, xr - hw);   // centre visé : milieu de l'écran si possible
+    FR.d = clamp(FR.d * (1 + (k - 1) * gk), 9, 90);
+    FR.ty = clamp(FR.ty + ((y1 + y0) / 2 - (TOP + BOT) / 2) * th * FR.d * gk * 0.9, -4, 10);
+    FR.tx = clamp(FR.tx + ((x1 + x0) / 2 - cx) * th * camera.aspect * FR.d * gk * 0.9, -25, 25);
+  }
+  FR.snap = false;
+  placeCam(ang, el, FR.d * zoom);
+}
 function cameras(dt) {
-  const s = R.s; let fov = 62; R.tilt.updateWorldMatrix(true, false);
-  if (viewIdx === 1 || viewIdx === 2) {
-    const a = viewIdx === 1 ? R.model.userData.anchors.helm : R.model.userData.anchors.bow; camera.position.copy(a).applyMatrix4(R.tilt.matrixWorld);
+  const s = R.s, ud = R.model.userData; let fov = 50;
+  R.tilt.updateWorldMatrix(true, false);
+  FR.freeT -= dt; if (FR.freeT <= 0) { FR.freeT = 0.5; freeBand(); }
+  if (viewIdx === 1) {
+    camera.position.copy(ud.anchors.helm).applyMatrix4(R.tilt.matrixWorld);
     R.tilt.getWorldQuaternion(Q1); camera.quaternion.copy(Q1);
-    camera.quaternion.multiply(new THREE.Quaternion().setFromEuler(E1.set(-0.04 + lookPitch, -Math.PI / 2 - lookYaw, 0, 'YXZ'))); fov = 72 / zoom;
+    camera.quaternion.multiply(new THREE.Quaternion().setFromEuler(E1.set(-0.1 + lookPitch, -Math.PI / 2 - lookYaw, 0, 'YXZ'))); fov = 72 / zoom;
+  } else if (viewIdx === 3) {
+    const eye = V1.set(s.x, 60 * zoom + 12, s.y + 0.01); camera.position.copy(eye); M4.lookAt(eye, V2.set(s.x, 0, s.y), UP); camera.quaternion.setFromRotationMatrix(M4); fov = 55;
   } else {
-    let eye; const tgt = V2.set(s.x, 1.6, s.y);
-    if (viewIdx === 0) { chaseYaw += wrap(s.h - chaseYaw) * Math.min(1, dt * 2); const d = 17 * zoom, ang = chaseYaw + Math.PI + 0.35 + lookYaw; eye = V1.set(s.x + Math.cos(ang) * d, 5 + 3 * zoom + lookPitch * 8, s.y + Math.sin(ang) * d); }
-    else { eye = V1.set(s.x, 60 * zoom + 12, s.y + 0.01); tgt.set(s.x, 0, s.y); fov = 55; }
-    camera.position.copy(eye); M4.lookAt(eye, tgt, new THREE.Vector3(0, 1, 0)); camera.quaternion.setFromRotationMatrix(M4);
+    if (Math.abs(fov - camera.fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    chaseYaw += wrap(s.h - chaseYaw) * Math.min(1, dt * 1.6);
+    // poursuite : trois-quarts arrière bâbord ; travers : par tribord, l'étrave à droite (on voit l'assiette et le déjaugeage)
+    const ang = viewIdx === 0 ? chaseYaw + Math.PI + 0.42 + lookYaw : s.h + Math.PI / 2 + lookYaw;
+    solveFrame(ang, clamp((viewIdx === 0 ? 0.2 : 0.07) + lookPitch, -0.05, 1.3), dt);
   }
   if (Math.abs(fov - camera.fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const wy = waveHeight(R.ws, camera.position.x, camera.position.z, T) + 0.3; if (camera.position.y < wy) camera.position.y = wy;
 }
+window.__proj = () => { const out = {}; for (const [n, p] of Object.entries(keyPoints())) { const q = p.project(camera); out[n] = { x: (q.x + 1) / 2 * innerWidth, y: (1 - q.y) / 2 * innerHeight, z: q.z }; } return out; };
+window.__cam = () => camera;
 
-// ---------- conseils pédagogiques ----------
-function tip(g) {
-  const s = g.s, kn = s.u / KN, Rr = s.R || resistance(s.u, s.fd), sunny = g.shadowK > 0.8;
-  if (s.limp === 2) return `<b>Batterie quasi vide.</b> Il ne reste que le solaire pour avancer (${s.pSolar.toFixed(1)} kW moins ${P.hotel} kW pour le bord). Cherchez le soleil, évitez les ombres de nuage.`;
-  if (s.limp === 1) return `<b>Batterie sous 10 %.</b> Le BMS bride les moteurs à 6 kW pour protéger les cellules : plus de déjaugeage possible.`;
-  if (g.shadowK < 0.5) return `<b>Sous un nuage noir</b> : les panneaux ne donnent plus que ${(g.shadowK * 100).toFixed(0)} % (lumière diffuse). Ralentissez pour limiter la décharge ou sortez de l'ombre par le côté (ombre dessinée sur l'eau).`;
-  if (s.fd > 0.5 && kn < 7) return `<b>Foils sortis à basse vitesse</b> : ils ne portent presque rien (${(Rr.phi * 100).toFixed(0)} % du poids) et ajoutent de la traînée de mât. Rentrez-les (F) sous ≈ 10 nd.`;
-  if (kn > 7 && kn < 13 && s.fd < 0.5) return `<b>Bosse de résistance</b> (nombre de Froude ≈ 0,6) : la coque creuse sa propre vague, la traînée est maximale. Pour la franchir : gaz, ou sortez les foils (F) qui la soulageront.`;
-  if (Rr.phi > 0.25) return `<b>Déjaugeage</b> : les foils portent ${(Rr.phi * 100).toFixed(0)} % du poids, les coques sortent de l'eau, la traînée de vague et de frottement chute. Mais à ${kn.toFixed(0)} nd, ${s.pElec.toFixed(0)} kW : la batterie se vide en ${(s.soc / Math.max(0.1, s.pBatt) * 60).toFixed(0)} min.`;
-  if (kn > 3.5 && kn < 6.5) return `<b>Zone éco.</b> À ${kn.toFixed(1)} nd les moteurs prennent ${s.pElec.toFixed(1)} kW pour ${s.pSolar.toFixed(1)} kW de solaire : on est presque autonome. La consommation d'une coque croît à peu près comme la vitesse au cube.`;
-  if (kn < 1.5) return `Au point mort, les panneaux rechargent la batterie : <b>${s.pSolar.toFixed(1)} kW</b> de production contre ${P.hotel} kW de bord${sunny ? '' : ' (ombre !)'}.`;
-  return `Chaque nœud de plus coûte de plus en plus : comparez la puissance moteur (kW) à la production solaire dans le bloc Énergie.`;
+// ---------- régimes de marche ----------
+function regimeOf(s) {
+  const kn = s.speed / KN, Rr = s.R; if (kn < 0.6 || !Rr) return ['stop', 'À l\'arrêt'];
+  if (Rr.wP >= 0.85) return ['plane', 'Déjaugé'];
+  if (Rr.wP >= 0.3) return ['lift', 'Déjauge…'];
+  if (Rr.Fn >= 0.5) return ['hump', 'Sur la bosse'];
+  if (Rr.Fn >= 0.36) return ['hull', 'Vitesse de coque'];
+  return ['disp', 'Archimédien'];
 }
 
 // ---------- boucle ----------
 const clock = new THREE.Clock();
 function frame() {
   requestAnimationFrame(frame);
-  const raw = clock.getDelta(), dt = Math.min(raw, 0.1);
-  if (!R || !ENV) return;
+  const dt = Math.min(clock.getDelta(), 0.1); if (!R || !ENV) return;
   const run = !paused && !inMenu && !R.done, g = R, s = g.s, warp = WARPS[warpI];
   if (run) {
-    T += dt; g.t += dt * warp;
-    const steer = (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0), dThr = ((keys.has('arrowup') ? 1 : 0) - (keys.has('arrowdown') ? 1 : 0)) * 0.35;
-    const wdt = dt * warp; g.acc += wdt;
+    T += dt; const wdt = dt * warp; g.t += wdt; g.acc += wdt;
+    const steer = (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0), dThr = ((keys.has('arrowup') ? 1 : 0) - (keys.has('arrowdown') ? 1 : 0)) * 0.4 / warp;
+    const dTrim = ((keys.has('e') || keys.has('pageup') ? 1 : 0) - (keys.has('d') || keys.has('pagedown') ? 1 : 0)) * 2.5 / warp;
     while (g.acc >= DT) {
-      updateWind(g.wind, DT); const wl = windAt(g.wind, s.x, s.y), wv = windVector(wl);
+      updateWind(g.wind, DT); const wv = windVector(windAt(g.wind, s.x, s.y));
       g.clouds.update(DT, s.x, s.y); g.shadowK = g.clouds.shadowK(s.x, s.y);
-      stepSolar(s, { elev: g.elev, cloudK: g.shadowK, wind: wv }, { steer, dThr, foil: g.foilOn ? 1 : 0, thrSet: g.thrSet }, DT); g.thrSet = null;
+      stepSolar(s, { elev: g.elev, cloudK: g.shadowK, wind: wv }, { steer, dThr, thrSet: g.thrSet, dTrim, trimSet: g.trimSet }, DT); g.thrSet = null; g.trimSet = null;
       g.acc -= DT;
-      const c = g.course, p = c.pts[c.next]; if (p && Math.hypot(s.x - p.x, s.y - p.y) < c.R) { c.next++; paintCourse(c); if (c.next >= c.pts.length) finish(); else say(`Bouée ${c.next}/${c.pts.length} validée ✓`, 2.5); }
-      if (g.done) break;
+      const c = g.course, p = c.pts[c.next];
+      if (p && Math.hypot(s.x - p.x, s.y - p.y) < c.R) { c.next++; paintCourse(c); if (c.next >= c.pts.length) { finish(); break; } toast(`Bouée ${c.next} / ${c.pts.length} passée`, 'good', 'buoy', 2.5); }
     }
-    if (dThr) $('thr').value = Math.round(s.thrCmd * 100);
-    if (g.msgT > 0) { g.msgT -= dt; if (g.msgT <= 0) $('smsg').style.opacity = 0; }
+    teach(g, dt);
   }
-  // ----- scène -----
-  const f = g.float.update(dt, g.ws, T, s.x, s.y, s.h, s.rollExt, 0);
-  const hump = 0.05 * Math.max(0, Math.min(1, (s.u / KN - 3) / 2)) * (1 - Math.max(0, Math.min(1, (s.u / KN - 8) / 5)));
-  g.boat.position.set(s.x, f.z + s.phi * 0.42, s.y); g.boat.rotation.y = -s.h;
-  g.tilt.rotation.set(f.r + s.r * s.u * 0.012, 0, f.p + hump + clamp(s.ax * 0.025, -0.05, 0.06));
-  g.model.userData.animate(s.fd, s.phi, s.thr, dt * (run ? 1 : 0));
+  // attitude : la coque suit la houle ; déjaugée, elle s'en affranchit en partie, se soulève et prend son assiette de planing
+  const wP = s.wP || 0, f = g.float.update(dt, g.ws, T, s.x, s.y, s.h, s.rollExt, 0);
+  g.boat.position.set(s.x, f.z * (1 - 0.5 * wP) + s.rise, s.y); g.boat.rotation.y = -s.h;
+  g.tilt.rotation.set(f.r * (1 - 0.5 * wP), 0, f.p * (1 - 0.5 * wP) + s.tau * D2R + clamp(s.ax * 0.004, -0.02, 0.03));
+  g.model.userData.animate(s.rud, s.trim, s.thr, run ? dt * warp : 0);
   for (const m of g.world.marks) { const dx = ((m.x - s.x) % PERIOD + PERIOD * 1.5) % PERIOD - PERIOD / 2, dy = ((m.y - s.y) % PERIOD + PERIOD * 1.5) % PERIOD - PERIOD / 2; m.m.position.set(s.x + dx, -2, s.y + dy); }
   g.world.mtn.position.set(s.x, 0, s.y);
   g.course.meshes.forEach(m => { m.b.position.y = waveHeight(g.ws, m.b.position.x, m.b.position.z, T) * 0.6; m.beam.material.opacity = 0.16 + 0.08 * Math.sin(T * 3); });
-  // écume : étrave de chaque coque, sillage ; quand les coques sont sorties de l'eau il ne reste que celui des foils
-  g.emitT -= dt; if (run && g.emitT <= 0 && s.speed > 0.4) {
-    g.emitT = 0.05; const c = Math.cos(s.h), sn = Math.sin(s.h), se = Math.min(s.speed, 10), wet = 1 - s.phi * 0.85, zc = P.B / 2 - 0.4;
-    for (const sg of [-1, 1]) { const bx = s.x + c * P.L * 0.4 - sn * sg * zc, by = s.y + sn * P.L * 0.4 + c * sg * zc;
-      foam.emit(T, bx, by, -sn * sg * se * 0.25, c * sg * se * 0.25, 0.6 + se * 0.15, 1.2, 2.2 + se * 0.5, Math.min(0.5, se * 0.1) * wet);
-      foam.emit(T, s.x - c * P.L * 0.45 - sn * sg * zc, s.y - sn * P.L * 0.45 + c * sg * zc, c * s.u * 0.1, sn * s.u * 0.1, 1.0, 1.6, 4 + se * 0.4, 0.3 * (0.4 + wet)); }
-  }
+  emitFoam(g, run, dt);
   foam.update(T, ENV.light);
   cameras(dt);
   const U = ENV.water.material.uniforms, w = g.wind, th = w.cfg.fromDeg * D2R;
@@ -168,125 +211,235 @@ function frame() {
   U.uBoat.value.set(s.x, s.y, Math.cos(s.h), Math.sin(s.h)); U.uBoatDim.value.set(0.01, 0.01, 0); U.uTwin.value = 0;
   ENV.water.position.set(Math.round(camera.position.x), 0, Math.round(camera.position.z));
   ENV.sky.update(camera.position, V2.set(s.x, 0, s.y), U.uWindT.value, w.kn * KN, T);
+  g.curveT -= dt; if (g.curveT <= 0) { g.curveT = 0.5; refreshCurve(g); }
   g.hudT -= dt; if (g.hudT <= 0) { g.hudT = 0.1; updateHud(run); }
   ENV.post.render(dt);
 }
-frame();
+
+// écume : vagues d'étrave et sillage en archimédien ; sur la bosse, grosse vague de tableau ; déjaugé, embruns à la racine
+// de la zone mouillée (le long du bouchain) et sillage plat derrière les tableaux et les hélices
+function emitFoam(g, run, dt) {
+  const s = g.s; g.emitT -= dt; if (!run || g.emitT > 0 || s.speed < 0.4) return;
+  g.emitT = 0.05; const c = Math.cos(s.h), sn = Math.sin(s.h), kn = s.speed / KN, Rr = s.R, wP = s.wP || 0, zc = g.model.userData.zc;
+  const W2 = (xb, zb) => [s.x + c * xb - sn * zb, s.y + sn * xb + c * zb];
+  const hump = Rr ? clamp(Rr.wave / (P.m * 9.81) * 9, 0, 1) : 0, xs = -P.L / 2 + Math.min(P.Lwl, (Rr ? Rr.lam : 8) * P.b * 0.8);
+  for (const sg of [-1, 1]) {
+    const xb = lerp(P.L * 0.42, xs, wP), [bx, by] = W2(xb, sg * (zc + 0.3)), vo = Math.min(kn, 20) * (0.1 + 0.08 * wP);
+    foam.emit(T, bx, by, -sn * sg * vo, c * sg * vo, 0.5 + kn * 0.04, 1.3, 1.4 + kn * 0.1, Math.min(0.5, 0.06 + kn * 0.025));
+    const [ix, iy] = W2(xb, sg * (zc - 0.3)); foam.emit(T, ix, iy, sn * sg * vo * 0.6, -c * sg * vo * 0.6, 0.4 + kn * 0.03, 1.2, 1.2 + kn * 0.08, Math.min(0.4, 0.05 + kn * 0.02));
+    const [tx, ty] = W2(-P.L / 2 - 0.5, sg * zc);
+    foam.emit(T, tx, ty, c * s.u * 0.05, sn * s.u * 0.05, 0.8 + 0.8 * hump, 1.6, 3.5 + kn * 0.25, Math.min(0.6, 0.12 + kn * 0.018 + 0.25 * hump));
+  }
+}
+
+// ---------- conseils au fil de l'eau (une fois chacun) ----------
+function teach(g, dt) {
+  const s = g.s, [rk] = regimeOf(s); g.humpT = rk === 'hump' ? g.humpT + dt : 0;
+  if (rk === 'hull') once(g, 'hull', 'Vitesse de coque (≈ 7 nd) : la coque creuse sa propre vague. Chaque nœud de plus coûte très cher.');
+  if (g.humpT > 2) once(g, 'hump', 'Sur la bosse : le mille coûte le plus cher. Trim rentré (<kbd>D</kbd>) et gaz pour passer, ou redescendez sous 6 nd.', 'bad', 7);
+  if (rk === 'plane') once(g, 'plane', `Déjaugé : les coques glissent. Vous pouvez réduire la manette jusqu'à ≈ ${Math.round(MIN_PLANE * 100)} % sans retomber sur la bosse.`, 'good', 7);
+  if (g.shadowK < 0.5) once(g, 'shade', 'Dans l\'ombre d\'un nuage, les panneaux ne donnent plus que 14 % : la batterie paie seule.', 'bad', 6);
+  if (s.limp === 1) once(g, 'limp', 'Batterie sous 10 % : le système de gestion bride les moteurs à 8 kW. Plus moyen de déjauger.', 'bad', 7);
+  if (s.limp === 2) once(g, 'dead', 'Batterie vide : il ne reste que les panneaux. Cherchez le soleil.', 'bad', 7);
+}
+// repères de manette calculés une fois sur la physique : franchir la bosse, rester déjaugé (au meilleur trim)
+const MIN_PLANE = (() => { let m = Infinity; for (let k = 13; k <= 19; k += 0.25) m = Math.min(m, powerFor(k * KN, bestTrim(k * KN).best)); return leverFor(m + 0.6); })();
+const HUMP_KW = (() => { for (let kw = 15; kw <= P.pMax; kw += 0.5) if (speedFor(kw, 0, 0) / KN > 13) return kw; return P.pMax; })(), HUMP_LEVER = leverFor(HUMP_KW);
+
+// ---------- courbe « coût d'un mille » ----------
+function refreshCurve(g) {
+  const s = g.s, sol = s.pSolar || solarKW(g.elev, g.shadowK), pts = [];
+  for (let k = 1; k <= 22.01; k += 0.25) { const u = k * KN, Rr = resistance(u, s.trim); pts.push({ k, wh: (powerFor(u, s.trim) + P.hotel - sol) * 1000 / k, wP: Rr.wP, Fn: Rr.Fn }); }
+  // au soleil, rouler très lentement recharge : on marque la vitesse jusqu'à laquelle les panneaux paient tout ; sinon
+  // (nuage, soleil bas) la vitesse qui coûte le moins par mille
+  let eco = pts[0]; for (const p of pts) if (p.wh < eco.wh) eco = p;
+  let free = null; for (const p of pts) { if (p.wh <= 0) free = p; else break; }
+  g.curve = { pts, eco, free, sol };
+}
+function drawCurve(g) {
+  const cv = $('cCurve'), x = cv.getContext('2d'), W = cv.width, H = cv.height, k2 = W / 256, C = g.curve; if (!C) return;
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.scale(k2, k2);
+  const w = W / k2, h = H / k2, L = 26, Rm = 4, Tp = 6, B = 16, maxK = 22, ymin = Math.max(-1000, Math.min(0, Math.floor(Math.min(...C.pts.map(p => p.wh)) / 500) * 500)), ymax = 3500;
+  const X = k => L + (w - L - Rm) * k / maxK, Y = v => Tp + (h - Tp - B) * (1 - (clamp(v, ymin, ymax) - ymin) / (ymax - ymin));
+  // zones : bosse et déjaugé
+  const zone = (test, col, label) => { const ks = C.pts.filter(test).map(p => p.k); if (!ks.length) return; const a = Math.min(...ks), b = Math.max(...ks); x.fillStyle = col; x.fillRect(X(a), Tp, X(b) - X(a), h - Tp - B); x.fillStyle = '#5b6781'; x.font = '600 8.5px Avenir Next, system-ui'; x.textAlign = 'center'; x.fillText(label, (X(a) + X(b)) / 2, Tp + 9); };
+  zone(p => p.wP < 0.3 && p.Fn >= 0.5, 'rgba(240,125,156,.16)', 'bosse'); zone(p => p.wP >= 0.85, 'rgba(95,201,168,.16)', 'déjaugé');
+  // axes
+  x.strokeStyle = 'rgba(29,42,68,.14)'; x.lineWidth = 0.6; x.fillStyle = '#5b6781'; x.font = '8.5px Avenir Next, system-ui'; x.textAlign = 'right';
+  for (let v = Math.ceil(ymin / 1000) * 1000; v <= ymax; v += 1000) { x.beginPath(); x.moveTo(L, Y(v)); x.lineTo(w - Rm, Y(v)); x.stroke(); x.fillText(v === 0 ? '0' : fr(v / 1000, 0) + ' k', L - 3, Y(v) + 3); }
+  x.textAlign = 'center'; for (const k of [0, 5, 10, 15, 20]) x.fillText(k + (k === 20 ? ' nd' : ''), X(k), h - 5);
+  if (ymin < 0) { x.strokeStyle = 'rgba(29,42,68,.35)'; x.beginPath(); x.moveTo(L, Y(0)); x.lineTo(w - Rm, Y(0)); x.stroke(); }
+  // allure qu'il faut tenir pour finir dans le délai
+  const need = g.needKn; if (need && need > 0.5 && need < maxK) { x.setLineDash([3, 3]); x.strokeStyle = 'rgba(29,42,68,.6)'; x.lineWidth = 1; x.beginPath(); x.moveTo(X(need), Tp + 12); x.lineTo(X(need), h - B); x.stroke(); x.setLineDash([]); }
+  // courbe : énergie nette par mille au soleil du moment (trim actuel)
+  x.beginPath(); C.pts.forEach((p, i) => i ? x.lineTo(X(p.k), Y(p.wh)) : x.moveTo(X(p.k), Y(p.wh))); x.strokeStyle = '#1d2a44'; x.lineWidth = 1.6; x.stroke();
+  // vitesse la plus économe
+  const ek = C.free ? C.free.k : C.eco.k, ew = C.free ? 0 : C.eco.wh; x.fillStyle = '#2f9d7e'; x.beginPath(); x.arc(X(ek), Y(ew), 3, 0, 7); x.fill();
+  $('lgEco').innerHTML = C.free ? `soleil seul jusqu'à <b>${fr(C.free.k, 1)} nd</b>` : `le moins cher : <b>${fr(C.eco.k, 1)} nd</b>`;
+  $('lgNeed').innerHTML = need > 30 ? 'délai : <b>dépassé</b>' : `allure du délai <b>${fr(need, 1)} nd</b>`;
+  // point du bateau (mesuré)
+  const kn = g.s.speed / KN; if (g.liveWh != null && kn > 0.8) { const px = X(Math.min(kn, maxK)), py = Y(g.liveWh); x.fillStyle = '#e4567a'; x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.beginPath(); x.arc(px, py, 4.2, 0, 7); x.fill(); x.stroke(); }
+}
 
 // ---------- instruments ----------
-const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function updateHud(run) {
-  const g = R, s = g.s, kn = s.u / KN, c = g.course, nm = s.dist / 1852, netWh = s.E.batt * 1000;
-  const whnm = kn > 1 ? (s.pElec + P.hotel) * 1000 / kn : null, auto = s.pBatt > 0.05 ? s.soc / s.pBatt : Infinity;
-  $('dSog').textContent = Math.abs(kn).toFixed(1).replace(/^-/, ''); $('dHdg').textContent = String(Math.round(((s.h / D2R + 90) % 360 + 360) % 360)).padStart(3, '0') + '°'; $('dRud').textContent = (s.rud / D2R).toFixed(0) + '°';
-  $('thrV').textContent = Math.round(s.thr * 100) + ' %';
-  const pct = s.soc / P.battery * 100; $('batFill').style.width = pct + '%'; $('batFill').style.background = pct < 10 ? '#ff5d5d' : pct < 25 ? '#ffd166' : 'linear-gradient(90deg,#35e08a,#9be564)';
-  $('batKwh').textContent = s.soc.toFixed(1); $('batPct').textContent = `/ ${P.battery} kWh · ${pct.toFixed(0)} %`;
-  $('fSol').textContent = s.pSolar.toFixed(2); $('fMot').textContent = s.pElec.toFixed(1); $('fHot').textContent = P.hotel.toFixed(2); $('fNet').textContent = (-s.pBatt >= 0 ? '+' : '−') + Math.abs(s.pBatt).toFixed(1);
-  $('dWhnm').textContent = whnm ? Math.round(whnm) + ' Wh/nm' : '—'; $('dAuto').textContent = isFinite(auto) ? (auto * 60 < 90 ? Math.round(auto * 60) + ' min' : auto.toFixed(1) + ' h') : '∞ (charge)';
-  $('dRange').textContent = isFinite(auto) ? (auto * kn).toFixed(1) + ' nm' : '∞';
-  $('dCloud').textContent = (g.shadowK < 0.9 ? '☁ ' : '☀ ') + Math.round(g.shadowK * 100) + ' %';
-  $('dThrust').textContent = Math.round(s.thrust) + ' N'; $('dRes').textContent = s.R ? Math.round(s.R.total) + ' N' : '0'; $('dFn').textContent = (s.R ? s.R.Fn : 0).toFixed(2);
-  $('dFoil').textContent = s.fd < 0.05 ? 'rentrés' : (s.R ? (s.R.phi * 100).toFixed(0) + ' % portance' : '…');
-  const fb = $('foilBtn'); fb.textContent = g.foilOn ? (s.R && s.R.phi > 0.3 ? 'FOILS : déjaugé' : 'Foils sortis') : 'Foils rentrés (F)'; fb.classList.toggle('on', !!g.foilOn); fb.classList.toggle('fly', !!(s.R && s.R.phi > 0.3));
-  // mission
-  const nx = c.pts[c.next], dN = nx ? Math.hypot(nx.x - s.x, nx.y - s.y) : 0, D = c.dist / (5 * KN), dl = D;
-  const scoreNow = score(g);
-  $('mission').innerHTML = `<h3>☀ ${COURSES[cfg.course].n}</h3><div class="kv"><span>Bouée suivante</span><b>${Math.min(c.next + 1, 6)} / 6 · ${Math.round(dN)} m</b></div>
-    <div class="bar"><u style="width:${100 * c.next / 6}%"></u></div>
-    <div class="kv"><span>Temps</span><b>${fmtT(g.t)} <small style="color:#9db0c3">/ objectif ${fmtT(dl)}</small></b></div>
-    <div class="kv"><span>Distance parcourue</span><b>${nm.toFixed(2)} nm</b></div>
-    <div class="kv"><span>Énergie nette tirée</span><b>${netWh.toFixed(0)} Wh ${nm > 0.05 ? `· ${(netWh / nm).toFixed(0)} Wh/nm` : ''}</b></div>
-    <div class="kv"><span>Solaire récolté</span><b>${(s.E.solar * 1000).toFixed(0)} Wh</b></div>
-    <div class="kv"><span>Score provisoire</span><b style="color:#ffd166">${scoreNow.total.toFixed(0)} / 1000</b></div>`;
-  $('tipbox').innerHTML = tip(g);
-  // alerte nuage
-  const na = g.clouds.nearestAhead(s.x, s.y, s.h), W = $('warn');
-  if (na && g.shadowK > 0.8 && na.d < 700) { W.textContent = `☁ Nuage noir à ${Math.round(na.d)} m devant : production divisée par 7`; W.classList.remove('hidden'); } else W.classList.add('hidden');
-  if (run) { graphData.push({ t: g.t, mot: s.pElec, sol: s.pSolar, soc: pct }); if (graphData.length > 1200) graphData.shift(); }
-  drawGraph(); drawMini();
-}
-function drawGraph() {
-  const cv = $('cGraph'), x = cv.getContext('2d'), W = cv.width, H = cv.height; x.clearRect(0, 0, W, H); if (graphData.length < 2) return;
-  const t1 = graphData[graphData.length - 1].t, t0 = t1 - 120, pts = graphData.filter(p => p.t >= t0);
-  const mx = Math.max(2, ...pts.map(p => p.mot)) * 1.1, top = 70, sx = t => (t - t0) / 120 * W;
-  x.fillStyle = 'rgba(255,255,255,.05)'; x.fillRect(0, 0, W, top); x.fillRect(0, top + 8, W, H - top - 8);
-  x.font = '10px system-ui'; x.fillStyle = '#9db0c3'; x.fillText(mx.toFixed(0) + ' kW', 4, 11); x.fillText('0', 4, top - 3); x.fillText('batterie 0–100 %', 4, H - 3); x.fillText('−2 min', 4, top + 20 - 12 + 12); x.fillText('maintenant', W - 54, top + 20);
-  const line = (key, col, fill, h0, hh, max) => { x.beginPath(); pts.forEach((p, i) => { const X = sx(p.t), Y = h0 + hh - hh * clamp(p[key] / max, 0, 1); i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.strokeStyle = col; x.lineWidth = 2; x.stroke(); if (fill) { x.lineTo(sx(pts[pts.length - 1].t), h0 + hh); x.lineTo(sx(pts[0].t), h0 + hh); x.closePath(); x.fillStyle = fill; x.fill(); } };
-  line('sol', '#ffd166', 'rgba(255,209,102,.25)', 0, top, mx); line('mot', '#ff8a5c', null, 0, top, mx); line('soc', '#5ee3d0', 'rgba(94,227,208,.15)', top + 8, H - top - 8, 100);
+  const g = R, s = g.s, kn = s.speed / KN, c = g.course, nm = s.dist / 1852, netWh = s.E.batt * 1000, [rk, rn] = regimeOf(s);
+  const live = kn > 0.8 ? (s.pElec + P.hotel - s.pSolar) * 1000 / kn : null; g.liveWh = live == null ? null : g.liveWh == null ? live : lerp(g.liveWh, live, 0.3);
+  const rem = remaining(g), left = g.deadline - g.t; g.needKn = left > 1 ? rem / left / KN : 99;
+  // vitesse et commandes
+  $('dSog').textContent = fr(kn); const chip = $('dRegime'); chip.textContent = rn; chip.className = 'chip ' + rk;
+  const tw = 160, z = 60 / tw * 100, a = Math.abs(s.thr) / 1.6 * 100; $('thrFill').style.left = (s.thr >= 0 ? z : z - a) + '%'; $('thrFill').style.width = a + '%';
+  $('dThr').textContent = Math.round(s.thrCmd * 100) + ' %'; $('dKw').textContent = fr(s.pElec) + ' kW'; $('dThrust').textContent = Math.round(Math.abs(s.thrust)) + ' N';
+  const span = P.trimMax - P.trimMin, tp = v => (v - P.trimMin) / span * 100, bt = kn > 3 ? bestTrim(s.u) : null;
+  $('trimMark').style.left = tp(s.trim) + '%'; const band = $('trimBand'); band.hidden = !bt; if (bt) { band.style.left = tp(bt.lo - 0.25) + '%'; band.style.width = (tp(bt.hi + 0.25) - tp(bt.lo - 0.25)) + '%'; }
+  $('dTrim').textContent = (s.trimCmd > 0 ? '+' : '') + fr(s.trimCmd, 1).replace(',0', '') + '°';
+  $('dTau').textContent = fr(s.tau) + '°'; $('dHdg').textContent = String(Math.round(((s.h / D2R + 90) % 360 + 360) % 360)).padStart(3, '0') + '°';
+  // énergie
+  $('dWhnm').innerHTML = live == null ? 'à l\'arrêt' : `<b>${Math.round(g.liveWh)}</b> Wh par mille`;
+  const pct = s.soc / P.battery * 100; $('batFill').style.width = pct + '%'; $('batFill').style.background = pct < 10 ? '#c8456a' : pct < 25 ? '#f2b84b' : '';
+  $('batKwh').textContent = `${fr(s.soc)} kWh · ${Math.round(pct)} %`;
+  $('fSol').textContent = sgn(s.pSolar) + ' kW'; $('fMot').textContent = (s.pElec > 0.05 ? '−' + fr(s.pElec) : '0') + ' kW'; $('fHot').textContent = '−' + fr(P.hotel) + ' kW';
+  const net = -s.pBatt; $('fNet').textContent = sgn(net) + ' kW'; $('fNet').classList.toggle('chg', net > 0.02);
+  const auto = s.pBatt > 0.05 ? s.soc / s.pBatt : Infinity, A = $('dAuto');
+  if (!isFinite(auto)) A.innerHTML = s.soc >= P.battery - 0.01 ? 'Batterie pleine : le surplus solaire est perdu.' : `Les panneaux rechargent : <b>${sgn(net)} kW</b>.`;
+  else { const rng = auto * kn; A.innerHTML = `À ce rythme : <b>${auto * 60 < 120 ? Math.round(auto * 60) + ' min' : fr(auto) + ' h'}</b>` + (kn > 0.8 ? `, <b>${fr(rng)} milles</b> (reste ${fr(rem / 1852)})` : ''); A.classList.toggle('short', kn > 0.8 && rng < rem / 1852); }
+  // parcours
+  const nx = c.pts[c.next], dN = nx ? Math.hypot(nx.x - s.x, nx.y - s.y) : 0, sc = score(g), eta = kn > 0.8 ? rem / s.speed : Infinity, late = g.t + eta > g.deadline;
+  $('run').innerHTML = `<h3>${COURSES[cfg.course].n}<em>${fr(c.dist / 1852)} mille${c.dist >= 2 * 1852 ? 's' : ''}, délai ${fmtT(g.deadline)}</em></h3>
+    <div class="kv"><span>Bouée suivante</span><b>${Math.min(c.next + 1, 6)} / 6 · ${Math.round(dN)} m</b></div>
+    <div class="meter"><i style="width:${100 * (1 - rem / c.dist)}%"></i></div>
+    <div class="kv"><span>Temps</span><b>${fmtT(g.t)} <small>/ ${fmtT(g.deadline)}</small></b></div>
+    <div class="kv ${late ? 'late' : 'ok'}"><span>À cette allure, arrivée</span><b>${isFinite(eta) ? fmtT(g.t + eta) : '—'}</b></div>
+    <div class="kv"><span>Énergie nette tirée</span><b>${Math.round(netWh)} Wh</b></div>
+    <div class="kv"><span>Moyenne</span><b>${nm > 0.05 ? Math.round(netWh / nm) + ' Wh/mille' : '—'}</b></div>
+    <div class="kv"><span>Score à ce rythme</span><b>${Math.round(sc.total)}</b></div>`;
+  // ombre de nuage
+  const W = $('cwarn'), na = g.clouds.nearestAhead(s.x, s.y, s.h);
+  if (g.shadowK < 0.6) { W.hidden = false; W.className = 'glass warn cloud in'; W.textContent = `☁ Sous un nuage : panneaux à ${Math.round(g.shadowK * 100)} %`; }
+  else if (na && na.d < 450 && kn > 0.8) { W.hidden = false; W.className = 'glass warn cloud'; W.textContent = `☁ Ombre de nuage à ${Math.round(na.d)} m devant : panneaux ÷ 7`; }
+  else W.hidden = true;
+  drawCurve(g); drawMini();
 }
 function drawMini() {
-  const cv = $('cMini'), x = cv.getContext('2d'), W = cv.width, g = R, s = g.s, k = W / 2200, cx = W / 2, cy = W / 2;
-  const P2 = (X, Y) => [cx + (X - s.x) * k, cy + (Y - s.y) * k]; x.clearRect(0, 0, W, W);
-  x.fillStyle = 'rgba(20,70,100,.85)'; x.fillRect(0, 0, W, W); x.strokeStyle = 'rgba(255,255,255,.12)'; for (const r of [500, 1000]) { x.beginPath(); x.arc(cx, cy, r * k, 0, 7); x.stroke(); }
-  for (const c of g.clouds.list) { const o = g.clouds.shadowCenter(c), [X, Y] = P2(o.x, o.y); x.fillStyle = c.dark ? 'rgba(0,0,0,.55)' : 'rgba(0,0,0,.2)'; x.beginPath(); x.arc(X, Y, c.r * k, 0, 7); x.fill(); const [cx2, cy2] = P2(c.x, c.y); x.strokeStyle = c.dark ? '#c6ccd6' : '#e8edf3'; x.setLineDash([3, 3]); x.beginPath(); x.arc(cx2, cy2, c.r * k, 0, 7); x.stroke(); x.setLineDash([]); }
-  const c = g.course; x.strokeStyle = 'rgba(255,209,102,.5)'; x.beginPath(); x.moveTo(...P2(0, 0)); c.pts.forEach(p => x.lineTo(...P2(p.x, p.y))); x.stroke();
-  c.pts.forEach((p, i) => { const [X, Y] = P2(p.x, p.y); x.fillStyle = i < c.next ? '#35c27a' : i === c.next ? '#ffd166' : '#d9442b'; x.beginPath(); x.arc(X, Y, i === c.next ? 5 : 3.5, 0, 7); x.fill(); });
-  x.save(); x.translate(cx, cy); x.rotate(s.h); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(9, 0); x.lineTo(-6, -5); x.lineTo(-6, 5); x.closePath(); x.fill(); x.restore();
-  const th = cfg.wdir * D2R; x.save(); x.translate(W - 24, 24); x.rotate(Math.atan2(Math.cos(th), -Math.sin(th))); x.strokeStyle = '#9fe8ff'; x.lineWidth = 2; x.beginPath(); x.moveTo(-10, 0); x.lineTo(10, 0); x.lineTo(5, -4); x.moveTo(10, 0); x.lineTo(5, 4); x.stroke(); x.restore();
-  x.fillStyle = '#cfe3ef'; x.font = '10px system-ui'; x.fillText('ombres des nuages (pointillé : nuage)', 4, W - 4);
+  const cv = $('cMini'), x = cv.getContext('2d'), W = cv.width, H = cv.height, g = R, s = g.s, k = W / 2600, cx = W / 2, cy = H / 2;
+  const P2 = (X, Y) => [cx + (X - s.x) * k, cy + (Y - s.y) * k]; x.clearRect(0, 0, W, H);
+  x.fillStyle = '#d9e8f1'; x.fillRect(0, 0, W, H);
+  for (const cl of g.clouds.list) { const o = g.clouds.shadowCenter(cl), [X, Y] = P2(o.x, o.y); x.fillStyle = cl.dark ? 'rgba(29,42,68,.38)' : 'rgba(29,42,68,.12)'; x.beginPath(); x.arc(X, Y, cl.r * k, 0, 7); x.fill(); }
+  const c = g.course; x.strokeStyle = 'rgba(29,42,68,.35)'; x.lineWidth = 2; x.setLineDash([5, 5]); x.beginPath(); x.moveTo(...P2(0, 0)); c.pts.forEach(p => x.lineTo(...P2(p.x, p.y))); x.stroke(); x.setLineDash([]);
+  c.pts.forEach((p, i) => { const [X, Y] = P2(p.x, p.y); x.fillStyle = i < c.next ? '#2f9d7e' : i === c.next ? '#e7a72c' : '#d9442b'; x.beginPath(); x.arc(X, Y, i === c.next ? 9 : 6, 0, 7); x.fill(); });
+  x.save(); x.translate(cx, cy); x.rotate(s.h); x.fillStyle = '#1d2a44'; x.beginPath(); x.moveTo(15, 0); x.lineTo(-10, -9); x.lineTo(-10, 9); x.closePath(); x.fill(); x.restore();
+  const th = g.wind.cfg.fromDeg * D2R, wx = -Math.sin(th), wy = Math.cos(th); x.save(); x.translate(W - 30, 30); x.rotate(Math.atan2(wy, wx)); x.strokeStyle = '#4d9be6'; x.lineWidth = 3; x.beginPath(); x.moveTo(-16, 0); x.lineTo(16, 0); x.lineTo(8, -7); x.moveTo(16, 0); x.lineTo(8, 7); x.stroke(); x.restore();
+  x.fillStyle = '#5b6781'; x.font = '600 17px Avenir Next, system-ui'; x.fillText('ombres des nuages', 10, H - 10);
 }
 
-// ---------- score ----------
+// ---------- score : énergie nette par mille, pénalité de retard ----------
+// 1000 points si la batterie ne donne rien (panneaux ≥ consommation), 0 à 2000 Wh par mille ; au-delà du délai, le score
+// fond de 3 % par % de retard. Parcours non fini : estimation à l'allure du moment.
 function score(g) {
-  const s = g.s, nm = Math.max(0.05, s.dist / 1852), whnm = s.E.batt * 1000 / nm, D = g.course.dist / (5 * KN);
-  const e = 600 * clamp((600 - whnm) / 600, 0, 1), tm = 400 * clamp((D - g.t) / (0.7 * D), 0, 1);
-  return { whnm, e, tm, total: g.course.next >= 6 ? (g.t > 2 * D ? (e + tm) / 2 : e + tm) : (e + tm) * (g.course.next / 6) };
+  const s = g.s, nm = Math.max(0.05, s.dist / 1852), whnm = s.E.batt * 1000 / nm, base = 1000 * clamp(1 - whnm / 2000, 0, 1);
+  const kn = s.speed / KN, eta = g.course.next >= 6 ? 0 : kn > 0.8 ? remaining(g) / s.speed : Infinity, tEnd = g.t + eta;
+  const over = Math.max(0, tEnd - g.deadline) / g.deadline, total = isFinite(tEnd) ? base * Math.max(0, 1 - 3 * over) : 0;
+  return { whnm, base, over, tEnd, total };
 }
 function finish() {
-  const g = R; g.done = true; const sc = score(g), s = g.s, stars = sc.total >= 850 ? 3 : sc.total >= 650 ? 2 : sc.total >= 400 ? 1 : 0;
-  $('result').querySelector('.card').innerHTML = `<h2>Parcours terminé</h2><div class="big">${sc.total.toFixed(0)} <small style="font-size:18px">/ 1000</small></div><div style="font-size:26px;letter-spacing:6px">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
-  <table><tr><td>Temps</td><td>${fmtT(g.t)} (objectif ${fmtT(g.course.dist / (5 * KN))})</td></tr><tr><td>Distance</td><td>${(s.dist / 1852).toFixed(2)} nm</td></tr>
-  <tr><td>Consommation moteurs</td><td>${(s.E.prop * 1000).toFixed(0)} Wh</td></tr><tr><td>Solaire récolté</td><td>${(s.E.solar * 1000).toFixed(0)} Wh</td></tr><tr><td>Bord (frigo, instruments)</td><td>${(s.E.hotel * 1000).toFixed(0)} Wh</td></tr>
-  <tr><td>Énergie nette tirée de la batterie</td><td>${(s.E.batt * 1000).toFixed(0)} Wh (${sc.whnm.toFixed(0)} Wh/nm)</td></tr><tr><td>Batterie restante</td><td>${s.soc.toFixed(1)} kWh</td></tr></table>
-  <p class="mini">Score = 600 pts d'énergie (600 Wh/nm ou plus : 0 ; production ≥ consommation : 600) + 400 pts de temps (en deçà de l'objectif calé sur 5 nd). Plus de deux fois l'objectif : score divisé par 2.</p>
-  <button class="go" id="again">Rejouer</button><button class="go sec" id="tomenu">Menu</button>`;
-  $('result').classList.remove('hidden'); $('again').onclick = () => startRun(); $('tomenu').onclick = () => { $('result').classList.add('hidden'); openMenu(); };
+  const g = R; g.done = true; const sc = score(g), s = g.s, stars = sc.total >= 600 ? 3 : sc.total >= 500 ? 2 : sc.total >= 300 ? 1 : 0;
+  $('result').querySelector('.card').innerHTML = `<h2>Parcours bouclé</h2><div class="score">${Math.round(sc.total)} <small>/ 1000</small></div><div class="stars" aria-label="${stars} étoiles sur 3">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+  <table><tr><td>Temps</td><td>${fmtT(g.t)} (délai ${fmtT(g.deadline)})</td></tr><tr><td>Distance</td><td>${fr(s.dist / 1852, 2)} milles</td></tr>
+  <tr><td>Moteurs</td><td>${Math.round(s.E.prop * 1000)} Wh</td></tr><tr><td>Bord (instruments, froid)</td><td>${Math.round(s.E.hotel * 1000)} Wh</td></tr><tr><td>Panneaux solaires</td><td>${Math.round(s.E.solar * 1000)} Wh</td></tr>
+  <tr><td>Tiré de la batterie</td><td>${Math.round(s.E.batt * 1000)} Wh, soit ${Math.round(sc.whnm)} Wh par mille</td></tr><tr><td>Batterie à l'arrivée</td><td>${fr(s.soc)} kWh</td></tr></table>
+  <p class="mini">Score : 1000 si les panneaux ont tout payé, 0 à 2000 Wh par mille ; ${sc.over > 0 ? `retard de ${Math.round(sc.over * 100)} % : score réduit de ${Math.min(100, Math.round(sc.over * 300))} %.` : 'dans le délai : pas de pénalité.'} Le meilleur compromis est rarement une vitesse constante : alterner une allure lente au soleil et des passages déjaugés coûte moins que de rester sur la bosse.</p>
+  <div class="actions"><button class="btn go" id="again">Rejouer <kbd>R</kbd></button><button class="btn" id="tomenu">Menu</button></div>`;
+  $('result').hidden = false; $('again').onclick = () => startRun(); $('tomenu').onclick = () => { $('result').hidden = true; openMenu(); };
 }
 
-// ---------- entrées, menu, aide ----------
-addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' && e.target.type === 'range' && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.target.blur();
-  if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase();
-  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
-  if (inMenu) return; keys.add(k);
-  if (k === 'h') toggleHelp(); else if (k === 'm' || k === 'escape') openMenu();
+// ---------- entrées ----------
+function act(k) {
+  if (!R) return;
+  if (k === 'h') toggleHelp(); else if (k === 'm' || k === 'escape') { if (!$('helpov').hidden) toggleHelp(); else openMenu(); }
+  else if (k === 'p' || k === ' ') { if (R.done) return; paused = !paused; $('pausePop').hidden = !paused; }
+  else if (k === 'v') setView(viewIdx + 1);
   else if (k >= '1' && k <= '4') setView(+k - 1);
-  else if (k === 'f' && R) toggleFoil();
-  else if (k === 'x' && R) { R.thrSet = 0; $('thr').value = 0; }
-  else if (k === 't') { warpI = (warpI + 1) % WARPS.length; $('warp').textContent = WARPS[warpI]; }
-  else if (k === 'r' && R) startRun();
-  else if (k === ' ' && R) paused = !paused;
+  else if (k === 'x') R.thrSet = 0;
+  // une pression brève fait un cran (2 % de manette, 0,5° de trim) ; l'appui maintenu continue ensuite à vitesse constante
+  else if (k === 'arrowup' || k === 'arrowdown') R.thrSet = clamp(Math.round((R.s.thrCmd + (k === 'arrowup' ? 0.02 : -0.02)) * 50) / 50, -0.6, 1);
+  else if (k === 'e' || k === 'pageup' || k === 'd' || k === 'pagedown') R.trimSet = clamp(Math.round((R.s.trimCmd + (k === 'e' || k === 'pageup' ? 0.5 : -0.5)) * 2) / 2, P.trimMin, P.trimMax);
+  else if (k === 't') { warpI = (warpI + 1) % WARPS.length; $('warp').textContent = '×' + WARPS[warpI]; toast(`Temps ×${WARPS[warpI]}`, '', 'warp', 1.5); }
+  else if (k === 'r') startRun();
+}
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' && e.target.type === 'range' && e.key.startsWith('Arrow')) e.target.blur();
+  if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase();
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'pageup', 'pagedown'].includes(k)) e.preventDefault();
+  if (inMenu) return; keys.add(k); if (!e.repeat) act(k);
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
-function toggleFoil() { R.foilOn = !R.foilOn; say(R.foilOn ? 'Foils en cours de sortie (≈ 4 s).' : 'Foils en cours de rentrée.', 2); }
-$('foilBtn').onclick = () => R && toggleFoil();
-$('thr').oninput = e => { if (R) R.thrSet = +e.target.value / 100; };
+addEventListener('blur', () => keys.clear());
+document.querySelectorAll('#tools button[data-k]').forEach(b => b.onclick = () => act(b.dataset.k));
+// gaz et trim à la souris : cliquer-glisser sur la barre
+function barDrag(id, set) {
+  const el = $(id); let on = false;
+  const go = e => { const r = el.getBoundingClientRect(); set(clamp((e.clientX - r.left) / r.width, 0, 1)); };
+  el.addEventListener('pointerdown', e => { on = true; el.setPointerCapture(e.pointerId); go(e); });
+  el.addEventListener('pointermove', e => on && go(e)); el.addEventListener('pointerup', () => { on = false; });
+}
+barDrag('thrBar', f => { if (R) R.thrSet = Math.round((f * 1.6 - 0.6) * 50) / 50; });
+barDrag('trimBar', f => { if (R) R.trimSet = Math.round((P.trimMin + f * (P.trimMax - P.trimMin)) * 2) / 2; });
 let drag = null; $('c').addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; }); addEventListener('pointerup', () => { drag = null; });
 addEventListener('pointermove', e => { if (!drag || inMenu) return; lookYaw -= (e.clientX - drag.x) * 0.005; lookPitch = clamp(lookPitch + (e.clientY - drag.y) * 0.004, -0.8, 0.8); drag = { x: e.clientX, y: e.clientY }; });
-addEventListener('wheel', e => { if (inMenu || e.target.closest('#energy,#mission,#speedo')) return; zoom = clamp(zoom * (1 + Math.sign(e.deltaY) * 0.08), 0.4, 2.5); }, { passive: true });
+addEventListener('wheel', e => { if (inMenu || e.target.closest('#hud section, #help')) return; zoom = clamp(zoom * (1 + Math.sign(e.deltaY) * 0.08), 0.5, 2.5); }, { passive: true });
 
+// ---------- aide ----------
 function updateHelp() {
-  $('help').innerHTML = `<h2 style="margin:0 0 6px">Aide — catamaran solaire</h2>
-<h3>Commandes</h3><table><tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>gaz (de −25 % en marche arrière à 100 %). <kbd>X</kbd> : gaz à zéro. Le curseur « gaz » fonctionne aussi à la souris.</td></tr>
-<tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>barre. Les deux moteurs-pods s'orientent ; à basse vitesse la barre agit surtout par la poussée.</td></tr>
-<tr><td><kbd>F</kbd></td><td>sortir / rentrer les foils (≈ 4 s). Ils déjaugent le bateau au-dessus de ≈ 10 nd.</td></tr>
-<tr><td><kbd>1</kbd>–<kbd>4</kbd> · <kbd>T</kbd></td><td>vues · accélérer le temps ×1/2/4/8 (utile en mode éco, où un tour dure 20 min)</td></tr><tr><td><kbd>R</kbd> <kbd>Espace</kbd> <kbd>M</kbd></td><td>recommencer · pause · menu</td></tr></table>
-<h3>But du jeu</h3><p>Contourner les six bouées (la jaune est la suivante) en tirant le moins d'énergie nette de la batterie. Les panneaux produisent au mieux 1,1 kW (1,6 kWp) : à ≈ 4–5 nd les moteurs consomment à peu près autant, on avance « gratuitement ». Les <b>nuages noirs</b> divisent la production par 7 : leur <b>ombre</b> (décalée à l'opposé du soleil) est dessinée sur l'eau et sur la mini-carte. Batterie sous 10 % : moteurs bridés à 6 kW ; vide : il ne reste que le solaire.</p>
-<h3>Hypothèses et sources</h3><p>Base : <a href="https://seazen.fr/fr/constructeur-bateau-solaire/" style="color:#5ee3d0">SeaZen SRE23</a> (7,5 × 2,5 m, 1,8 t, 1,6 kWp, batterie 5–23 kWh, moteur 3–20 kW, 2–12 nd). Le site ne donne ni surface de panneaux, ni autonomie, ni foils : les <b>foils, les 2 × 20 kW et les 20 nœuds sont une extrapolation du jeu</b>, masse portée à 2,0 t. Résistance = frottement ITTC-57 + vague par nombre de Froude (coefficients calés, pas mesurés) ; foils : portance ∝ vitesse², finesse 16. Soleil : 1000·sin(h)^1,15 W/m² panneau à plat × rendement 0,82 ; nuage noir : 14 % (lumière diffuse, ordre de grandeur). Bord : 0,28 kW.</p>`;
+  const e = MIN_PLANE;
+  $('help').innerHTML = `<h2>Catamaran solaire</h2>
+<h3>Commandes</h3><table>
+<tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>manette des gaz, de −60 % (marche arrière) à 100 % ; <kbd>X</kbd> point mort. On peut aussi cliquer-glisser sur la barre « Gaz ». La manette règle le régime des hélices : la puissance suit à peu près son cube (50 % de manette ≈ 12 % de la puissance).</td></tr>
+<tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>barre : les deux hors-bord pivotent. La poussée orientée fait tourner, donc sans gaz on gouverne mal.</td></tr>
+<tr><td><kbd>E</kbd> <kbd>D</kbd></td><td>trim des moteurs : <kbd>E</kbd> relève, <kbd>D</kbd> rentre. La plage verte montre le meilleur trim à la vitesse du moment.</td></tr>
+<tr><td><kbd>V</kbd> · <kbd>1</kbd>–<kbd>4</kbd></td><td>vues : poursuite, poste de barre, travers (pour voir l'assiette), dessus. Glisser la souris pour regarder autour, molette pour le recul.</td></tr>
+<tr><td><kbd>T</kbd></td><td>accélérer le temps ×1, ×2, ×4, ×8 (une boucle lente au soleil dure une demi-heure).</td></tr>
+<tr><td><kbd>P</kbd> <kbd>R</kbd> <kbd>M</kbd></td><td>pause (ou <kbd>Espace</kbd>), recommencer, menu.</td></tr></table>
+<h3>Le défi</h3><p>Passez les six bouées dans l'ordre (la suivante porte un faisceau jaune) avant le délai, calculé sur une moyenne de ${PACE} nœuds. Score : 1000 si les panneaux ont tout payé, 0 à 2000 Wh tirés de la batterie par mille ; chaque pour-cent de retard retire 3 % du score.</p>
+<h3>Ce que montre la courbe « coût d'un mille »</h3>
+<p>Énergie nette tirée de la batterie pour parcourir un mille, selon la vitesse, au soleil du moment et avec votre trim. Le point rose est le vôtre, mesuré.</p>
+<p><b>Lent, au soleil</b> (3 à 4 nd) : les moteurs prennent environ 1 kW, autant que les 1,6 kWp de panneaux à midi. On avance presque gratuitement.</p>
+<p><b>Vitesse de coque, puis bosse</b> (7 à 12 nd) : la coque creuse sa vague et se cabre, la résistance atteint 14 % du poids. C'est la pire zone : il faut ≈ ${Math.round(HUMP_LEVER * 100)} % de manette (${Math.round(HUMP_KW)} kW) pour la passer.</p>
+<p><b>Déjaugé</b> (au-delà de 13 nd) : la portance de l'eau sur les fonds soulève les coques, l'assiette retombe vers 3°, la surface mouillée diminue. Une fois déjaugé, ≈ ${Math.round(e * 100)} % de manette suffisent à tenir 14–15 nd. Mille pour mille, c'est moins cher que la bosse, mais près de dix fois plus cher qu'au soleil à 4 nd.</p>
+<p><b>Trim</b> : rentrer les moteurs (−) baisse l'étrave et aide à passer la bosse ; déjaugé, le meilleur trim est proche du neutre ; à pleine vitesse, un peu relevé. Trop rentré à grande vitesse, l'étrave laboure.</p>
+<p><b>Nuages</b> : sous l'ombre d'un cumulus noir, les panneaux tombent à 14 % (lumière diffuse) ; sous un voile, à 55 %. L'ombre est décalée par rapport au nuage, à l'opposé du soleil ; la carte en haut à droite la montre.</p>
+<p><b>Batterie</b> : sous 10 %, le système de gestion bride les moteurs à 8 kW (impossible de déjauger) ; vide, il ne reste que les panneaux.</p>
+<h3>Hypothèses et sources</h3>
+<p>Base : <a href="https://seazen.fr/fr/constructeur-bateau-solaire/" target="_blank" rel="noopener">SeaZen</a> SRE 23 (7,5 × 2,5 m, ≈ 1,8 t, 1,6 kWp, batterie jusqu'à 23 kWh). Hypothèses du jeu : deux hors-bord électriques de 25 kW (50 kW) pour déjauger et tenir 20 nd, 1,9 t, coques planantes de 0,85 m au bouchain avec un V de 15°. Physique : frottement ITTC-57 et vague (bosse vers Froude 0,6) en archimédien, méthode de Savitsky (1964) une fois déjaugé ; hélices par la quantité de mouvement ; panneaux à plat, 82 % de rendement global. Coefficients calés, pas des essais du constructeur : détails dans JOURNAL.md §8.3.</p>`;
 }
-function toggleHelp() { $('helpov').classList.toggle('hidden'); paused = !$('helpov').classList.contains('hidden'); }
+function toggleHelp() { const ov = $('helpov'); ov.hidden = !ov.hidden; if (R && !R.done) { paused = !ov.hidden; $('pausePop').hidden = true; } }
 $('helpov').onclick = e => { if (e.target === $('helpov')) toggleHelp(); };
-function openMenu() { inMenu = true; paused = true; $('pmenu').classList.remove('hidden'); $('hud').classList.add('hidden'); refreshMenu(); }
-function mk(parent, items, key, render) { const el = $(parent); el.innerHTML = ''; items.forEach((it, i) => { const d = document.createElement('div'); d.className = 'opt' + (it.off ? ' off' : ''); d.innerHTML = render(it, i); d._v = it.v ?? i; d._k = key; if (it.href) d.onclick = () => { location.href = it.href; }; else if (!it.off) d.onclick = () => { cfg[key] = d._v; refreshMenu(); }; el.appendChild(d); }); }
-mk('boats', [{ v: 'solar', t: 'Catamaran solaire', d: '7,5 m · 1,6 kWp · batterie 23 kWh · foils, 20 nd' }, { href: 'kiteboat.html', t: 'Kiteboat SP80 →', d: 'Trimaran à kite qui planche, sans foil · pilotage du kite façon Aether Swiss Kite · couloir de 500 m' }, { off: 1, t: 'Trimaran volant SVR Lazartigue', d: 'Bientôt' }, { off: 1, t: 'IMOCA Initiatives-Cœur', d: 'Bientôt' }], 'boat', o => `<b>${o.t}</b><span>${o.d}</span>`);
+
+// ---------- menu ----------
+function openMenu() { inMenu = true; paused = true; $('pmenu').hidden = false; $('hud').hidden = true; $('helpov').hidden = true; refreshMenu(); }
+function mk(parent, items, key, render) {
+  const el = $(parent); el.innerHTML = '';
+  items.forEach((it, i) => {
+    const d = document.createElement('button'); d.type = 'button'; d.className = 'opt' + (it.off ? ' off' : '') + (it.href ? ' link' : ''); d.innerHTML = render(it, i);
+    d._v = it.v ?? i; d._k = key; if (it.off) d.disabled = true;
+    d.onclick = () => { if (it.href) { location.href = it.href; return; } if (it.off || !key) return; cfg[key] = d._v; refreshMenu(); };
+    el.appendChild(d);
+  });
+}
+mk('boats', [
+  { v: 'solar', t: 'Catamaran solaire', d: '7,5 m, 1,6 kWp, 23 kWh, deux hors-bord : déjauge et tient 20 nd' },
+  { href: 'kiteboat.html', t: 'Kiteboat SP80', d: 'Trimaran tiré par un kite, au planing, grande dérive ; couloir de 500 m' },
+  { off: 1, t: 'Trimaran volant SVR Lazartigue', d: 'Bientôt' }, { off: 1, t: 'IMOCA Initiatives-Cœur', d: 'Bientôt' },
+], 'boat', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('courses', COURSES, 'course', o => `<b>${o.n}</b><span>${o.d}</span>`);
-mk('tods', TODS.map(k => ({ v: k, t: TOD[k].n })), 'tod', o => `<b>${o.t}</b>`);
+mk('tods', TODS.map(k => ({ v: k, t: TOD[k].n, d: `soleil à ${TOD[k].elev}°, ${fr(solarKW(TOD[k].elev), 1)} kW` })), 'tod', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('cloudsOpt', CLOUDS, 'clouds', o => `<b>${o.n}</b><span>${o.d}</span>`);
+cfg.boat = 'solar';
 function refreshMenu() {
-  document.querySelectorAll('#pmenu .opt').forEach(d => d.classList.toggle('on', d._k && cfg[d._k] === d._v));
-  $('sknv').textContent = cfg.wkn + ' nd'; $('swavev').textContent = cfg.wave + ' cm'; $('ssocv').textContent = cfg.soc.toFixed(1) + ' kWh (' + Math.round(cfg.soc / P.battery * 100) + ' %)'; $('sdirv').textContent = cfg.wdir + '°';
+  document.querySelectorAll('#pmenu .opt').forEach(d => d.classList.toggle('on', !!d._k && cfg[d._k] === d._v));
+  $('sknv').textContent = cfg.wkn + ' nd'; $('swavev').textContent = cfg.wave + ' cm'; $('ssocv').textContent = fr(cfg.soc) + ' kWh'; $('sdirv').textContent = cfg.wdir + '°';
 }
 [['skn', 'wkn'], ['swave', 'wave'], ['ssoc', 'soc'], ['sdir', 'wdir']].forEach(([id, k]) => { $(id).oninput = e => { cfg[k] = +e.target.value; refreshMenu(); }; });
-$('sgo').onclick = () => startRun(); $('sresume').onclick = () => { inMenu = false; paused = false; $('pmenu').classList.add('hidden'); $('hud').classList.remove('hidden'); };
+$('sgo').onclick = () => startRun();
+$('sresume').onclick = () => { if (!R) return; inMenu = false; paused = R.done; $('pmenu').hidden = true; $('hud').hidden = false; };
 refreshMenu();
+frame();

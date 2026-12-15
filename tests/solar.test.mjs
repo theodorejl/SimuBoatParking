@@ -1,40 +1,96 @@
-// Catamaran solaire : résistance, déjaugeage, vitesse max, bilan d'énergie, mode secours, giration.
-import { SOLAR_BOAT as P, createSolarState, stepSolar, resistance, solarKW, irradiance, KN } from '../src/physics/solar.js';
+// Catamaran solaire à moteurs (sans foils) : bosse, déjaugeage et hystérésis, vitesse max, trim, coût d'un mille,
+// bilan d'énergie, mode secours de la batterie, giration, cohérence avec la page de jeu.
+import { readFileSync } from 'fs';
+import { SOLAR_BOAT as P, createSolarState, stepSolar, resistance, resistanceRaw, planing, bestTrim, powerFor, speedFor, thrustFor, shaftFor, leverFor, leverPower, solarKW, irradiance, KN, wrap } from '../src/physics/solar.js';
 let fail = 0; const ok = (n, c, i = '') => { console.log((c ? 'OK   ' : 'FAIL ') + n + ' ' + i); if (!c) fail++; };
 const calm = { elev: 60, cloudK: 1, wind: { x: 0, y: 0 } };
-function run(thr, foil, T = 150, env = calm, soc = 23, h = 0) {
-  const s = createSolarState(0, 0, h, soc); s.thrCmd = thr; s.thr = thr; s.fd = foil ? 1 : 0;
-  for (let t = 0; t < T; t += 1 / 120) stepSolar(s, env, { foil, steer: 0 }, 1 / 120); return s;
+function run(thr, T = 150, env = calm, soc = 23, opt = {}) {
+  const s = createSolarState(0, 0, 0, soc); s.thrCmd = thr; s.thr = thr; if (opt.u) s.u = opt.u; if (opt.trim != null) { s.trim = s.trimCmd = opt.trim; }
+  for (let t = 0; t < T; t += 1 / 120) stepSolar(s, env, { steer: opt.steer || 0 }, 1 / 120); return s;
 }
-const kn = s => s.u / KN;
-// vitesses
-const a = run(1, 1, 200), b = run(1, 0, 200);
-ok('20 nœuds atteignables avec les foils (gaz à fond)', kn(a) > 18.5 && kn(a) < 22, kn(a).toFixed(1) + ' nd');
-ok('sans foils, 20 nœuds hors de portée (< 16 nd)', kn(b) < 16, kn(b).toFixed(1) + ' nd');
-ok('déjaugé à haute vitesse : portance ≥ 70 % du poids', a.phi > 0.7, 'phi=' + a.phi.toFixed(2));
-// bosse : on la franchit, à 9 nd la résistance est un pic
-const r9 = resistance(9 * KN, 0).total, r5 = resistance(5 * KN, 0).total, r16 = resistance(16 * KN, 0).total;
-ok('bosse de résistance vers 9 nd (plus forte qu\'à 5 nd)', r9 > r5 * 2.5, `${r5.toFixed(0)} → ${r9.toFixed(0)} N`);
-ok('foils : à 18 nd la résistance est bien inférieure', resistance(18 * KN, 1).total < 0.75 * resistance(18 * KN, 0).total);
-ok('foils sortis à basse vitesse : légère pénalité', resistance(4 * KN, 1).total > resistance(4 * KN, 0).total);
-// croisière éco ≈ 5 nœuds avec ≈ 1,5 kW
-const e = run(0.04, 0, 200); const p5 = e.pElec;
-ok('gaz 4 % → vitesse de coque basse et puissance ≈ 1,6 kW', kn(e) > 3.5 && kn(e) < 6.5 && p5 > 1 && p5 < 2.2, `${kn(e).toFixed(1)} nd, ${p5.toFixed(2)} kW`);
-// bilan d'énergie
-const s = run(0.3, 0, 120); const dBatt = 23 - s.soc, bal = s.E.prop + s.E.hotel - s.E.solar;
+const kn = s => s.u / KN, W = P.m * 9.81;
+
+// 1. Pas de foils : le modèle n'en a plus trace
+ok('pas de foils dans la physique', !('fd' in createSolarState(0, 0, 0)) && !('foilSCL' in P));
+
+// 2. Vitesse maximale ≈ 20 nd à 50 kW ; à 40 kW on n'y arrive pas (justifie les 2 × 25 kW)
+const full = run(1, 120);
+ok('plein gaz en eau calme : 20 à 21,5 nd', kn(full) > 20 && kn(full) < 21.5, kn(full).toFixed(1) + ' nd');
+ok('avec 40 kW seulement : < 19 nd', speedFor(40, 0, 25 * KN) / KN < 19, (speedFor(40, 0, 25 * KN) / KN).toFixed(1) + ' nd');
+
+// 3. Bosse : pic de résistance vers 10 nd (12–16 % du poids), puis la résistance baisse en déjaugeant
+const rw = k => resistance(k * KN, 0).total / W;
+const peak = [8, 9, 10, 11, 12].reduce((a, k) => rw(k) > rw(a) ? k : a, 8);
+ok('pic de résistance entre 9 et 11 nd', peak >= 9 && peak <= 11, `${peak} nd`);
+ok('bosse : 12 à 16 % du poids', rw(peak) > 0.12 && rw(peak) < 0.16, (rw(peak) * 100).toFixed(1) + ' %');
+ok('déjaugé à 14 nd : résistance plus faible que sur la bosse', rw(14) < 0.85 * rw(peak), `${(rw(14) * 100).toFixed(1)} % contre ${(rw(peak) * 100).toFixed(1)} %`);
+ok('assiette cabrée sur la bosse (5 à 7°), 2,5 à 4,5° déjaugé', resistance(10 * KN).tau > 5 && resistance(10 * KN).tau < 7 && resistance(19 * KN).tau > 2.5 && resistance(19 * KN).tau < 4.5,
+  `${resistance(10 * KN).tau.toFixed(1)}° → ${resistance(19 * KN).tau.toFixed(1)}°`);
+ok('régime : archimédien à 5 nd, planant à 17 nd', resistance(5 * KN).wP === 0 && resistance(17 * KN).wP > 0.99);
+
+// 4. Savitsky à 20 nd : longueur mouillée plus courte que la flottaison, frottement et pression du même ordre
+const sv = planing(20 * KN, 0);
+ok('Savitsky 20 nd : longueur mouillée < flottaison', sv.lam * P.b < P.Lwl, `${(sv.lam * P.b).toFixed(1)} m / ${P.Lwl} m`);
+ok('Savitsky 20 nd : frottement et pression comparables', sv.fric / sv.press > 0.6 && sv.fric / sv.press < 2, `${sv.fric.toFixed(0)} / ${sv.press.toFixed(0)} N`);
+
+// 5. Déjauger : il faut ≈ 55–62 % de la puissance ; ensuite on tient le plan avec moins (hystérésis)
+const up = f => speedFor(f * P.pMax, 0, 0) / KN, down = f => speedFor(f * P.pMax, 0, 22 * KN) / KN;
+let fUp = 1; for (let f = 0.4; f <= 1; f += 0.01) if (up(f) > 13) { fUp = f; break; }
+ok('seuil pour franchir la bosse : 52 à 62 % de la puissance', fUp > 0.52 && fUp < 0.62, Math.round(fUp * 100) + ' %');
+ok('manette : régime → puissance au cube ; la bosse se passe vers 80–88 % de manette, 5 nd vers 30–45 %', Math.abs(leverPower(0.5) - P.pMax / 8) < 1e-9 && leverFor(fUp * P.pMax) > 0.8 && leverFor(fUp * P.pMax) < 0.88 && leverFor(powerFor(5 * KN)) > 0.3 && leverFor(powerFor(5 * KN)) < 0.45,
+  `bosse ${Math.round(leverFor(fUp * P.pMax) * 100)} %, 5 nd ${Math.round(leverFor(powerFor(5 * KN)) * 100)} %`);
+const fHold = fUp - 0.03;
+ok('hystérésis : juste sous le seuil, on reste déjaugé si on l\'était', up(fHold) < 11 && down(fHold) > 13, `${up(fHold).toFixed(1)} nd en partant de 0, ${down(fHold).toFixed(1)} nd en partant déjaugé`);
+
+// 6. Trim : rentrer aide sur la bosse ; trop rentré à pleine vitesse coûte ; meilleur trim près du neutre déjaugé
+ok('trim rentré (−4°) : −8 % de puissance ou plus sur la bosse', powerFor(10 * KN, -4) < 0.92 * powerFor(10 * KN, 0), `${powerFor(10 * KN, 0).toFixed(1)} → ${powerFor(10 * KN, -4).toFixed(1)} kW`);
+ok('trim très rentré à 20 nd : plus cher que neutre', powerFor(20 * KN, -4) > powerFor(20 * KN, 0));
+const b18 = bestTrim(18 * KN), b10 = bestTrim(10 * KN);
+ok('meilleur trim : rentré sur la bosse, entre −2,5° et +1° déjaugé', b10.best <= -3 && b18.best >= -2.5 && b18.best <= 1, `${b10.best}° à 10 nd, ${b18.best}° à 18 nd`);
+
+// 7. Coût d'un mille (eau calme, sans soleil) : bon marché au soleil lent, pire sur la bosse, déjaugé entre les deux
+const whnm = k => (powerFor(k * KN, 0) + P.hotel) * 1000 / k;
+ok('4 nd : moins de 400 Wh par mille', whnm(4) < 400, whnm(4).toFixed(0) + ' Wh/mille');
+ok('la bosse (10 nd) coûte plus par mille que le déjaugé (15 nd)', whnm(10) > 1.3 * whnm(15), `${whnm(10).toFixed(0)} contre ${whnm(15).toFixed(0)}`);
+ok('déjaugé : 4 à 8 fois plus cher par mille qu\'à 4 nd', whnm(15) / whnm(4) > 4 && whnm(15) / whnm(4) < 8, (whnm(15) / whnm(4)).toFixed(1) + ' ×');
+ok('à 3–4 nd les moteurs prennent ≈ le soleil de midi (0,6 à 1,3 kW)', powerFor(3.5 * KN) > 0.6 && powerFor(3.5 * KN) < 1.3, powerFor(3.5 * KN).toFixed(2) + ' kW');
+
+// 8. Hélices et chaîne électrique
+const Tb = thrustFor(shaftFor(P.pMax * 0.78) * 1000, 0);
+ok('poussée à point fixe : 4 à 6 kN', Tb > 4000 && Tb < 6000, Tb.toFixed(0) + ' N');
+ok('à l\'arrêt, gaz à zéro : aucun courant moteur', run(0, 5).pElec === 0);
+
+// 9. Bilan d'énergie
+const s = run(0.3, 120); const dBatt = 23 - s.soc, bal = s.E.prop + s.E.hotel - s.E.solar;
 ok('conservation : décharge batterie = moteur + bord − solaire', Math.abs(dBatt - bal) < 0.01, `${dBatt.toFixed(3)} vs ${bal.toFixed(3)} kWh`);
-const full = run(0, 0, 60, calm, 22.99); ok('batterie pleine : le surplus solaire est perdu (≤ capacité)', full.soc <= 23.0001);
-// solaire
+const fullB = run(0, 60, calm, 22.99); ok('batterie pleine : le surplus solaire est perdu (≤ capacité)', fullB.soc <= 23.0001 && fullB.E.spilled > 0);
 ok('1,6 kWp : soleil de midi ≈ 1,0–1,3 kW', solarKW(60) > 0.95 && solarKW(60) < 1.35, solarKW(60).toFixed(2) + ' kW');
 ok('gros nuage : 14 % de la production', Math.abs(solarKW(60, 0.14) / solarKW(60) - 0.14) < 1e-9);
 ok('soleil bas : moins de production', solarKW(10) < solarKW(60) * 0.35 && irradiance(-3) === 0);
-// mode secours
-const low = run(1, 1, 60, calm, 1.0); ok('batterie < 10 % : puissance limitée (6 kW)', low.pElec <= 6.01 && low.limp >= 1, low.pElec.toFixed(1) + ' kW');
-const dead = run(1, 1, 30, { ...calm, cloudK: 0.14 }, 0.0); ok('batterie vide sous un nuage : quasi à l\'arrêt', kn(dead) < 1.5 && dead.limp === 2, kn(dead).toFixed(1) + ' nd');
-// giration
-function turn(thr) { const s = createSolarState(0, 0, 0, 20); s.thrCmd = thr; s.thr = thr; for (let t = 0; t < 40; t += 1 / 120) stepSolar(s, calm, { steer: 1, foil: 0 }, 1 / 120); return s; }
-const tr = turn(0.05), rad = tr.speed / Math.abs(tr.r);
-ok('giration à ≈ 5 nd : rayon de 2 à 6 longueurs', rad > 2 * P.L && rad < 6 * P.L, `${rad.toFixed(0)} m, ${kn(tr).toFixed(1)} nd`);
+const low = run(1, 60, calm, 1.0); ok('batterie < 10 % : moteurs bridés à 8 kW, plus de déjaugeage', low.pElec <= 8.01 && low.limp >= 1 && kn(low) < 9, `${low.pElec.toFixed(1)} kW, ${kn(low).toFixed(1)} nd`);
+const dead = run(1, 30, { ...calm, cloudK: 0.14 }, 0.0); ok('batterie vide sous un nuage : quasi à l\'arrêt', kn(dead) < 2 && dead.limp === 2, kn(dead).toFixed(1) + ' nd');
+
+// 10. Dynamique : déjauger en moins de 12 s plein gaz, giration, sens de la barre
+const acc = createSolarState(0, 0, 0, 20); acc.thrCmd = 1; let tPlane = null;
+for (let t = 0; t < 30; t += 1 / 120) { stepSolar(acc, calm, { steer: 0 }, 1 / 120); if (tPlane == null && acc.wP > 0.85) tPlane = acc.t; }
+ok('plein gaz depuis l\'arrêt : déjaugé en 4 à 12 s', tPlane > 4 && tPlane < 12, tPlane?.toFixed(1) + ' s');
+ok('l\'assiette suit : cabrée puis à plat', acc.tau < 4.5 && acc.rise > 0.1, `assiette ${acc.tau.toFixed(1)}°, coque levée de ${(acc.rise * 100).toFixed(0)} cm`);
+const tr = run(0.38, 40, calm, 20, { steer: 1 }), rad = tr.speed / Math.abs(tr.r);
+ok('giration lente (≈ 5 nd) : rayon de 2 à 5 longueurs', rad > 2 * P.L && rad < 5 * P.L, `${rad.toFixed(0)} m à ${kn(tr).toFixed(1)} nd`);
 ok('barre à droite : le cap augmente (virage à tribord)', tr.r > 0);
-const sa = run(0, 0, 40, { elev: 60, cloudK: 1, wind: { x: 0, y: 10 * KN } }); ok('vent seul : le bateau dérive sous le vent', sa.y > 0 || sa.x !== 0, `y=${sa.y.toFixed(1)}`);
+const tf = run(1, 30, calm, 20, { steer: 1, u: 20 * KN }), radF = tf.speed / Math.abs(tf.r);
+ok('giration déjaugée : rayon de 4 à 9 longueurs', radF > 4 * P.L && radF < 9 * P.L, `${radF.toFixed(0)} m à ${kn(tf).toFixed(1)} nd`);
+const noThr = run(0, 20, calm, 20, { steer: 1, u: 1.5 * KN }); ok('sans gaz, à 1,5 nd, la barre agit à peine', Math.abs(noThr.r) < 0.02, (noThr.r * 57.3).toFixed(2) + ' °/s');
+const sa = run(0, 40, { elev: 60, cloudK: 1, wind: { x: 0, y: 10 * KN } }); ok('vent seul : le bateau dérive sous le vent', sa.y > 1, `y=${sa.y.toFixed(1)} m`);
+
+// 11. Table interpolée fidèle au calcul direct
+let maxErr = 0; for (let k = 0.5; k < 30; k += 0.37) for (const t of [-3.3, 0, 2.6]) { const a = resistance(k * KN, t).total, b = resistanceRaw(k * KN, t).total; maxErr = Math.max(maxErr, Math.abs(a - b) / Math.max(50, b)); }
+ok('table de résistance : écart < 2 % au calcul direct', maxErr < 0.02, (maxErr * 100).toFixed(2) + ' %');
+
+// 12. Page de jeu : commandes et textes cohérents avec la physique
+const main = readFileSync(new URL('../src/special/main.js', import.meta.url), 'utf8'), html = readFileSync(new URL('../speciaux.html', import.meta.url), 'utf8');
+ok('page : plus de commande de foils (touche F, bouton, état)', !/foilOn|toggleFoil|\.fd\b|'f'/.test(main) && !/foilBtn|Foils/.test(html));
+ok('page : trim sur E / D, gaz ↑ ↓, barre ← →', /keys\.has\('e'\)/.test(main) && /keys\.has\('d'\)/.test(main) && /arrowup/.test(main) && /arrowright/.test(main));
+ok('page : contrôle d\'occultation exposé (__proj)', /window\.__proj\s*=/.test(main));
+ok('page : 2 × 25 kW annoncés comme hypothèse', /25 kW/.test(html) && /hypothèse/.test(html) && P.pMax === 50);
 console.log(fail ? `\n${fail} ÉCHEC(S)` : '\nTout est bon'); process.exit(fail ? 1 : 0);
