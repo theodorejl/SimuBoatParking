@@ -39,7 +39,7 @@ const far = () => ({ x: 400, y: 1000, h: 0, L: 12.4, B: 4 });
 { const r = run('int', 600, far), s = r.tr.stats;
   ok('intense : aucune valeur non numérique', r.nan === 0);
   ok('intense : au plus 8 places réservées, jamais celle du joueur', r.berths.length === 8 && !r.berths.includes(r.target) && r.berths.every(b => !b.free && b.reserved));
-  ok('intense : plusieurs arrivées et départs en 10 min', s.arrived >= 1 && s.departed >= 2 && s.arrived + s.departed >= 4, `arrivées ${s.arrived}, départs ${s.departed}, passages ${s.passed}, créés ${s.spawned}`);
+  ok('intense : plusieurs arrivées et départs en 10 min', s.arrived >= 1 && s.departed >= 3 && s.arrived + s.departed >= 5, `arrivées ${s.arrived}, départs ${s.departed}, passages ${s.passed}, créés ${s.spawned}`);
   ok('intense : plafond de bateaux respecté', r.maxAct <= TRAFFIC_MODES.int.maxActive + r.berths.length + 2, 'max ' + r.maxAct + ' simultanés');
   ok('intense : pas de recouvrement entre bateaux', r.minSep > 0.3, 'écart mini ' + r.minSep.toFixed(1) + ' m entre coques ' + (r.worst || ''));
   ok('intense : jamais au centre d\'un obstacle (catway, ponton, digue, côte)', r.inObst === 0, r.inObst + ' pas');

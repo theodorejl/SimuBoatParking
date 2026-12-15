@@ -168,7 +168,7 @@ function blocker(tr, b, tx, ty, v, others) {
   const vref = Math.max(v, 1.5), bvx = tx * vref, bvy = ty * vref, hb = Math.atan2(ty, tx), cbs = b.p.circles, MARGIN = 2.0;
   const circlesAt = (x, y, h, cs) => { const c = Math.cos(h), s = Math.sin(h); return cs.map(q => [x + q.x * c, y + q.x * s, q.r]); };
   for (const o of others) {
-    if (o === b || o.gone || (o.leg && o.leg.k === 'dwell')) continue;   // bateau à couple dans sa place : hors des voies
+    if (o === b || o.gone || (o.leg && o.leg.k === 'dwell') || (o.tag === 'departure' && o.leg && o.leg.k === 'lock' && o.berth && o.berth.tr.boat === o)) continue;   // bateau à couple dans sa place : hors des voies
     const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy); if (d > 100 + b.L + o.L) continue;
     const ovx = o.vx || 0, ovy = o.vy || 0, ocs = o.p ? o.p.circles : Array.from({ length: 5 }, (_, i) => ({ x: (i - 2) * o.L / 5, r: o.B / 2 }));
     // conflit prévu dans les 12 prochaines secondes (positions en ligne droite, coques réelles), ou déjà trop près
@@ -190,7 +190,7 @@ function blocker(tr, b, tx, ty, v, others) {
 // Les bateaux déjà arrêtés par priorité (blockT > 0) ne comptent pas : ils nous laissent la place, sinon blocage mutuel.
 function zoneClear(b, x, y, r, others) {
   for (const o of others) {
-    if (o === b || o.gone || (o.leg && o.leg.k === 'dwell')) continue;
+    if (o === b || o.gone || (o.leg && o.leg.k === 'dwell') || (o.tag === 'departure' && o.leg && o.leg.k === 'lock' && o.berth && o.berth.tr.boat === o)) continue;
     const d = Math.hypot(o.x - x, o.y - y);
     if (d < reach(b) + reach(o) + 1 || (o.blockT === 0 && d < r + o.L / 2 + 1.5)) return false;
   }
