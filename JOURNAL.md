@@ -40,6 +40,7 @@ Source : base `~/.claude/claude-carbon/carbon.db`, table `sessions`, relevée le
 | 13 | 15/12/2026 09:48 | Bateaux spéciaux : catamaran solaire (commit 26) et kiteboat SP80 (commit 27) — §6.1, 6.2 | — | — | — | — | non recalculé |
 | 14 | 15/12/2026 ≈ 10:00 | Carte de la baie Beaulieu / Saint-Jean-Cap-Ferrat (commit 28) — §6.3 | — | — | — | — | non recalculé |
 | 15 | 15/12/2026 10:30 (précision SP80 à 10:47) | Refonte des bateaux spéciaux : kite façon mode expert d'Aether Swiss Kite, SP80 sans foil ; voilier (réglages plus sensibles, nouveau panneau) ; puis solaire, SVR Lazartigue, IMOCA — commits 29 et suivants, §8 | — | — | — | — | non recalculé |
+| 16 | 16/12/2026 10:34 (réponse à 10:39, photos à 10:45) | SeaZen à part ; dessin fidèle d'après la brochure SRE et les photos ; deux modes de jeu (course chronométrée avec nom et classement, défi énergie actuel) — commits 34 et 35, §8.6 | — | — | — | — | non recalculé |
 
 Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1. … » à « 21. … » (plus « 10b »).
 
@@ -814,3 +815,52 @@ Temps simulés, quatre équipages automatiques, eau plate, sans risées, aucun c
   - les ballasts ;
   - le pilote automatique réel du bateau, qui suit le vent apparent.
 - La consommation (tokens, CO₂) de cette étape n'a pas été recalculée.
+
+### 8.6 Étapes 34 et 35 — SeaZen à part, dessin fidèle, course chronométrée
+
+Demande (16/12/2026, 10:34) : « mets à part le mode seasen ; améliore largement son réalisme du design du bateau en te basant sur les photos de la Brochure-SRE_Francais ; propose 2 modes de jeu : 1 course avec genre de parcours entre bouées et temps, classement des historiques de temps où au début de chaque partie on doit écrire le nom du joueur ; 1 autre mode de jeu avec le mode de jeu actuel ». J'ai demandé s'il fallait garder les 20 nœuds (la brochure annonce 7 nœuds). Réponse (10:39) : « Garder 20 nœuds avec le nouveau look et un gros hors-bord central […] je veux pas que tu touches à la physique ou que tu te lances dans de grands travaux, je veux juste que tu t'appliques particulièrement pour faire un design fidèle et que tu ajoutes le mode de jeu de course simplement ». Puis (10:45) : « tu peux aussi te baser sur ces photos "Photos seazen" ».
+
+**La physique n'a pas changé** : `src/physics/solar.js` est identique (2 × 25 kW, 20 nd, Savitsky).
+
+#### Étape 34 — dessin d'après la brochure et les photos
+
+**Sources.**
+- Brochure `Infos TJL/Brochure-SRE_Francais.pdf` (fichier de l'utilisateur, non versionné). Texte : « Le SRE23 est un catamaran électro-solaire de 7 x 2,5 m pour 10 personnes » ; deux versions, « Moteur 3 kW | Batterie 5,4 kWh » et « Moteur 6 kW | Batterie 5,4 kWh », « Jusqu'à 7 nœuds » ; « 20 000 km sans recharge à quai ni carburant » ; 9 personnes en catégorie C, 10 en D ; « solariums » et « ombrière centrale ». Photos : vue aérienne de l'arrière, trois-quarts bâbord, vue d'étrave, table.
+- Dossier `Infos TJL/Photos seazen` (quatre captures de l'utilisateur, non versionnées). Elles montrent la version de location bleue : bandeaux bleus, montants blancs, ombrière jusqu'à l'arrière. **Ce n'est pas la même version que la brochure.** J'ai gardé la disposition, les couleurs et l'équipement de la brochure (le SRE 23 que le jeu annonce) et je n'ai pris aux photos que ce que la brochure ne montre pas : les deux vues de profil donnent les proportions, la forme des étraves et la place du hors-bord ; le gros plan du poste donne le volant.
+- Les chiffres déjà cités au §8.3 (page du site : 7,5 × 2,5 m, ≈ 1,8 t, 1,6 kWp, batterie de 5 à 23 kWh, moteur de 3 à 20 kW) restent ceux de la physique. **La brochure et le site ne donnent pas la même longueur** (7 m contre 7,5 m) : le dessin fait 7 m, la physique garde 7,5 m.
+
+**Mesures sur les profils**, ramenées aux 7 m de la coque (lecture à l'écran, à ±10 % environ à cause de la perspective) :
+- coque blanche ≈ 0,6 m au-dessus de l'eau, pont ≈ 0,75 m ;
+- pavois ≈ 0,55 m au-dessus du pont ;
+- ombrière ≈ 2,05 m au-dessus du pont ;
+- étraves inversées : la pointe de la coque est à la flottaison et le haut de la coque s'arrête ≈ 0,6 m plus en arrière ; l'avant arrondi du pont la recouvre ;
+- sur la vue aérienne de la brochure : 2 × 4 panneaux, l'ombrière couvre l'avant et le milieu, le pont arrière dégagé fait environ 2 m.
+
+**Ce qui est dessiné** (`src/render/solarCat.js`, réécrit) :
+- deux coques fines (0,68 m) à flancs droits, bouchain arrondi, fond en V et tableau plat ; blanc au-dessus d'une ligne qui monte vers l'avant, bleu marine en dessous, avec un bord net (une rangée de sommets sur la ligne peinte) ;
+- plateforme pleine largeur : avant en U (rayon 1 m), coins arrière arrondis, chant en bois, dessus en teck clair (lattes de 10 cm, joints noirs, aboutements décalés, texture dessinée au chargement), dessous blanc ;
+- pavois gris le long des bords, bas à l'avant, avec main courante ;
+- banquettes blanches à coussins beiges de part et d'autre de la table, boudins de dossier beiges au-dessus du pavois ; table ovale sur deux pieds alu ;
+- à bâbord, sous le bord arrière de l'ombrière : console blanche avec petit écran et volant, siège baquet blanc ; derrière, une banquette basse ;
+- à tribord : coffre à batteries à couvercle en bois ;
+- ombrière plate : cadre alu et 8 panneaux souples (cellules anthracite, fines lignes blanches) sur quatre montants fins ;
+- mât de feu blanc et pavillon français (qui flotte) à bâbord arrière ;
+- pont arrière avec trappe carrée ; puits moteur au centre du tableau, gainé d'inox ;
+- **un gros hors-bord central** à capot gris clair, qui pivote avec la barre et se relève avec le trim ; hélice tripale ;
+- échelle de bain inox dépliée sur le tableau tribord.
+
+**Ce qui n'est pas reproduit** : immatriculations, noms et lettrages (« SIGEL Nice », « NICE », « seaZen », « SunSeaRider », numéros), personnes à bord, défenses.
+
+**Écart entre dessin et physique, assumé** : on voit un seul hors-bord, mais la physique compte toujours deux hélices de 25 kW (50 kW au total). Pour la poussée et la consommation, cela revient au même ; seul l'effet de couple d'une hélice unique n'est pas modélisé. L'aide et le menu le disent. Coques dessinées de 0,68 m contre 0,85 m au bouchain dans la physique.
+
+**Jeu** (`src/special/main.js`) :
+- cadrage : un seul point « moteur » au centre au lieu de deux ;
+- écume : troisième sillage au centre (remous de l'hélice, plus fort avec les gaz), comme sur la photo aérienne ; sillages des coques recalés sur le tableau dessiné ;
+- vue du poste de barre : œil du barreur assis sur le siège bâbord, 0,55 m derrière le volant ;
+- textes : « le hors-bord central pivote », « trim du moteur », « Moteur » dans le tableau de bord ; sources de l'aide et texte du menu réécrits (brochure contre site, 50 kW en hypothèse).
+
+**Vérifications** :
+- rendus côte à côte avec les photos, aux mêmes angles (aérienne arrière, trois-quarts bâbord, étrave, arrière en plongée) et de profil à hauteur d'eau. Ils ont fait corriger : le volant trop près de l'œil (console avancée, œil reculé et remonté), le tableau de bord trop sombre, le dessous du pont (couvercle du dessous en blanc au lieu d'un plan doublé) ;
+- dans le jeu, à 20,3 nd déjaugé, 1280×720 et 1024×640 : aucune erreur de console ; poursuite, travers et dessus sans aucun point du bateau sous un panneau ;
+- `tests/solar.test.mjs` : contrôle « 2 × 25 kW » remplacé par « hors-bord de 50 kW annoncé comme hypothèse, écart avec la brochure dit », plus « un seul hors-bord, au centre du tableau ». `npm test` : 619 contrôles au vert. Build OK.
+

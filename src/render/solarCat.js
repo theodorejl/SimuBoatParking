@@ -1,39 +1,51 @@
-// Modèle 3D du catamaran solaire à moteurs (d'après le SeaZen SRE 23 « Powercat », console centrale) : deux coques
-// planantes à bouchain et tableau arrière, nacelle, console de barre avec pare-brise, grand toit photovoltaïque sur montants,
-// deux hors-bord électriques qui pivotent (barre) et se relèvent (trim). Pas de foils.
+// Modèle 3D du catamaran électro-solaire SeaZen SRE 23, dessiné d'après les photos de la brochure SRE (vue aérienne de
+// l'arrière, trois-quarts bâbord, vue d'étrave, table). Les deux photos de profil du dossier « Photos seazen » (version
+// de location, même coque) donnent les proportions que la brochure ne montre pas.
+// Brochure : 7 × 2,5 m, 10 personnes ; deux coques fines blanches à fond bleu marine ; plateforme pleine largeur en teck
+// clair, bord en bois, avant arrondi en U ; pavois gris ; banquettes à coussins beiges et boudins de dossier ; table ovale
+// sur deux pieds ; siège baquet blanc et petite console à bâbord ; coffre à batteries à tribord ; toit plat de 2 × 4
+// panneaux souples dans un cadre alu sur quatre montants fins ; mât de feu et pavillon à bâbord arrière ; pont arrière
+// dégagé avec trappe ; puits moteur au centre du tableau ; échelle de bain à tribord.
+// Mesures sur les profils, ramenées aux 7 m : coque ≈ 0,6 m au-dessus de l'eau, pont ≈ 0,75 m, pavois ≈ 0,55 m, toit
+// ≈ 2,05 m au-dessus du pont ; étraves inversées (le haut de la coque finit ≈ 0,6 m en arrière de la pointe, à la
+// flottaison, que l'avant arrondi du pont recouvre) ; hors-bord au centre du tableau, capot au niveau du pont.
+// Écarts voulus : un gros hors-bord central (≈ 50 kW, hypothèse du jeu ; la brochure annonce 3 ou 6 kW) ; aucun nom,
+// aucune immatriculation, aucun lettrage (« SIGEL Nice », « NICE », « seaZen », « SunSeaRider », numéros) ; personne à bord.
 // Repère : x vers l'avant, y vers le haut, z vers tribord ; flottaison au repos y = 0.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-// coque planante : bordé de muraille de la lisse au bouchain, fond en V (bouchain → quille), étrave fine, tableau plat.
-// Couleurs par sommet : blanc au-dessus de la flottaison, antifouling en dessous, liseré au bouchain.
-export function planingHullGeo(L, b, deadrise, deck, cols = { top: 0xf3f5f3, bottom: 0x23456b }) {
-  const NS = 30, pts = [], tb = Math.tan(deadrise * Math.PI / 180);
+const clamp01 = v => Math.min(1, Math.max(0, v));
+
+// coque fine : flancs droits, bouchain arrondi, fond en V, tableau plat, étrave inversée (pointe à la flottaison).
+// Deux couleurs à bord net (une rangée de sommets sur la ligne peinte) : blanc au-dessus, bleu marine en dessous.
+function sreHullGeo(L, b, top, cols) {
+  const NS = 44, x0 = -L / 2, xTip = L / 2 + 0.05, xTop = L / 2 - 0.62, xKeel = L / 2 - 1.35, yTip = 0.05, keel0 = -0.3, rows = [];
   for (let i = 0; i <= NS; i++) {
-    const u = i / NS, x = -L / 2 + u * L;                                       // u = 0 au tableau, 1 à l'étrave
-    const fwd = Math.max(0, (u - 0.55) / 0.45);                                  // avant de la coque : affinement
-    const half = b / 2 * Math.max(0.02, Math.sqrt(Math.max(0, 1 - fwd * fwd)) * (1 - 0.06 * (1 - u)));
-    const chineY = -0.16 + 0.34 * Math.pow(fwd, 1.8);                            // le bouchain remonte vers l'étrave
-    const keelY = chineY - half * tb - 0.10 * fwd * (1 - fwd) - 0.02;            // V plus creux à l'avant
-    const top = deck + 0.18 * fwd * fwd, flare = 1 + 0.12 * fwd;
-    pts.push([
-      [x, top, -half * flare * 1.04], [x, chineY + 0.04, -half], [x, chineY, -half * 0.96], [x, keelY, 0],
-      [x, chineY, half * 0.96], [x, chineY + 0.04, half], [x, top, half * flare * 1.04],
-    ]);
+    const x = x0 + i / NS * (xTip - x0);
+    const fb = clamp01((x - xTop) / (xTip - xTop)), fk = clamp01((x - xKeel) / (xTip - xKeel));
+    const yT = yTip + (top - yTip) * Math.sqrt(1 - fb * fb);                 // étrave inversée : quart d'ellipse
+    const yK = yTip - (yTip - keel0) * Math.sqrt(1 - fk * fk);              // le brion remonte jusqu'à la pointe
+    const fw = clamp01((x - 0.9) / (xTip - 0.9)), hw = Math.max(0.004, b / 2 * Math.pow(1 - fw * fw, 0.55));
+    const h = Math.max(0.001, yT - yK), yBil = yK + Math.min(0.17, 0.45 * h), yBot = yK + Math.min(0.06, 0.18 * h);
+    const yBand = Math.min(yT, Math.max(yBil, 0.1 + 0.1 * clamp01((x - 0.5) / 3)));
+    rows.push([[x, yT, -hw], [x, yBand, -hw], [x, yBil, -hw], [x, yBot, -hw * 0.62], [x, yK, 0],
+      [x, yBot, hw * 0.62], [x, yBil, hw], [x, yBand, hw], [x, yT, hw]]);
   }
-  const M = pts[0].length, pos = [], idx = [];
-  for (const r of pts) for (const p of r) pos.push(...p);
-  for (let i = 0; i < NS; i++) for (let j = 0; j < M - 1; j++) { const a = i * M + j, b2 = a + 1, c = a + M, d = c + 1; idx.push(a, c, b2, b2, c, d); }
-  const cT = pos.length / 3; pos.push(-L / 2, (pts[0][0][1] + pts[0][3][1]) / 2, 0);          // tableau arrière (plat)
-  for (let j = 0; j < M - 1; j++) idx.push(cT, j + 1, j);
-  for (let i = 0; i < NS; i++) { const a = i * M, b2 = i * M + M - 1, c = (i + 1) * M, d = (i + 1) * M + M - 1; idx.push(a, b2, c, c, b2, d); }   // pont
-  const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g0.setIndex(idx);
-  const g = g0.toNonIndexed(); g.computeVertexNormals();
-  const P = g.attributes.position, C = new Float32Array(P.count * 3), cTop = new THREE.Color(cols.top), cBot = new THREE.Color(cols.bottom);
-  for (let i = 0; i < P.count; i += 3) {                                         // couleur par triangle (bord net)
-    const y = (P.getY(i) + P.getY(i + 1) + P.getY(i + 2)) / 3, c = y < 0.05 ? cBot : cTop;
-    for (let k = 0; k < 3; k++) { C[(i + k) * 3] = c.r; C[(i + k) * 3 + 1] = c.g; C[(i + k) * 3 + 2] = c.b; }
+  const pos = [], col = [], idx = [], cW = new THREE.Color(cols.top), cN = new THREE.Color(cols.bottom);
+  const vtx = (p, c) => { pos.push(p[0], p[1], p[2]); col.push(c.r, c.g, c.b); return pos.length / 3 - 1; };
+  for (let j = 0; j < 9; j++) {                                   // bandes longitudinales ; la 9e ferme le dessus
+    const a = j, bb = (j + 1) % 9, c = j === 0 || j >= 7 ? cW : cN, base = pos.length / 3;
+    for (let i = 0; i <= NS; i++) { vtx(rows[i][a], c); vtx(rows[i][bb], c); }
+    for (let i = 0; i < NS; i++) { const A = base + 2 * i, B = A + 1, An = A + 2, Bn = A + 3; idx.push(A, An, B, B, An, Bn); }
   }
-  g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g;
+  const r0 = rows[0], q = [0, 1, 7, 8].map(k => vtx(r0[k], cW));  // tableau : haut blanc, bas bleu
+  idx.push(q[0], q[1], q[3], q[3], q[1], q[2]);
+  const cc = vtx([r0[1][0], r0[1][1], 0], cN), lo = [1, 2, 3, 4, 5, 6, 7].map(k => vtx(r0[k], cN));
+  for (let k = 0; k < 6; k++) idx.push(cc, lo[k], lo[k + 1]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
 // coque fine à bouchain rond (utilisée par le modèle du SP80)
@@ -55,79 +67,196 @@ export function hullGeo(L, wMax, draft, deck, sign) {
   g.translate(0, 0, 0); return g;
 }
 
+// plan du pont : rectangle à avant en U (grand rayon), coins arrière arrondis, puits moteur au centre du tableau
+function deckShape(L, B, Rb, Rs, wn, dn) {
+  const xs = -L / 2, xf = L / 2, hb = B / 2, s = new THREE.Shape();
+  s.moveTo(xs, wn); s.lineTo(xs, hb - Rs); s.quadraticCurveTo(xs, hb, xs + Rs, hb); s.lineTo(xf - Rb, hb);
+  s.absarc(xf - Rb, hb - Rb, Rb, Math.PI / 2, 0, true); s.lineTo(xf, -hb + Rb);
+  s.absarc(xf - Rb, -hb + Rb, Rb, 0, -Math.PI / 2, true); s.lineTo(xs + Rs, -hb);
+  s.quadraticCurveTo(xs, -hb, xs, -hb + Rs); s.lineTo(xs, -wn); s.lineTo(xs + dn, -wn); s.lineTo(xs + dn, wn); s.closePath();
+  return s;
+}
+
+// teck clair : lattes de 10 cm dans le sens de la longueur, joints noirs, aboutements décalés ; 1 m par répétition
+function teakTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const ph = 512 / 10;
+  const rect = (u, v, w, h) => { x.fillRect(u, v, w, h); if (u + w > 512) x.fillRect(u - 512, v, w, h); if (u < 0) x.fillRect(u + 512, v, w, h); };
+  for (let j = 0; j < 10; j++) {
+    const u0 = -rnd() * 256; let u = u0;
+    while (u < u0 + 511) {                                           // la rangée boucle sur 512 px
+      const w = Math.min(160 + rnd() * 120, u0 + 512 - u), l = 62 + rnd() * 8, s = 34 + rnd() * 8;
+      x.fillStyle = `hsl(${31 + rnd() * 4},${s}%,${l}%)`; rect(u, j * ph, w, ph);
+      for (let t = 0; t < 7; t++) {                                  // fil du bois
+        x.fillStyle = `hsla(28,40%,${rnd() < 0.5 ? 50 : 72}%,${0.12 + rnd() * 0.12})`;
+        rect(u, j * ph + 4 + rnd() * (ph - 8), w, 1 + rnd() * 1.5);
+      }
+      x.fillStyle = '#2f2a25'; rect(u + w - 2, j * ph, 2, ph);      // about
+      u += w;
+    }
+    x.fillStyle = '#2b2622'; rect(0, j * ph + ph - 3, 512, 3);       // joint
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// panneau souple : cellules monocristallines gris anthracite, fines lignes blanches
 function panelTexture() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d');
-  x.fillStyle = '#c8ced6'; x.fillRect(0, 0, 512, 256);
-  const cw = 512 / 10, ch = 256 / 5;
-  for (let i = 0; i < 10; i++) for (let j = 0; j < 5; j++) {
-    const g = x.createLinearGradient(i * cw, j * ch, (i + 1) * cw, (j + 1) * ch); g.addColorStop(0, '#1f3b74'); g.addColorStop(1, '#122451');
-    x.fillStyle = g; x.fillRect(i * cw + 2, j * ch + 2, cw - 4, ch - 4);
-    x.strokeStyle = 'rgba(190,205,235,.28)'; x.lineWidth = 1;
-    for (let k = 1; k < 6; k++) { const yy = j * ch + 2 + k * (ch - 4) / 6; x.beginPath(); x.moveTo(i * cw + 2, yy); x.lineTo((i + 1) * cw - 2, yy); x.stroke(); }
+  const c = document.createElement('canvas'); c.width = 256; c.height = 192; const x = c.getContext('2d');
+  x.fillStyle = '#d6dade'; x.fillRect(0, 0, 256, 192);
+  const nx = 12, ny = 8, m = 5, cw = (256 - 2 * m) / nx, ch = (192 - 2 * m) / ny;
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+    const gr = x.createLinearGradient(m + i * cw, m + j * ch, m + (i + 1) * cw, m + (j + 1) * ch);
+    gr.addColorStop(0, '#323944'); gr.addColorStop(1, '#262c35'); x.fillStyle = gr;
+    x.fillRect(m + i * cw + 0.8, m + j * ch + 0.8, cw - 1.6, ch - 1.6);
+    x.fillStyle = 'rgba(210,218,230,.35)'; for (let k = 1; k < 3; k++) x.fillRect(m + i * cw + k * cw / 3, m + j * ch + 1, 0.7, ch - 2);
   }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+function flagTexture() {
+  const c = document.createElement('canvas'); c.width = 96; c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = '#002395'; x.fillRect(0, 0, 32, 64); x.fillStyle = '#f4f4f4'; x.fillRect(32, 0, 32, 64); x.fillStyle = '#ed2939'; x.fillRect(64, 0, 32, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
 export function createSolarCatModel(opts = {}) {
-  const L = 7.5, B = 2.5, b = 0.85, g = new THREE.Group(), tilt = new THREE.Group(); g.add(tilt);
-  const hullMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.05 });
-  const white = new THREE.MeshStandardMaterial({ color: 0xf3f5f3, roughness: 0.32, metalness: 0.05 });
-  const accent = new THREE.MeshStandardMaterial({ color: opts.accent ?? 0x2a9d8f, roughness: 0.4 });
-  const teak = new THREE.MeshStandardMaterial({ color: 0xc49a66, roughness: 0.8 });
-  const grey = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.6 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x262c33, roughness: 0.55, metalness: 0.3 });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x9fc4d6, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.45 });
-  const alu = new THREE.MeshStandardMaterial({ color: 0xd3d8dd, roughness: 0.3, metalness: 0.85 });
-  const cushion = new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.9 });
+  const L = 7.0, B = 2.5, b = 0.68, zc = B / 2 - b / 2 - 0.04, deckY = 0.75, dk = 0.15, g = new THREE.Group(), tilt = new THREE.Group(); g.add(tilt);
+  const M = (color, roughness = 0.5, metalness = 0.05, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+  const hullMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.04 });
+  const white = M(0xf2f4f3, 0.32), whiteD = M(0xf2f4f3, 0.35, 0.05, { side: THREE.DoubleSide });
+  const rim = M(0xb98a58, 0.55), greyPanel = M(opts.bulwark ?? 0xa3adb7, 0.5, 0.1), alu = M(0xd5dade, 0.28, 0.85);
+  const steel = M(0xc9ced3, 0.22, 0.9), cushion = M(0xdccfb4, 0.9), lid = M(0xb48c5e, 0.7), dark = M(0x2b3035, 0.5, 0.3);
+  const cowl = M(0xc4c9ce, 0.35, 0.25), sand = M(0xcdb68d, 0.65), screen = M(0x0e1620, 0.15, 0.4, { emissive: 0x0c1c2c });
+  const teakTex = teakTexture(), teak = M(0xffffff, 0.82, 0, { map: teakTex });
   const add = (m, geo, mat, x, y, z) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; m.add(o); return o; };
-  const zc = B / 2 - b / 2 - 0.02, deckY = 0.62;
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d), rbox = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 3, r);
+  const tube = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 32, r, 8);
+  const cylX = (r, len, mat, x, y, z, parent = tilt) => { const o = add(parent, new THREE.CylinderGeometry(r, r, len, 12), mat, x, y, z); o.rotation.z = Math.PI / 2; return o; };
+
+  // coques
+  for (const sg of [-1, 1]) add(tilt, sreHullGeo(L, b, deckY - dk, { top: opts.hull ?? 0xf4f6f5, bottom: opts.bottom ?? 0x1e3557 }), hullMat, 0, 0, sg * zc);
+
+  // plateforme : dessus en teck, chant en bois, dessous blanc ; puits moteur gainé d'inox
+  const wn = 0.42, dn = 0.6, shp = deckShape(L, B, 1.0, 0.3, wn, dn);
+  const plat = new THREE.ExtrudeGeometry(shp, { depth: dk, bevelEnabled: false, curveSegments: 24 }); plat.rotateX(Math.PI / 2);
+  const lids = plat.groups[0], half = lids.count / 2; lids.count = half; plat.addGroup(lids.start + half, half, 2);   // dessus teck, dessous blanc
+  add(tilt, plat, [teak, rim, white], 0, deckY, 0);
+  const xw = -L / 2 + dn;
+  add(tilt, box(0.012, 0.34, 2 * wn), steel, xw, deckY - 0.17, 0);
+  for (const sg of [-1, 1]) add(tilt, box(dn, 0.34, 0.012), steel, xw - dn / 2, deckY - 0.17, sg * wn);
+  // trappe du pont arrière
+  const hx = -2.45;
+  add(tilt, box(0.62, 0.008, 0.62), lid, hx, deckY + 0.004, 0);
+  for (const [dx, dz, w, d] of [[0.31, 0, 0.012, 0.63], [-0.31, 0, 0.012, 0.63], [0, 0.31, 0.63, 0.012], [0, -0.31, 0.63, 0.012]]) add(tilt, box(w, 0.012, d), steel, hx + dx, deckY + 0.006, dz);
+  for (const dz of [-0.2, 0.2]) add(tilt, box(0.05, 0.014, 0.08), steel, hx + 0.3, deckY + 0.008, dz);
+
+  // pavois gris le long des bords, bas à l'avant ; main courante sur le dessus
+  const bw0 = -3.18, bw1 = 2.45, bh = 0.55, bt = 0.04, bwF = bw1 - 0.55;
+  const bs = new THREE.Shape(); bs.moveTo(bw0, 0); bs.lineTo(bw0, bh * 0.55); bs.quadraticCurveTo(bw0, bh, bw0 + 0.45, bh);
+  bs.lineTo(bwF, bh); bs.bezierCurveTo(bw1 - 0.3, bh, bw1 - 0.2, 0.05, bw1, 0); bs.closePath();
+  const bgeo = new THREE.ExtrudeGeometry(bs, { depth: bt, bevelEnabled: false, curveSegments: 14 }); bgeo.translate(0, 0, -bt / 2);
   for (const sg of [-1, 1]) {
-    add(tilt, planingHullGeo(L, b, 15, deckY, { top: opts.hull ?? 0xf3f5f3, bottom: opts.bottom ?? 0x23456b }), hullMat, 0, 0, sg * zc);
-    add(tilt, new THREE.BoxGeometry(L * 0.7, 0.045, 0.02), accent, -L * 0.05, 0.3, sg * (zc + b / 2 + 0.03));   // liseré
+    add(tilt, bgeo, greyPanel, 0, deckY, sg * (B / 2 - bt / 2 - 0.004));
+    cylX(0.022, bwF - (bw0 + 0.45), alu, (bwF + bw0 + 0.45) / 2, deckY + bh + 0.01, sg * (B / 2 - 0.024));
   }
-  // nacelle : pont entre les coques, plancher teck, bordé de fermeture avant
-  const tw = 2 * zc;
-  add(tilt, new THREE.BoxGeometry(L * 0.78, 0.14, tw + b * 0.7), white, -0.2, deckY + 0.02, 0);
-  add(tilt, new THREE.BoxGeometry(L * 0.66, 0.03, tw + b * 0.45), teak, -0.45, deckY + 0.105, 0);
-  add(tilt, new THREE.BoxGeometry(0.06, 0.28, tw + b * 0.8), white, L * 0.37, deckY + 0.12, 0);
-  // console centrale, pare-brise, volant, siège de barre ; banquettes arrière, bain de soleil avant
-  add(tilt, new THREE.BoxGeometry(0.95, 0.95, 0.95), white, 0.55, deckY + 0.58, 0);
-  add(tilt, new THREE.BoxGeometry(0.5, 0.06, 0.7), dark, 0.25, deckY + 1.07, 0).rotation.z = 0.35;
-  add(tilt, new THREE.BoxGeometry(0.03, 0.45, 0.98), glass, 0.98, deckY + 1.25, 0).rotation.z = -0.45;
-  add(tilt, new THREE.TorusGeometry(0.17, 0.02, 6, 18), dark, 0.18, deckY + 1.18, 0).rotation.y = Math.PI / 2 - 0.4;
-  add(tilt, new THREE.BoxGeometry(0.55, 0.5, 0.75), white, -0.55, deckY + 0.36, 0);
-  add(tilt, new THREE.BoxGeometry(0.5, 0.12, 0.72), cushion, -0.55, deckY + 0.67, 0);
-  for (const sg of [-1, 1]) { add(tilt, new THREE.BoxGeometry(1.6, 0.42, 0.42), white, -2.2, deckY + 0.28, sg * 0.78); add(tilt, new THREE.BoxGeometry(1.55, 0.1, 0.4), cushion, -2.2, deckY + 0.54, sg * 0.78); }
-  add(tilt, new THREE.BoxGeometry(1.2, 0.3, tw + 0.2), white, 2.1, deckY + 0.2, 0);
-  add(tilt, new THREE.BoxGeometry(1.15, 0.09, tw + 0.1), cushion, 2.1, deckY + 0.39, 0);
-  for (const sg of [-1, 1]) { const r = add(tilt, new THREE.CylinderGeometry(0.018, 0.018, 2.4, 6), alu, 2.3, deckY + 0.62, sg * (zc + 0.25)); r.rotation.z = Math.PI / 2; }
-  // toit photovoltaïque (T-top) sur quatre montants
-  const roofL = 5.0, roofW = B + 0.1, roofY = deckY + 2.12, roofX = -0.55;
-  for (const [x, z] of [[1.15, -0.9], [1.15, 0.9], [-2.6, -1.0], [-2.6, 1.0]]) add(tilt, new THREE.CylinderGeometry(0.035, 0.035, roofY - deckY, 8), alu, x, (roofY + deckY) / 2, z);
-  const tex = panelTexture(); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1.6, 1);
-  const topMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.16, metalness: 0.45 });
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(roofL, 0.06, roofW), [alu, alu, topMat, white, alu, alu]); roof.position.set(roofX, roofY, 0); roof.castShadow = true; tilt.add(roof);
-  add(tilt, new THREE.BoxGeometry(roofL + 0.04, 0.05, roofW + 0.04), accent, roofX, roofY - 0.05, 0);
-  // hors-bord électriques sur chaque tableau : pivot de barre (y) puis pivot de trim (z)
-  const motors = [];
+
+  // banquettes avant (coussins beiges) et boudins de dossier sur le pavois
+  const bx0 = 2.15, bx1 = 0.55, bl = bx0 - bx1, bxc = (bx0 + bx1) / 2;
   for (const sg of [-1, 1]) {
-    const steer = new THREE.Group(); steer.position.set(-L / 2 - 0.05, deckY - 0.05, sg * zc); tilt.add(steer);
-    const trim = new THREE.Group(); steer.add(trim);
-    add(trim, new THREE.BoxGeometry(0.42, 0.42, 0.34), dark, -0.22, 0.12, 0);
-    add(trim, new THREE.BoxGeometry(0.36, 0.05, 0.3), accent, -0.22, -0.11, 0);
-    add(trim, new THREE.BoxGeometry(0.14, 0.62, 0.08), dark, -0.2, -0.42, 0);
-    const torp = add(trim, new THREE.CapsuleGeometry(0.07, 0.3, 4, 10), grey, -0.2, -0.78, 0); torp.rotation.z = Math.PI / 2;
-    add(trim, new THREE.BoxGeometry(0.2, 0.2, 0.02), dark, -0.2, -0.93, 0);
-    const prop = new THREE.Group(); prop.position.set(-0.42, -0.78, 0); trim.add(prop);
-    for (let k = 0; k < 3; k++) { const bl = add(prop, new THREE.BoxGeometry(0.02, 0.3, 0.09), alu, 0, 0, 0); bl.rotation.x = k * 2.094; bl.rotation.y = 0.35; }
-    motors.push({ steer, trim, prop });
+    add(tilt, box(bl, 0.4, 0.46), white, bxc, deckY + 0.2, sg * (B / 2 - 0.04 - 0.23));
+    add(tilt, rbox(bl - 0.04, 0.08, 0.45, 0.03), cushion, bxc, deckY + 0.44, sg * (B / 2 - 0.04 - 0.23));
+    cylX(0.085, bwF - 0.6, cushion, (bwF + 0.6) / 2, deckY + bh + 0.17, sg * (B / 2 - 0.12));
+    for (const px of [0.8, bwF - 0.2]) add(tilt, new THREE.CylinderGeometry(0.014, 0.014, 0.16, 8), alu, px, deckY + bh + 0.08, sg * (B / 2 - 0.1));
   }
+  // coffre à batteries à tribord (couvercle en bois), banquette basse à bâbord derrière le poste
+  add(tilt, box(1.7, 0.44, 0.5), white, -0.35, deckY + 0.22, B / 2 - 0.04 - 0.25);
+  add(tilt, box(1.68, 0.03, 0.48), lid, -0.35, deckY + 0.455, B / 2 - 0.04 - 0.25);
+  add(tilt, box(0.006, 0.006, 0.48), dark, -0.62, deckY + 0.472, B / 2 - 0.04 - 0.25);
+  add(tilt, box(0.9, 0.38, 0.46), white, -2.05, deckY + 0.19, -(B / 2 - 0.04 - 0.23));
+  add(tilt, rbox(0.88, 0.07, 0.45, 0.03), cushion, -2.05, deckY + 0.415, -(B / 2 - 0.04 - 0.23));
+
+  // table ovale sur deux pieds
+  const ta = 0.365, tr = 0.31, ts = new THREE.Shape();
+  ts.moveTo(-ta, -tr); ts.lineTo(ta, -tr); ts.absarc(ta, 0, tr, -Math.PI / 2, Math.PI / 2, false); ts.lineTo(-ta, tr); ts.absarc(-ta, 0, tr, Math.PI / 2, Math.PI * 1.5, false);
+  const tg = new THREE.ExtrudeGeometry(ts, { depth: 0.04, bevelEnabled: false, curveSegments: 18 }); tg.rotateX(Math.PI / 2);
+  add(tilt, tg, sand, bxc, deckY + 0.76, 0);
+  for (const dx of [-0.42, 0.42]) {
+    add(tilt, new THREE.CylinderGeometry(0.035, 0.035, 0.72, 12), alu, bxc + dx, deckY + 0.36, 0);
+    add(tilt, new THREE.CylinderGeometry(0.11, 0.12, 0.015, 18), alu, bxc + dx, deckY + 0.008, 0);
+  }
+
+  // poste de barre à bâbord : console blanche, tableau incliné avec écran, volant ; siège baquet blanc
+  const hz = -0.75;
+  add(tilt, rbox(0.42, 0.78, 0.56, 0.04), white, -0.45, deckY + 0.39, hz);
+  const dash = add(tilt, box(0.26, 0.03, 0.46), M(0x9aa0a6, 0.85), -0.57, deckY + 0.8, hz); dash.rotation.z = 0.6;
+  const scr = add(tilt, box(0.13, 0.012, 0.2), screen, -0.575, deckY + 0.818, hz + 0.1); scr.rotation.z = 0.6;
+  const wheel = new THREE.Group(); wheel.position.set(-0.74, deckY + 0.86, hz - 0.08); wheel.rotation.z = 2.1; tilt.add(wheel);
+  const wi = new THREE.Group(); wi.rotation.y = Math.PI / 2; wheel.add(wi);
+  add(wi, new THREE.TorusGeometry(0.17, 0.017, 8, 28), white, 0, 0, 0);
+  add(wi, new THREE.CylinderGeometry(0.035, 0.035, 0.06, 12), dark, 0, 0, 0).rotation.x = Math.PI / 2;
+  for (let k = 0; k < 3; k++) { const sp = add(wi, box(0.17, 0.014, 0.014), white, 0, 0, 0); sp.geometry.translate(0.085, 0, 0); sp.rotation.z = k * 2.094 + 0.52; }
+  add(wheel, new THREE.CylinderGeometry(0.018, 0.018, 0.16, 8), steel, -0.08, 0, 0).rotation.z = Math.PI / 2;
+  add(tilt, box(0.36, 0.38, 0.38), white, -1.2, deckY + 0.19, hz);
+  add(tilt, rbox(0.5, 0.1, 0.5, 0.04), white, -1.2, deckY + 0.42, hz);
+  add(tilt, new THREE.CylinderGeometry(0.27, 0.25, 0.62, 20, 1, true, Math.PI * 0.85, Math.PI * 1.3), whiteD, -1.19, deckY + 0.76, hz);
+
+  // toit : cadre alu, 2 × 4 panneaux souples, montants fins
+  const roofL = 3.9, roofW = 2.46, roofX = 0.5, roofY = deckY + 2.05, roof = new THREE.Group(); roof.position.set(roofX, roofY, 0); tilt.add(roof);
+  for (const sg of [-1, 1]) { add(roof, box(roofL, 0.07, 0.05), alu, 0, 0, sg * (roofW / 2 - 0.025)); add(roof, box(0.05, 0.07, roofW), alu, sg * (roofL / 2 - 0.025), 0, 0); }
+  add(roof, box(roofL, 0.05, 0.035), alu, 0, 0, 0);
+  const gap = 0.03, pl = (roofL - 0.1 - 3 * gap) / 4, pw = (roofW - 0.1 - gap) / 2;
+  for (let r = 1; r < 4; r++) add(roof, box(0.035, 0.05, roofW), alu, -roofL / 2 + 0.05 + r * (pl + gap) - gap / 2, 0, 0);
+  const pTop = new THREE.MeshStandardMaterial({ map: panelTexture(), roughness: 0.22, metalness: 0.35 }), pBot = M(0xe9ecee, 0.6);
+  for (let r = 0; r < 4; r++) for (const sg of [-1, 1]) {
+    const p = new THREE.Mesh(box(pl, 0.022, pw), [alu, alu, pTop, pBot, alu, alu]);
+    p.position.set(-roofL / 2 + 0.05 + pl / 2 + r * (pl + gap), 0.046, sg * (gap / 2 + pw / 2)); p.castShadow = true; roof.add(p);
+  }
+  const postH = roofY - 0.035 - deckY, posts = [[-1.3, 1.19], [2.25, 1.16]];
+  for (const [px, pz] of posts) for (const sg of [-1, 1]) add(tilt, new THREE.CylinderGeometry(0.028, 0.03, postH, 10), alu, px, deckY + postH / 2, sg * pz);
+  // mât de feu blanc et pavillon à bâbord arrière
+  const poleH = roofY + 1.1 - (deckY + bh);
+  add(tilt, new THREE.CylinderGeometry(0.016, 0.02, poleH, 8), white, -1.33, deckY + bh + poleH / 2, -1.235);
+  add(tilt, new THREE.CylinderGeometry(0.035, 0.035, 0.1, 12), white, -1.33, roofY + 1.15, -1.235);
+  add(tilt, new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12), dark, -1.33, roofY + 1.21, -1.235);
+  const fs = new THREE.Vector3(-1.3, deckY + 1.45, -1.21), fe = new THREE.Vector3(-1.72, deckY + 1.66, -1.5);
+  add(tilt, tube([fs.toArray(), fe.toArray()], 0.01), steel, 0, 0, 0);
+  const flagGeo = new THREE.PlaneGeometry(0.45, 0.3, 10, 1); flagGeo.translate(0.225, -0.15, 0);
+  const flag = new THREE.Mesh(flagGeo, new THREE.MeshStandardMaterial({ map: flagTexture(), roughness: 0.85, side: THREE.DoubleSide }));
+  flag.position.copy(fe); flag.rotation.y = Math.PI; flag.castShadow = true; tilt.add(flag);
+  const flagX = Float32Array.from({ length: flagGeo.attributes.position.count }, (_, i) => flagGeo.attributes.position.getX(i));
+
+  // échelle de bain inox sur le tableau tribord, dépliée
+  for (const dz of [-0.17, 0.17]) add(tilt, tube([[-3.56, -0.45, zc + dz], [-3.56, deckY + 0.32, zc + dz], [-3.48, deckY + 0.46, zc + dz], [-3.32, deckY + 0.42, zc + dz], [-3.26, deckY + 0.2, zc + dz], [-3.26, deckY, zc + dz]], 0.016), steel, 0, 0, 0);
+  for (const y of [0.45, 0.16, -0.12, -0.4]) add(tilt, box(0.08, 0.02, 0.34), steel, -3.565, y, zc);
+
+  // gros hors-bord électrique au centre du tableau : pivot de barre (y) puis pivot de trim (z)
+  const motors = [], steer = new THREE.Group(); steer.position.set(xw - 0.08, deckY - 0.05, 0); tilt.add(steer);
+  const trim = new THREE.Group(); steer.add(trim);
+  add(trim, box(0.12, 0.3, 0.3), dark, 0.02, -0.05, 0);                                  // chaise de fixation
+  add(trim, rbox(0.62, 0.5, 0.42, 0.08), cowl, -0.33, 0.3, 0);                           // capot
+  add(trim, box(0.56, 0.12, 0.36), dark, -0.33, 0.0, 0);                                 // bas de capot
+  add(trim, rbox(0.22, 0.9, 0.1, 0.03), dark, -0.3, -0.5, 0);                            // embase
+  add(trim, box(0.44, 0.015, 0.27), dark, -0.34, -0.98, 0);                              // plaque anti-ventilation
+  add(trim, new THREE.CapsuleGeometry(0.08, 0.34, 6, 12), cowl, -0.3, -1.1, 0).rotation.z = Math.PI / 2;
+  add(trim, box(0.18, 0.2, 0.025), dark, -0.32, -1.25, 0);                               // aileron
+  const prop = new THREE.Group(); prop.position.set(-0.56, -1.1, 0); trim.add(prop);
+  cylX(0.05, 0.12, dark, 0, 0, 0, prop);
+  for (let k = 0; k < 3; k++) { const bl2 = add(prop, box(0.025, 0.17, 0.11), steel, 0, 0, 0); bl2.geometry.translate(0, 0.1, 0); bl2.rotation.set(k * 2.094, 0.4, 0); }
+  motors.push({ steer, trim, prop });
+
+  let ft = 0;
   g.userData = {
     tilt, motors, roof, L, B, b, zc, deckY, roofY, roofX, roofL, roofW,
-    anchors: { helm: new THREE.Vector3(-0.2, deckY + 1.72, 0.0), bow: new THREE.Vector3(L / 2 - 0.9, deckY + 0.9, 0), stern: new THREE.Vector3(-L / 2 + 0.3, deckY + 1.3, 0) },
-    // rud : angle de barre (rad), trimDeg : trim des moteurs (°), thr : gaz −1..1
+    anchors: { helm: new THREE.Vector3(-1.3, deckY + 1.28, hz), bow: new THREE.Vector3(L / 2 - 0.7, deckY + 1.0, 0), stern: new THREE.Vector3(-L / 2 + 0.5, deckY + 1.3, 0) },
+    // rud : angle de barre (rad), trimDeg : trim du moteur (°), thr : gaz −1..1
     animate(rud, trimDeg, thr, dt) {
       for (const m of motors) { m.steer.rotation.y = -rud; m.trim.rotation.z = -trimDeg * Math.PI / 180; m.prop.rotation.x += thr * 55 * dt; }
+      if (dt > 0) {
+        ft += dt; const P = flagGeo.attributes.position;
+        for (let i = 0; i < P.count; i++) { const x = flagX[i]; P.setZ(i, 0.035 * (x / 0.45) * Math.sin(ft * 9 - x * 14)); }
+        P.needsUpdate = true;
+      }
     },
   };
   return g;

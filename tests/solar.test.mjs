@@ -92,5 +92,7 @@ const main = readFileSync(new URL('../src/special/main.js', import.meta.url), 'u
 ok('page : plus de commande de foils (touche F, bouton, état)', !/foilOn|toggleFoil|\.fd\b|'f'/.test(main) && !/foilBtn|Foils/.test(html));
 ok('page : trim sur E / D, gaz ↑ ↓, barre ← →', /keys\.has\('e'\)/.test(main) && /keys\.has\('d'\)/.test(main) && /arrowup/.test(main) && /arrowright/.test(main));
 ok('page : contrôle d\'occultation exposé (__proj)', /window\.__proj\s*=/.test(main));
-ok('page : 2 × 25 kW annoncés comme hypothèse', /25 kW/.test(html) && /hypothèse/.test(html) && P.pMax === 50);
+ok('page : hors-bord de 50 kW annoncé comme hypothèse, écart avec la brochure dit', /50 kW/.test(html) && /hypothèse/.test(html) && /6 kW et 7 nœuds/.test(html) && P.pMax === 50);
+const model = readFileSync(new URL('../src/render/solarCat.js', import.meta.url), 'utf8');
+ok('dessin : un seul hors-bord, au centre du tableau', (model.match(/motors\.push\(/g) || []).length === 1 && /steer\.position\.set\([^)]*, 0\)/.test(model) && /le hors-bord central pivote/.test(main));
 console.log(fail ? `\n${fail} ÉCHEC(S)` : '\nTout est bon'); process.exit(fail ? 1 : 0);

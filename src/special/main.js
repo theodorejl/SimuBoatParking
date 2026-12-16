@@ -1,5 +1,5 @@
 // Bateaux spéciaux — menu de la catégorie et jeu du catamaran solaire.
-// Le catamaran déjauge sur ses coques (pas de foils) : ↑ ↓ gaz, ← → barre (les hors-bord pivotent), E / D trim des moteurs.
+// Le catamaran déjauge sur ses coques (pas de foils) : ↑ ↓ gaz, ← → barre (le hors-bord pivote), E / D trim du moteur.
 // Défi : boucler six bouées avant le délai en tirant le moins d'énergie possible de la batterie ; les ombres des nuages
 // coupent les panneaux. Interface en verre clair cantonnée aux coins (comme le kiteboat) ; la caméra cadre le bateau dans
 // l'espace laissé libre par les panneaux (contrôle d'occultation : window.__proj).
@@ -110,7 +110,7 @@ function keyPoints() {
   pts.bowP = Pt(u.L / 2, u.deckY + 0.18, -u.zc); pts.bowS = Pt(u.L / 2, u.deckY + 0.18, u.zc);
   pts.bowWLp = Pt(u.L / 2 - 0.5, 0, -u.zc); pts.bowWLs = Pt(u.L / 2 - 0.5, 0, u.zc);
   pts.sternWLp = Pt(-u.L / 2, 0, -zo); pts.sternWLs = Pt(-u.L / 2, 0, zo);
-  pts.motorP = Pt(-u.L / 2 - 0.3, u.deckY + 0.3, -u.zc); pts.motorS = Pt(-u.L / 2 - 0.3, u.deckY + 0.3, u.zc);
+  pts.motor = Pt(-u.L / 2 - 0.15, u.deckY + 0.5, 0);                     // capot du hors-bord central
   return pts;
 }
 function freeBand() {   // zone libre de panneaux dans la bande verticale du bateau, en ndc
@@ -220,16 +220,19 @@ function frame() {
 // de la zone mouillée (le long du bouchain) et sillage plat derrière les tableaux et les hélices
 function emitFoam(g, run, dt) {
   const s = g.s; g.emitT -= dt; if (!run || g.emitT > 0 || s.speed < 0.4) return;
-  g.emitT = 0.05; const c = Math.cos(s.h), sn = Math.sin(s.h), kn = s.speed / KN, Rr = s.R, wP = s.wP || 0, zc = g.model.userData.zc;
+  g.emitT = 0.05; const c = Math.cos(s.h), sn = Math.sin(s.h), kn = s.speed / KN, Rr = s.R, wP = s.wP || 0, ud = g.model.userData, zc = ud.zc;
   const W2 = (xb, zb) => [s.x + c * xb - sn * zb, s.y + sn * xb + c * zb];
   const hump = Rr ? clamp(Rr.wave / (P.m * 9.81) * 9, 0, 1) : 0, xs = -P.L / 2 + Math.min(P.Lwl, (Rr ? Rr.lam : 8) * P.b * 0.8);
   for (const sg of [-1, 1]) {
     const xb = lerp(P.L * 0.42, xs, wP), [bx, by] = W2(xb, sg * (zc + 0.3)), vo = Math.min(kn, 20) * (0.1 + 0.08 * wP);
     foam.emit(T, bx, by, -sn * sg * vo, c * sg * vo, 0.5 + kn * 0.04, 1.3, 1.4 + kn * 0.1, Math.min(0.5, 0.06 + kn * 0.025));
     const [ix, iy] = W2(xb, sg * (zc - 0.3)); foam.emit(T, ix, iy, sn * sg * vo * 0.6, -c * sg * vo * 0.6, 0.4 + kn * 0.03, 1.2, 1.2 + kn * 0.08, Math.min(0.4, 0.05 + kn * 0.02));
-    const [tx, ty] = W2(-P.L / 2 - 0.5, sg * zc);
+    const [tx, ty] = W2(-ud.L / 2 - 0.3, sg * zc);
     foam.emit(T, tx, ty, c * s.u * 0.05, sn * s.u * 0.05, 0.8 + 0.8 * hump, 1.6, 3.5 + kn * 0.25, Math.min(0.6, 0.12 + kn * 0.018 + 0.25 * hump));
   }
+  // remous de l'hélice du hors-bord central : troisième sillage, entre les deux coques
+  const [mx, my] = W2(-ud.L / 2 - 0.7, 0), th = Math.abs(s.thr || 0);
+  foam.emit(T, mx, my, c * s.u * 0.1, sn * s.u * 0.1, 0.35 + 0.5 * th, 1.4, 2.2 + kn * 0.12, Math.min(0.5, 0.06 + 0.3 * th + kn * 0.01));
 }
 
 // ---------- conseils au fil de l'eau (une fois chacun) ----------
@@ -239,7 +242,7 @@ function teach(g, dt) {
   if (g.humpT > 2) once(g, 'hump', 'Sur la bosse : le mille coûte le plus cher. Trim rentré (<kbd>D</kbd>) et gaz pour passer, ou redescendez sous 6 nd.', 'bad', 7);
   if (rk === 'plane') once(g, 'plane', `Déjaugé : les coques glissent. Vous pouvez réduire la manette jusqu'à ≈ ${Math.round(MIN_PLANE * 100)} % sans retomber sur la bosse.`, 'good', 7);
   if (g.shadowK < 0.5) once(g, 'shade', 'Dans l\'ombre d\'un nuage, les panneaux ne donnent plus que 14 % : la batterie paie seule.', 'bad', 6);
-  if (s.limp === 1) once(g, 'limp', 'Batterie sous 10 % : le système de gestion bride les moteurs à 8 kW. Plus moyen de déjauger.', 'bad', 7);
+  if (s.limp === 1) once(g, 'limp', 'Batterie sous 10 % : le système de gestion bride le moteur à 8 kW. Plus moyen de déjauger.', 'bad', 7);
   if (s.limp === 2) once(g, 'dead', 'Batterie vide : il ne reste que les panneaux. Cherchez le soleil.', 'bad', 7);
 }
 // repères de manette calculés une fois sur la physique : franchir la bosse, rester déjaugé (au meilleur trim)
@@ -345,7 +348,7 @@ function finish() {
   const g = R; g.done = true; const sc = score(g), s = g.s, stars = sc.total >= 600 ? 3 : sc.total >= 500 ? 2 : sc.total >= 300 ? 1 : 0;
   $('result').querySelector('.card').innerHTML = `<h2>Parcours bouclé</h2><div class="score">${Math.round(sc.total)} <small>/ 1000</small></div><div class="stars" aria-label="${stars} étoiles sur 3">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
   <table><tr><td>Temps</td><td>${fmtT(g.t)} (délai ${fmtT(g.deadline)})</td></tr><tr><td>Distance</td><td>${fr(s.dist / 1852, 2)} milles</td></tr>
-  <tr><td>Moteurs</td><td>${Math.round(s.E.prop * 1000)} Wh</td></tr><tr><td>Bord (instruments, froid)</td><td>${Math.round(s.E.hotel * 1000)} Wh</td></tr><tr><td>Panneaux solaires</td><td>${Math.round(s.E.solar * 1000)} Wh</td></tr>
+  <tr><td>Moteur</td><td>${Math.round(s.E.prop * 1000)} Wh</td></tr><tr><td>Bord (instruments, froid)</td><td>${Math.round(s.E.hotel * 1000)} Wh</td></tr><tr><td>Panneaux solaires</td><td>${Math.round(s.E.solar * 1000)} Wh</td></tr>
   <tr><td>Tiré de la batterie</td><td>${Math.round(s.E.batt * 1000)} Wh, soit ${Math.round(sc.whnm)} Wh par mille</td></tr><tr><td>Batterie à l'arrivée</td><td>${fr(s.soc)} kWh</td></tr></table>
   <p class="mini">Score : 1000 si les panneaux ont tout payé, 0 à 2000 Wh par mille ; ${sc.over > 0 ? `retard de ${Math.round(sc.over * 100)} % : score réduit de ${Math.min(100, Math.round(sc.over * 300))} %.` : 'dans le délai : pas de pénalité.'} Le meilleur compromis est rarement une vitesse constante : alterner une allure lente au soleil et des passages déjaugés coûte moins que de rester sur la bosse.</p>
   <div class="actions"><button class="btn go" id="again">Rejouer <kbd>R</kbd></button><button class="btn" id="tomenu">Menu</button></div>`;
@@ -394,22 +397,22 @@ function updateHelp() {
   $('help').innerHTML = `<h2>Catamaran solaire</h2>
 <h3>Commandes</h3><table>
 <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>manette des gaz, de −60 % (marche arrière) à 100 % ; <kbd>X</kbd> point mort. On peut aussi cliquer-glisser sur la barre « Gaz ». La manette règle le régime des hélices : la puissance suit à peu près son cube (50 % de manette ≈ 12 % de la puissance).</td></tr>
-<tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>barre : les deux hors-bord pivotent. La poussée orientée fait tourner, donc sans gaz on gouverne mal.</td></tr>
-<tr><td><kbd>E</kbd> <kbd>D</kbd></td><td>trim des moteurs : <kbd>E</kbd> relève, <kbd>D</kbd> rentre. La plage verte montre le meilleur trim à la vitesse du moment.</td></tr>
+<tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>barre : le hors-bord central pivote. La poussée orientée fait tourner, donc sans gaz on gouverne mal.</td></tr>
+<tr><td><kbd>E</kbd> <kbd>D</kbd></td><td>trim du moteur : <kbd>E</kbd> relève, <kbd>D</kbd> rentre. La plage verte montre le meilleur trim à la vitesse du moment.</td></tr>
 <tr><td><kbd>V</kbd> · <kbd>1</kbd>–<kbd>4</kbd></td><td>vues : poursuite, poste de barre, travers (pour voir l'assiette), dessus. Glisser la souris pour regarder autour, molette pour le recul.</td></tr>
 <tr><td><kbd>T</kbd></td><td>accélérer le temps ×1, ×2, ×4, ×8 (une boucle lente au soleil dure une demi-heure).</td></tr>
 <tr><td><kbd>P</kbd> <kbd>R</kbd> <kbd>M</kbd></td><td>pause (ou <kbd>Espace</kbd>), recommencer, menu.</td></tr></table>
 <h3>Le défi</h3><p>Passez les six bouées dans l'ordre (la suivante porte un faisceau jaune) avant le délai, calculé sur une moyenne de ${PACE} nœuds. Score : 1000 si les panneaux ont tout payé, 0 à 2000 Wh tirés de la batterie par mille ; chaque pour-cent de retard retire 3 % du score.</p>
 <h3>Ce que montre la courbe « coût d'un mille »</h3>
 <p>Énergie nette tirée de la batterie pour parcourir un mille, selon la vitesse, au soleil du moment et avec votre trim. Le point rose est le vôtre, mesuré.</p>
-<p><b>Lent, au soleil</b> (3 à 4 nd) : les moteurs prennent environ 1 kW, autant que les 1,6 kWp de panneaux à midi. On avance presque gratuitement.</p>
+<p><b>Lent, au soleil</b> (3 à 4 nd) : le moteur prend environ 1 kW, autant que les 1,6 kWp de panneaux à midi. On avance presque gratuitement.</p>
 <p><b>Vitesse de coque, puis bosse</b> (7 à 12 nd) : la coque creuse sa vague et se cabre, la résistance atteint 14 % du poids. C'est la pire zone : il faut ≈ ${Math.round(HUMP_LEVER * 100)} % de manette (${Math.round(HUMP_KW)} kW) pour la passer.</p>
 <p><b>Déjaugé</b> (au-delà de 13 nd) : la portance de l'eau sur les fonds soulève les coques, l'assiette retombe vers 3°, la surface mouillée diminue. Une fois déjaugé, ≈ ${Math.round(e * 100)} % de manette suffisent à tenir 14–15 nd. Mille pour mille, c'est moins cher que la bosse, mais près de dix fois plus cher qu'au soleil à 4 nd.</p>
-<p><b>Trim</b> : rentrer les moteurs (−) baisse l'étrave et aide à passer la bosse ; déjaugé, le meilleur trim est proche du neutre ; à pleine vitesse, un peu relevé. Trop rentré à grande vitesse, l'étrave laboure.</p>
+<p><b>Trim</b> : rentrer le moteur (−) baisse l'étrave et aide à passer la bosse ; déjaugé, le meilleur trim est proche du neutre ; à pleine vitesse, un peu relevé. Trop rentré à grande vitesse, l'étrave laboure.</p>
 <p><b>Nuages</b> : sous l'ombre d'un cumulus noir, les panneaux tombent à 14 % (lumière diffuse) ; sous un voile, à 55 %. L'ombre est décalée par rapport au nuage, à l'opposé du soleil ; la carte en haut à droite la montre.</p>
-<p><b>Batterie</b> : sous 10 %, le système de gestion bride les moteurs à 8 kW (impossible de déjauger) ; vide, il ne reste que les panneaux.</p>
+<p><b>Batterie</b> : sous 10 %, le système de gestion bride le moteur à 8 kW (impossible de déjauger) ; vide, il ne reste que les panneaux.</p>
 <h3>Hypothèses et sources</h3>
-<p>Base : <a href="https://seazen.fr/fr/constructeur-bateau-solaire/" target="_blank" rel="noopener">SeaZen</a> SRE 23 (7,5 × 2,5 m, ≈ 1,8 t, 1,6 kWp, batterie jusqu'à 23 kWh). Hypothèses du jeu : deux hors-bord électriques de 25 kW (50 kW) pour déjauger et tenir 20 nd, 1,9 t, coques planantes de 0,85 m au bouchain avec un V de 15°. Physique : frottement ITTC-57 et vague (bosse vers Froude 0,6) en archimédien, méthode de Savitsky (1964) une fois déjaugé ; hélices par la quantité de mouvement ; panneaux à plat, 82 % de rendement global. Coefficients calés, pas des essais du constructeur : détails dans JOURNAL.md §8.3.</p>`;
+<p>Base : <a href="https://seazen.fr/fr/constructeur-bateau-solaire/" target="_blank" rel="noopener">SeaZen</a> SRE 23. Le dessin suit les photos de la brochure du constructeur : coques fines à fond bleu marine, plateforme en teck à avant arrondi, ombrière centrale de 2 × 4 panneaux, poste de barre à bâbord, hors-bord au centre du tableau. La brochure annonce 7 × 2,5 m, 10 personnes, un moteur de 3 ou 6 kW, une batterie de 5,4 kWh et « jusqu'à 7 nœuds » ; la page du site donne 7,5 m, ≈ 1,8 t, 1,6 kWp et une batterie de 5 à 23 kWh. Hypothèses du jeu : un gros hors-bord électrique de 50 kW pour déjauger et tenir 20 nd (la physique le compte comme deux hélices de 25 kW), longueur de 7,5 m pour la physique (7 m au dessin), 1,9 t, coques planantes de 0,85 m au bouchain avec un V de 15°. Physique : frottement ITTC-57 et vague (bosse vers Froude 0,6) en archimédien, méthode de Savitsky (1964) une fois déjaugé ; hélices par la quantité de mouvement ; panneaux à plat, 82 % de rendement global. Coefficients calés, pas des essais du constructeur : détails dans JOURNAL.md §8.3.</p>`;
 }
 function toggleHelp() { const ov = $('helpov'); ov.hidden = !ov.hidden; if (R && !R.done) { paused = !ov.hidden; $('pausePop').hidden = true; } }
 $('helpov').onclick = e => { if (e.target === $('helpov')) toggleHelp(); };
