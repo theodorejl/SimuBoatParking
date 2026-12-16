@@ -126,7 +126,7 @@ function disposeRun() {
 function startRun() {
   disposeRun(); ENV = stage.ensureEnv(cfg.tod); stage.resize();
   const course = buildCourse(cfg.course, PROF), g = { course, clock: START_CLOCK, acc: 0, hudT: 0, emitT: 0, bandT: 0, bands: {}, shadow: createCrew(1, () => 0.5), adv: {}, ctl: { sel: null }, press: null,
-    helmIn: 0, pilot: null, prep: false, mult: 1, result: null, last: {}, mem: {}, stats: { vent: 0, knock: 0, tacks: 0 } };
+    helmIn: 0, pilot: null, prep: false, mult: 1, startPow: null, sheetB: {}, result: null, last: {}, mem: {}, stats: { vent: 0, knock: 0, tacks: 0 } };
   g.wind = createWind({ fromDeg: 0, kn: cfg.wkn, gustPct: cfg.gust, shiftDeg: 4 }); updateWind(g.wind, 0.01);
   g.ws = waveSet(0, cfg.wkn, cfg.wave); setWaves(ENV.water, g.ws);
   g.waveFn = cfg.wave > 0 ? (x, y) => waveHeight(g.ws, x, y, T) : null;
@@ -174,7 +174,11 @@ function playerStep(b, wv) {
   const parts = { helm: g.pilot !== null, sails: !me.sails, foils: !me.foils, keel: !me.keel };
   const goal = { noBuild: true, prep: g.prep };
   if (g.pilot !== null) goal.twa = g.pilot; else goal.hdg = s.h;
-  if (parts.sails && b.e.leg < 0 && g.clock < 0 && !b.e.ocs) goal.power = startPower(b.t, g.course, s, g.clock, DT);
+  // avant le canon, le régleur tient la vitesse pour couper la ligne au signal ; si les voiles sont au joueur, la même consigne
+  // décale ses plages vertes d'écoutes vers « choqué » (sinon elles demandent toute la puissance et il part toujours trop tôt)
+  const pre = b.e.leg < 0 && g.clock < 0 && !b.e.ocs, pw = pre ? startPower(b.t, g.course, s, g.clock, DT) : null;
+  if (parts.sails && pre) goal.power = pw;
+  g.startPow = !parts.sails && pre ? pw : null;
   crewStep(b.c, s, wv, DT, goal, parts);
   // barre à la main : ← → la déplacent ; relâchée, elle revient d'elle-même au centre
   if (!parts.helm) {
@@ -289,9 +293,13 @@ function refreshBands(dt) {
   for (const k of ['ms', 'trav', 'js']) {
     const pts = [];
     for (let i = 0; i <= 20; i++) { const v = i / 20, sa = sailForces({ ...s, act: { ...s.act, [k]: v } }, wv); pts.push({ v, X: sa.X, sc: sa.X - 0.5 * Math.max(0, Math.abs(sa.K) - Kmax) }); if (sa.X > 0 && Math.abs(sa.K) > Kfree) Kfree = Math.abs(sa.K); }
-    const best = pts.reduce((p, q) => (q.sc > p.sc ? q : p)), good = pts.filter(p => best.sc > 0 && p.sc >= best.sc * 0.96);
-    if (good.length) { const nb = { lo: good[0].v - 0.025, hi: good[good.length - 1].v + 0.025 }, o = g.bands[k]; g.bands[k] = o ? { lo: lerp(o.lo, nb.lo, 0.5), hi: lerp(o.hi, nb.hi, 0.5) } : nb; }
-    else g.bands[k] = { lo: 0.97, hi: 1 };
+    // plage : à 4 % près du meilleur score, même négatif (bout au vent en virement : on garde le moins mauvais réglage, comme
+    // l'équipage, au lieu de tout choquer et de partir en arrière ; trop de gîte partout : le meilleur est déjà choqué)
+    const best = pts.reduce((p, q) => (q.sc > p.sc ? q : p)), tol = 0.04 * Math.max(Math.abs(best.sc), 1e3), good = pts.filter(p => p.sc >= best.sc - tol);
+    if (good.length) { const nb = { lo: good[0].v - 0.025, hi: good[good.length - 1].v + 0.025 }, o = g.sheetB[k]; g.sheetB[k] = o ? { lo: lerp(o.lo, nb.lo, 0.5), hi: lerp(o.hi, nb.hi, 0.5) } : nb; }
+    // avant le départ : même décalage que l'équipage applique à ses écoutes (1 = choqué)
+    const b = g.sheetB[k], e = g.startPow !== null ? 1 - g.startPow : 0;
+    g.bands[k] = e > 0 ? { lo: b.lo + (1 - b.lo) * e, hi: b.hi + (1 - b.hi) * e, pre: 1 } : b;
   }
   g.shadow.Kfree = Kfree;
   const pl = sailPlan(g.wind.cfg.kn, g.pilot !== null ? g.pilot : tw.twa);   // toile du vent moyen (pas de chaque risée)
@@ -335,6 +343,7 @@ function updatePanel() {
       const vb = d.querySelector('.verdict b'), w = VERDICT[id], m = measText(id);
       let txt = state ? w[state] + (state === 'up' ? ' (↑)' : state === 'down' ? ' (↓)' : '') : '';
       if (m) txt = m + (txt ? ' : ' + txt : '');
+      if (b && b.pre) txt = `Avant le départ : vitesse réglée pour couper la ligne au signal${state && state !== 'ok' ? ' : ' + w[state].toLowerCase() + (state === 'up' ? ' (↑)' : ' (↓)') : ''}`;
       vb.textContent = txt; vb.className = state || '';
     }
   }

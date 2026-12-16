@@ -127,7 +127,7 @@ function disposeRun() {
 function startRun() {
   disposeRun(); ENV = stage.ensureEnv(cfg.tod); stage.resize();
   const course = buildCourse(cfg.course), g = { course, clock: START_CLOCK, acc: 0, hudT: 0, emitT: 0, bandT: 0, bands: {}, shadow: createCrew(1, () => 0.5), adv: {}, ctl: { sel: null }, press: null,
-    helmIn: 0, pilot: null, prep: false, turnTo: null, mult: 1, result: null, warnT: 0, last: {}, mem: {}, stats: { vent: 0, touch: 0, tacks: 0 } };
+    helmIn: 0, pilot: null, prep: false, turnTo: null, mult: 1, startPow: null, sheetB: {}, result: null, warnT: 0, last: {}, mem: {}, stats: { vent: 0, touch: 0, tacks: 0 } };
   g.wind = createWind({ fromDeg: 0, kn: cfg.wkn, gustPct: cfg.gust, shiftDeg: 4 }); updateWind(g.wind, 0.01);
   g.ws = waveSet(0, cfg.wkn, cfg.wave); setWaves(ENV.water, g.ws);
   g.waveFn = cfg.wave > 0 ? (x, y) => waveHeight(g.ws, x, y, T) : null;
@@ -181,7 +181,11 @@ function playerStep(b, wv) {
   const parts = { helm: g.pilot !== null, sails: !me.sails, flight: !me.flight, foils: !me.foils };
   const goal = { noBuild: true, prep: g.prep };
   if (g.pilot !== null) goal.twa = g.pilot; else goal.hdg = s.h;
-  if (parts.sails && b.e.leg < 0 && g.clock < 0 && !b.e.ocs) goal.power = startPower(b.t, g.course, s, g.clock, DT);   // le régleur tient la vitesse avant le canon
+  // avant le canon, le régleur tient la vitesse pour couper la ligne au signal ; si les voiles sont au joueur, la même consigne
+  // décale ses plages vertes d'écoutes vers « choqué » (sinon elles demandent toute la puissance et il part toujours trop tôt)
+  const pre = b.e.leg < 0 && g.clock < 0 && !b.e.ocs, pw = pre ? startPower(b.t, g.course, s, g.clock, DT) : null;
+  if (parts.sails && pre) goal.power = pw;
+  g.startPow = !parts.sails && pre ? pw : null;
   if (parts.helm || parts.sails || parts.flight || parts.foils) crewStep(b.c, s, wv, DT, goal, parts);
   // barre à la main : ← → la déplacent ; relâchée, elle revient d'elle-même au centre
   if (!parts.helm) {
@@ -287,10 +291,15 @@ function refreshBands(dt) {
   for (const k of ['ms', 'trav', 'js']) {
     const pts = [];
     for (let i = 0; i <= 20; i++) { const v = i / 20, sa = sailForces({ ...s, act: { ...s.act, [k]: v } }, env.wv); pts.push({ v, X: sa.X, ok: Math.abs(sa.K) / KMAX <= 0.78 }); }
-    const best = Math.max(...pts.filter(p => p.ok).map(p => p.X), -Infinity);
-    const good = pts.filter(p => p.ok && p.X >= best * 0.96 && best > 0);
-    if (good.length) { const nb = { lo: good[0].v - 0.025, hi: good[good.length - 1].v + 0.025 }, o = g.bands[k]; g.bands[k] = o ? { lo: lerp(o.lo, nb.lo, 0.5), hi: lerp(o.hi, nb.hi, 0.5) } : nb; }
-    else g.bands[k] = { lo: 0.97, hi: 1, flat: 1 };                    // trop de gîte partout : tout choquer
+    // à 4 % près de la meilleure poussée, même négative (bout au vent en virement : on garde le moins mauvais réglage, comme
+    // l'équipage, au lieu de tout choquer et de partir en arrière) ; aucun point sous le plafond de gîte : tout choquer
+    const best = Math.max(...pts.filter(p => p.ok).map(p => p.X), -Infinity), tol = 0.04 * Math.max(Math.abs(best), 1e3);
+    const good = pts.filter(p => p.ok && p.X >= best - tol);
+    if (good.length) { const nb = { lo: good[0].v - 0.025, hi: good[good.length - 1].v + 0.025 }, o = g.sheetB[k]; g.sheetB[k] = o ? { lo: lerp(o.lo, nb.lo, 0.5), hi: lerp(o.hi, nb.hi, 0.5) } : nb; }
+    else g.sheetB[k] = { lo: 0.97, hi: 1, flat: 1 };                   // trop de gîte partout : tout choquer (1 = choqué)
+    // avant le départ : même décalage que l'équipage applique à ses écoutes
+    const sb = g.sheetB[k], e = g.startPow !== null ? 1 - g.startPow : 0;
+    g.bands[k] = e > 0 ? { lo: sb.lo + (1 - sb.lo) * e, hi: sb.hi + (1 - sb.hi) * e, pre: 1 } : sb;
   }
   const tw = trueWind(s, env.wv), pl = sailPlan(tw.tws, tw.twa);
   g.bands.jib = { lo: pl.jib - 0.15, hi: pl.jib + 0.15 }; g.bands.reef = { lo: pl.reef - 0.15, hi: pl.reef + 0.15 };
@@ -340,6 +349,7 @@ function updatePanel() {
       let txt = state ? w[state] + (state === 'up' ? ' (↑)' : state === 'down' ? ' (↓)' : '') : '';
       if (MEAS[id]) txt = measText(id) + (txt ? ' : ' + txt : '');
       if ((id === 'posL' || id === 'posW') && R.me.s.posBlocked) txt = 'Descente bloquée : dans l’eau au-dessus de 9 nd';
+      if (b && b.pre) txt = `Avant le départ : vitesse réglée pour couper la ligne au signal${state && state !== 'ok' ? ' : ' + w[state].toLowerCase() + (state === 'up' ? ' (↑)' : ' (↓)') : ''}`;
       vb.textContent = txt; vb.className = state || '';
     }
   }

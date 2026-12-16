@@ -587,6 +587,7 @@ Le joueur barre (ou règle le pilote, qui tient l'angle au vent réel). <kbd>Ent
 - **Pas joué à la main.** La difficulté du « vol à vous » et la lisibilité du navigant restent à juger par l'utilisateur.
 - **Vol bas avant le départ.** Avant le canon, l'équipage qui retient la vitesse fait voler le bateau autour de 23 nœuds, au seuil du vol : posés fréquents.
 - **Concurrents.** Le niveau des équipages automatiques ne se voit presque pas dans les résultats : les écarts viennent surtout du départ et des abordages.
+- *Corrigé à l'étape 33 (§8.5)* : avant le départ, les plages d'écoutes demandaient toute la puissance, et sans poussée possible elles disaient « tout choquer ». Un joueur qui tenait les voiles partait donc trop tôt et reculait dans les virements.
 - **Hors du modèle** : la houle (seule l'élévation de l'eau est prise en compte), les manœuvres longues décrites par Sail-World (un virement prend ici 40–45 s pour revoler), le réglage de quête du mât et les foils de safran réglables séparément.
 - La consommation (tokens, CO₂) de cette étape n'a pas été recalculée.
 
@@ -710,8 +711,12 @@ Quatre façons de répartir le travail :
 
 **Plages vertes.**
 - **Quille et rake.** La plage est ce que viserait un navigant « en ombre » : les mêmes régulateurs que l'équipage, sur un équipage à part, qui ne touche à rien. Marge de ±3° pour la quille et ±0,3° pour le rake.
-- **Écoutes et chariot.** On balaie chaque réglage, les deux autres là où ils sont, sous le plafond de gîte du navigant.
+- **Écoutes et chariot.** On balaie chaque réglage, les deux autres là où ils sont, sous le plafond de gîte du navigant. La plage couvre tout ce qui est à 4 % du meilleur score, **même quand ce score est négatif**.
+  - Avant ce correctif, sans poussée possible (bout au vent, en virement), la plage tombait sur « tout choquer ». Le joueur qui la suivait partait en arrière, à −2,6 à −3,8 nœuds, à chaque virement. L'équipage, lui, garde le moins mauvais réglage et ne descend pas sous 2 nœuds.
+  - Quand le bateau est trop gîté partout, le meilleur score est de toute façon la position choquée.
+- **Avant le canon.** Si les voiles sont au joueur, ses plages d'écoutes sont décalées vers « choqué » avec la consigne de puissance de l'équipage (`startPower`), et le texte de la ligne l'annonce : « Avant le départ : vitesse réglée pour couper la ligne au signal ». Avant ce correctif, les plages demandaient toute la puissance : le joueur partait toujours trop tôt.
 - **Foils et toile.** Ce sont les consignes de l'équipage. La toile suit le vent moyen, pas chaque risée.
+- **Dans l'Ultim aussi.** Les deux corrections (plage autour du meilleur score, plages d'avant-départ) s'appliquent aussi à l'Ultim (`ultimMain.js`), qui avait les mêmes défauts depuis l'étape 32. Pour l'Ultim, « trop de gîte partout » donne toujours « tout choquer ».
 
 **Essai : un joueur qui ne fait que suivre les plages vertes** (`follow.mjs` hors ligne, vagues de 80 cm, allure fixe, 300 s).
 - **Le problème.** Avec les régulateurs de l'équipage tels quels, un joueur qui met 1 à 2 s à réagir court après chaque vague. La gîte bat de −15° à 36° et il perd jusqu'à 20 % de vitesse.
@@ -726,11 +731,19 @@ Quatre façons de répartir le travail :
 | 16 nd à 135° | 23,4 nd | 22,7 | 24,3 | 21,3 | 24,1 |
 | 24 nd à 110° | 29,7 nd | 29,0 | 30,1 | 24,8 | 30,1 |
 
-Dans le navigateur, le même « joueur » a couru une course complète en mode « Tout à la main », barre au pilote automatique, triangle par 16 nœuds avec vagues et risées :
-- **Reaching.** Il fait jeu égal avec les concurrents : 265 s contre 241 à 288 s.
-- **Portant.** Il est plus rapide : 300 s contre 334 à 346 s.
-- **Près final.** Il est plus lent : 646 s contre 526 à 589 s, à cause des virements.
-- **Total.** 22,1 min contre 18,4–20,2. L'écart vient surtout d'un départ anticipé : dans ce mode, personne ne freine le bateau avant le canon, et mon script ne le faisait pas non plus.
+Dans le navigateur, le même « joueur » a couru des courses complètes : triangle par 16 nœuds, avec vagues et risées, barre au pilote automatique. Une course par version, donc des écarts de l'ordre de la minute sont à lire avec prudence.
+
+| Version | Joueur | Concurrents | Ce qui a changé |
+|---|---|---|---|
+| IMOCA, « Tout à la main », première version | 22,1 min | 18,4–20,2 min | parti trop tôt : 115 s pour repasser la ligne |
+| + plages d'avant-départ | 20,5 min | 19,3–19,8 min | départ à +3 s ; recule à chaque virement |
+| + plage autour du meilleur score | **18,8 min, premier** | (encore en course) | près en 548 s, contre 564–577 s pour les concurrents à la course précédente ; plus de marche arrière |
+| Ultim, « Les voiles à vous », ancienne plage | 22,7 min, 79 posés | 18,5–18,7 min | — |
+| Ultim, nouvelle plage | 21,9 min, 41 posés | 18,1–19,9 min | départ à +3 s ; deux premiers bords proches des concurrents, près plus lent (634 s contre 481–541 s) |
+
+Un essai de départ seul, en « Les voiles à vous », le confirme : en suivant les plages, l'IMOCA coupe la ligne à +1,9 s et l'Ultim à +2,1 s, sans départ anticipé.
+
+Dans l'Ultim, l'équipage tient le vol dans ce mode. Le retard au près vient des virements et des posés, que je n'ai pas analysés plus loin.
 
 **Écran** (`imoca.html`, `imoca.css` par-dessus `ultim.css`) : mêmes quatre coins que l'Ultim, rien au centre.
 - **Jauge.** Le bateau vu de l'arrière, avec :
@@ -784,13 +797,14 @@ Temps simulés, quatre équipages automatiques, eau plate, sans risées, aucun c
   - aucune erreur de console ;
   - le bouton « Aller au départ » est visible sans faire défiler ;
   - occultation sur 30 à 40 s de course : aucun point du bateau sous un panneau ni hors de l'image.
+- `npm test` repassé après les corrections des plages : 618 contrôles au vert, build OK, aucune erreur de console sur `imoca.html` ni `ultim.html`.
 - **Captures relues** : menu, départ, course, aide, ligne « Quille » ouverte, résultat. Elles ont fait corriger :
   - une figure de course bloquée (`mult` manquant) ;
   - le libellé de la quille qui débordait à 1024×640 ;
   - le secteur de gîte invisible, remplacé par l'inclinomètre.
 
 **Limites et points non vérifiés** :
-- **Pas joué à la main.** La lisibilité des plages vertes et la difficulté du mode « Tout à la main » restent à juger par l'utilisateur.
+- **Pas joué à la main.** La lisibilité des plages vertes et la difficulté du mode « Tout à la main » restent à juger par l'utilisateur. Le « joueur » des essais réagit en quelques dixièmes de seconde sur tous les réglages à la fois, ce qu'aucun humain ne fait : les essais hors ligne à 1 et 2 s de réaction donnent l'ordre de grandeur de la perte.
 - **Voiles et chiffres.** Les surfaces de voiles sont plus petites que celles d'un IMOCA réel au portant. Les vitesses sont calées sur la seule pointe publiée (38 nœuds).
 - **Enfournement.** Il est modélisé (le pont avant sous l'eau au-dessus de 8 m/s), mais n'est presque jamais apparu dans les essais.
 - **Équipages automatiques.** Ils font eux aussi osciller la gîte au portant dans les vagues : l'écart-type va jusqu'à 7°. Je n'ai pas ralenti leurs régulateurs, pour ne pas déplacer la polaire testée.
