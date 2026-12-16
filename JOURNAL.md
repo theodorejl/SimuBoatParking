@@ -41,6 +41,7 @@ Source : base `~/.claude/claude-carbon/carbon.db`, table `sessions`, relevée le
 | 14 | 15/12/2026 ≈ 10:00 | Carte de la baie Beaulieu / Saint-Jean-Cap-Ferrat (commit 28) — §6.3 | — | — | — | — | non recalculé |
 | 15 | 15/12/2026 10:30 (précision SP80 à 10:47) | Refonte des bateaux spéciaux : kite façon mode expert d'Aether Swiss Kite, SP80 sans foil ; voilier (réglages plus sensibles, nouveau panneau) ; puis solaire, SVR Lazartigue, IMOCA — commits 29 et suivants, §8 | — | — | — | — | non recalculé |
 | 16 | 16/12/2026 10:34 (réponse à 10:39, photos à 10:45) | SeaZen à part ; dessin fidèle d'après la brochure SRE et les photos ; deux modes de jeu (course chronométrée avec nom et classement, défi énergie actuel) — commits 34 et 35, §8.6 | — | — | — | — | non recalculé |
+| 17 | 16/12/2026 ≈ 11:40 | Carré noir en mode manœuvre en regardant le port depuis le large ; SeaZen : départ à côté de la bouée — commits 36 et 37, §8.7 | — | — | — | — | non recalculé |
 
 Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1. … » à « 21. … » (plus « 10b »).
 
@@ -926,4 +927,24 @@ Un joueur peut gagner quelques secondes au trim et sur les trajectoires. Ces rep
 - Pas joué à la main : la difficulté de la course (lignes à 20 nd, trim) reste à juger.
 - Les essais sans tête « téléportent » le bateau près des bouées : leurs temps (14 s) ne sont pas des temps de course.
 - La consommation (tokens, CO₂) de ces étapes n'a pas été recalculée.
+
+### 8.7 Étapes 36 et 37 — carré noir au large, départ du SeaZen
+
+> « il y a un bug dans le mode manoeuvre avec un grand carré noir sur l'écran quand on regarde vers le port depuis le large, résoud le
+> et pour seazen fais pas spawn sur la bouée mais à côté d'elle »
+
+#### Étape 36 — carré noir
+
+- **Reproduit** dans Chrome sans tête : bateau à 260–900 m au large, vue de barre ou de poursuite. Le carré couvre presque tout l'écran.
+- **Cause.** Le faisceau vert de la place cible calculait `pow(1.-vH, 1.3)`. Avec l'anticrénelage MSAA, une valeur interpolée est extrapolée hors de [0, 1] sur les pixels de bord : `vH` dépasse 1, la base devient négative et `pow` rend NaN. 6 à 14 pixels suffisent : le halo (`UnrealBloomPass`) les étale en un grand rectangle noir. De près, le faisceau est éteint, d'où un bug visible seulement du large.
+- **Preuve.** Rendu en flottants avec MSAA : NaN présents, et zéro dès que le faisceau est caché.
+- **Correction.** `pow(max(1.-vH, 0.), 1.3)`. Même borne sur les pinceaux du phare la nuit (`pow(vV, 3.0)`), de même forme : par précaution, aucun NaN n'en sortait sur ce Mac.
+- **Vérifié** après correction : 0 pixel NaN sur 60 cas (5 heures de la journée × 3 vues × 4 distances).
+- **Garde-fou** : `tests/shaders.test.mjs` refuse toute puissance d'une valeur interpolée non bornée dans `src/`. 641 contrôles au vert.
+
+#### Étape 37 — départ du SeaZen
+
+- La 6e bouée est en (0, 0) et le bateau était créé en (0, 0) : il partait dans la bouée.
+- Il part maintenant à 12 m à bâbord d'elle, étrave vers la première bouée. De ce côté, la caméra de poursuite montre la bouée à droite du bateau. Décalage latéral : la distance à la première bouée ne change que de 12 cm, les temps du classement restent comparables.
+- Vérifié sans tête dans les deux modes et sur les deux parcours : 12 m.
 

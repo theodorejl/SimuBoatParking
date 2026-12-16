@@ -99,8 +99,9 @@ function startRun(name) {
   g.ws = waveSet(K.wdir, K.wkn, K.wave); setWaves(ENV.water, g.ws);
   g.model = createSolarCatModel(); g.boat = new THREE.Group(); g.tilt = g.model.userData.tilt; g.boat.add(g.model); scene.add(g.boat);
   g.float = new FloatMotion(P.L, P.B, { Th: 1.6, Tr: 1.8, Tp: 1.7, zeta: 0.45 });
-  const h0 = Math.atan2(course.pts[0].y, course.pts[0].x);
-  g.s = createSolarState(0, 0, h0, K.soc);
+  // départ à 12 m à bâbord de la 6e bouée (elle est en 0, 0), étrave vers la première
+  const a0 = Math.atan2(course.pts[0].y, course.pts[0].x), x0 = 12 * Math.sin(a0), y0 = -12 * Math.cos(a0), h0 = Math.atan2(course.pts[0].y - y0, course.pts[0].x - x0);
+  g.s = createSolarState(x0, y0, h0, K.soc);
   const tod = TOD[cfg.tod];
   g.clouds = createClouds(scene, { density: cfg.clouds, windFromRad: K.wdir * D2R, windMs: K.wkn * KN, sunDir: ENV.sky.dir, elevDeg: tod.elev, seed: 7 + cfg.course });
   if (cfg.clouds > 0) { g.clouds.spawn(0, 0, true, 650); g.clouds.spawn(300, 300, false, 900); }
