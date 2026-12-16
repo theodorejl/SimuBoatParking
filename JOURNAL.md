@@ -532,6 +532,7 @@ Le joueur barre (ou règle le pilote, qui tient l'angle au vent réel). <kbd>Ent
   - C'est une aide de jeu, signalée dans l'aide comme « un équipier qui lit les instruments ». Le joueur garde la main sur tous les vérins.
 - **Décollage.** Rake 5° et volet 6° jusqu'à 16 nœuds de vitesse, puis réduction progressive.
 - **Le moment délicat.** Par 24 nœuds de vent, à pleine puissance, un joueur qui ne règle qu'une ligne à la fois peut chavirer au décollage : la dérive porte trop, la coque centrale monte et le bateau gîte. C'est de la vraie physique : la portance de la dérive retire du couple de redressement. C'est pour cela que le mode par défaut est « Équipage complet ».
+  - *Correction (étape 33).* Ce n'est pas réservé à la brise. Le joueur automatique « Le vol à vous » a aussi chaviré au décollage par 18 nœuds, le vent par défaut, avant le départ (à −42 s), en temps accéléré ×2. Le même essai en temps réel passe. Je l'avais noté seulement à 24 nœuds.
 - **Vitesse de réglage.** Un appui bref déplace le rake de 0,1° ; un appui maintenu le déplace de 1,2°/s, la vitesse du vérin.
 
 **Régate** (`src/special/regatta.js`) :
@@ -587,4 +588,215 @@ Le joueur barre (ou règle le pilote, qui tient l'angle au vent réel). <kbd>Ent
 - **Vol bas avant le départ.** Avant le canon, l'équipage qui retient la vitesse fait voler le bateau autour de 23 nœuds, au seuil du vol : posés fréquents.
 - **Concurrents.** Le niveau des équipages automatiques ne se voit presque pas dans les résultats : les écarts viennent surtout du départ et des abordages.
 - **Hors du modèle** : la houle (seule l'élévation de l'eau est prise en compte), les manœuvres longues décrites par Sail-World (un virement prend ici 40–45 s pour revoler), le réglage de quête du mât et les foils de safran réglables séparément.
+- La consommation (tokens, CO₂) de cette étape n'a pas été recalculée.
+
+### 8.5 Étape 33 — IMOCA Initiatives-Cœur et régate
+
+Demande de départ : « pareil pour l'imoca initiative cœur https://www.initiatives-coeur.fr/le-bateau et pour ces deux bateaux créé des régates avec d'autres bateaux participants du même type avec d'autres couleurs ». Page `imoca.html`. On y accède depuis l'accueil (carte « Bateaux spéciaux ») et depuis le menu des bateaux spéciaux.
+
+**Sources** (lues pendant l'étape) :
+- [initiatives-coeur.fr, « Le bateau »](https://www.initiatives-coeur.fr/le-bateau), relue en fin d'étape pour vérifier chaque chiffre :
+  - coque de 18,28 m, 5,3 m de large, 14 m foils sortis ;
+  - mât de 28 m, quille de 4,5 m de profondeur ;
+  - vitesse de pointe de 38 nœuds ;
+  - étrave arrondie « en scow » ;
+  - construit en 2022 dans le moule de L'Occitane en Provence.
+
+  La page ne donne **ni le poids ni les surfaces de voiles**.
+- [imoca.org, fiche du bateau](https://www.imoca.org/en/boats/initiatives-c-ur-4) et presse spécialisée : plan Sam Manuard, construit chez Black Pepper Yachts, mis à l'eau en juillet 2022.
+- [Wikipédia, IMOCA 60](https://en.wikipedia.org/wiki/IMOCA_60) et la jauge IMOCA :
+  - quille pendulaire inclinable jusqu'à 38° de chaque bord ;
+  - rake des foils réglable sur 5° seulement ;
+  - safrans sans plan porteur, donc pas de vol complet ;
+  - grand-voile d'environ 180 m² sur mât tournant ;
+  - bulbe de 2,2 à 2,85 t.
+- Voiles : [vendeeglobe.org](https://www.vendeeglobe.org/en/article/what-sails-are-board-imoca-vendee-globe) et [Figaro Nautisme](https://figaronautisme.meteoconsult.fr/actus-nautisme-courses/vendee-globe/2024-11-26/73311-comprendre-les-voiles-a-bord-des-imoca-du-vendee-globe) :
+  - FR0 d'environ 150 m², J2 d'un peu plus de 100 m², grand gennaker de près de 300 m² ;
+  - ce sont des ordres de grandeur de la classe, pas les chiffres de ce bateau.
+
+  Pour comparer, [la fiche de l'IMOCA MACSF](https://www.macsf.fr/groupe/voile/notre-programme-imoca/l-imoca-macsf) annonce 260 m² au près et 600 m² au portant.
+
+**Ce que je n'ai pas mis, et pourquoi** :
+- **Décoration.** La grand-voile réelle montre le portrait d'un enfant. Je ne reproduis pas l'image d'un mineur. Le jeu met un grand cœur rouge générique sur une grand-voile blanche, avec le nom sur la coque.
+- **Skipper.** Aucun skipper n'est nommé : les sources que j'ai trouvées ne s'accordent pas sur qui mène le bateau en 2026.
+- **Concurrents.** Leurs noms et couleurs sont inventés :
+  - Galerne (bleu nuit) ;
+  - Suroît (jaune) ;
+  - Tramontane (vert d'eau).
+
+**Hypothèses du jeu** (non publiées, à lire comme telles) :
+- masse de 8 t ;
+- forme de la coque : cinq bandes, fonds, relevé de l'étrave ;
+- position du centre de gravité ;
+- foils : ils sortent au bord de la coque ; 5,3 m à 35° sous l'horizontale ; corde de 0,45 m ;
+- corde de la quille, bulbe de 2,6 t ;
+- deux safrans ;
+- inerties : rayons de giration de 5,2 m en roulis et 6 m en tangage, parce que le mât et le bulbe pèsent loin du centre ;
+- surfaces des voiles : grand-voile 160 m², gennaker 290, FR0 150, J2 105, J3 60, donc environ 450 m² au portant contre 600 annoncés pour d'autres IMOCA ;
+- ris ;
+- vitesses des vérins ;
+- coefficients de planing et de traînée.
+
+Le tout est calé pour retrouver environ 38 nœuds de pointe.
+
+**Physique** (`src/physics/imoca.js`) : six degrés de liberté, à 120 Hz.
+- **Coque.** Cinq bandes longitudinales, avec poussée, portance de planing, frottement et vague du bateau. La bosse de résistance se situe entre 10 et 14 nœuds.
+- **Quille pendulaire.** Le bulbe de 2,6 t déplace réellement le centre de gravité vers le vent. À 20° de gîte, le couple de redressement passe de 144 à 195 kN·m avec la quille basculée.
+- **Foils.**
+  - Leur portance se partage en une part verticale, qui soulage la coque, et une part latérale, qui sert de plan anti-dérive.
+  - Ils ventilent près de la surface.
+  - Sans élévateur, l'arrière reste dans l'eau : la coque ne quitte jamais l'eau (c'est testé).
+- **Voiles.** Le modèle de l'Ultim est repris : vent apparent par tranches de hauteur, écoute et chariot de grand-voile, écoute de voile d'avant.
+- **Vérins** (vitesses de réglage) :
+
+| Réglage | Vitesse |
+|---|---|
+| Rake | 1°/s |
+| Quille | 5°/s (≈ 15 s d'un bord à l'autre) |
+| Sortie d'un foil | 25 s |
+| Rentrée d'un foil | 15 s |
+| Changement de voile d'avant | 12 s |
+| Ris | 40 s |
+
+- **Couché.** Au-delà de 50° de gîte, le bateau se couche. Les écoutes filent pendant 3 s et il se relève sur sa quille.
+
+**Polaire** (équipage parfait, eau plate, moyenne sur 30 s après 90 s) :
+
+| Vent réel \ angle | 50° | 70° | 90° | 110° | 130° | 145° |
+|---|---|---|---|---|---|---|
+| 8 nd | 7,6 | 9,0 | 9,8 | 10,9 | 9,2 | 6,0 |
+| 12 nd | 10,1 | 14,4 | 17,6 | 17,6 | 13,3 | 8,5 |
+| 16 nd | 11,3 | 18,1 | 23,4 | 23,0 | 24,0 | 11,2 |
+| 20 nd | 14,4 | 22,9 | 27,3 | 27,1 | 29,2 | 26,7 |
+| 25 nd | 16,5 | 24,7 | 31,0 | 30,0 | 30,1 | 32,0 |
+| 30 nd | 17,7 | 27,9 | 33,4 | 34,8 | 38,2 | 36,5 |
+
+À retenir :
+- 38 nœuds de pointe par 30 nœuds de vent, 41 par 40 nœuds ;
+- dans 2 m de vagues, au près par 28 nœuds, la vitesse tombe vers 14 nœuds ;
+- aucun couché sur toute la polaire.
+
+Angles de VMG mesurés :
+- au près : 45 à 55° ;
+- au portant : 125 à 150° selon le vent. Par 16–20 nœuds, la vitesse chute nettement entre 140 et 145° : le bateau retombe sous la bosse de résistance.
+
+**Équipage automatique** (`src/physics/imocaBot.js`) :
+- **Écoutes et chariot.** Toutes les 0,2 s, l'équipage cherche, réglage par réglage, la plus forte poussée sous un plafond de moment de gîte (`sailTrim`).
+- **Plafond de gîte** (`heelCap`). Il vise 18° sous le vent, en anticipant la vitesse de roulis. Il remonte lentement et redescend vite. Il est réduit seulement quand la quille ne peut pas suivre : en virement, ou pendant qu'elle bascule.
+- **Quille.** Un régulateur la bascule au vent tant que la gîte dépasse 12°. Elle est figée pendant un largage. En virement, elle reste sur l'ancien bord jusqu'à l'approche du lit du vent.
+- **Rake.** Il vise environ 55 % du poids porté par le foil. La cible baisse si le bateau gîte au vent, car au reaching rapide le foil soulève le bord sous le vent.
+- **Toile.** Trois familles selon l'allure :
+  - près : J2, J3 ;
+  - reaching : FR0 ;
+  - portant : gennaker.
+
+  On réduit si le plafond de gîte est souvent dépassé ou après un couché. On renvoie de la toile quand ça va.
+- **Bosse de résistance.** Au portant, entre 100 et 140° et sous 14 nœuds de vitesse, l'équipage lofe à 95° pour passer la bosse, puis il abat.
+- **Départ** (`startSet`). Le bateau part avec la quille déjà au vent, le foil sous le vent sorti et les écoutes choquées. Sans cela, il se couchait au départ.
+
+**Réglages** (même panneau que l'Ultim ; touches lues par position, donc compatibles AZERTY) :
+- <kbd>1</kbd> rake ;
+- <kbd>2</kbd> foil sous le vent, <kbd>3</kbd> foil au vent ;
+- <kbd>4</kbd> quille au vent ;
+- <kbd>5</kbd> écoute de grand-voile, <kbd>6</kbd> chariot, <kbd>7</kbd> écoute de voile d'avant ;
+- <kbd>8</kbd> voile d'avant (J3 → gennaker) ;
+- <kbd>9</kbd> ris.
+
+Quatre façons de répartir le travail :
+- **Équipage complet** : c'est le mode par défaut ;
+- **Les voiles à vous** ;
+- **Quille et foils à vous** ;
+- **Tout à la main**.
+
+**Plages vertes.**
+- **Quille et rake.** La plage est ce que viserait un navigant « en ombre » : les mêmes régulateurs que l'équipage, sur un équipage à part, qui ne touche à rien. Marge de ±3° pour la quille et ±0,3° pour le rake.
+- **Écoutes et chariot.** On balaie chaque réglage, les deux autres là où ils sont, sous le plafond de gîte du navigant.
+- **Foils et toile.** Ce sont les consignes de l'équipage. La toile suit le vent moyen, pas chaque risée.
+
+**Essai : un joueur qui ne fait que suivre les plages vertes** (`follow.mjs` hors ligne, vagues de 80 cm, allure fixe, 300 s).
+- **Le problème.** Avec les régulateurs de l'équipage tels quels, un joueur qui met 1 à 2 s à réagir court après chaque vague. La gîte bat de −15° à 36° et il perd jusqu'à 20 % de vitesse.
+- **La cause.** Ce n'est pas le bateau : réglages figés, sa gîte ne varie que de ±2°.
+- **Le remède.** Les intégrateurs du navigant en ombre vont maintenant trois fois moins vite que ceux de l'équipage (`ADV_GAIN`).
+
+| Allure | Équipage | Joueur, 1 s de réaction, avant | après | Joueur, 2 s de réaction, avant | après |
+|---|---|---|---|---|---|
+| 12 nd à 50° | 9,8 nd | 10,0 | 10,0 | 8,1 | 10,0 |
+| 16 nd à 70° | 17,7 nd | 16,4 | 18,1–18,3 | 13,9 | 17,4–17,5 |
+| 20 nd à 90° | 26,7 nd | 23,0 | 24,4 | 21,0 | 24,5 |
+| 16 nd à 135° | 23,4 nd | 22,7 | 24,3 | 21,3 | 24,1 |
+| 24 nd à 110° | 29,7 nd | 29,0 | 30,1 | 24,8 | 30,1 |
+
+Dans le navigateur, le même « joueur » a couru une course complète en mode « Tout à la main », barre au pilote automatique, triangle par 16 nœuds avec vagues et risées :
+- **Reaching.** Il fait jeu égal avec les concurrents : 265 s contre 241 à 288 s.
+- **Portant.** Il est plus rapide : 300 s contre 334 à 346 s.
+- **Près final.** Il est plus lent : 646 s contre 526 à 589 s, à cause des virements.
+- **Total.** 22,1 min contre 18,4–20,2. L'écart vient surtout d'un départ anticipé : dans ce mode, personne ne freine le bateau avant le canon, et mon script ne le faisait pas non plus.
+
+**Écran** (`imoca.html`, `imoca.css` par-dessus `ultim.css`) : mêmes quatre coins que l'Ultim, rien au centre.
+- **Jauge.** Le bateau vu de l'arrière, avec :
+  - un inclinomètre gradué tous les 10°, dont la plage verte va de 12 à 22° sous le vent ; le mât sert d'aiguille, et le point est vert dans la plage, rouge en dehors ;
+  - la quille et le bulbe ;
+  - les foils, en rouge quand ils ventilent ;
+  - la section « scow ».
+- **Sous la jauge** : la gîte, la quille, la part du poids portée par le foil et la longueur de coque mouillée.
+- **Modèle 3D** (`src/render/imocaModel.js`) :
+  - coque scow avec antifouling ;
+  - roof et cockpit ;
+  - mât tournant et bôme ;
+  - quille qui bascule avec son bulbe ;
+  - foils qui sortent et prennent le rake ;
+  - deux safrans ;
+  - grand-voile et voile d'avant qui suivent les écoutes.
+
+**Régate** (même module `regatta.js` que l'Ultim, profil `imoca`) :
+- échelle 0,5 : parcours, ligne de départ de ±240 m et couloirs de 90 m ;
+- angles de VMG propres à l'IMOCA.
+
+Temps simulés, quatre équipages automatiques, eau plate, sans risées, aucun couché :
+
+| Parcours | 12 nd | 18 nd | 24 nd |
+|---|---|---|---|
+| Triangle | 22–23,5 min | 16,7–18,5 min | 14,1–15,9 min |
+| Travers | 9,9–10,4 min | 7,2–7,6 min | 6,3–6,6 min |
+| Banane | 16,9–18,8 min | 13,1–14,1 min | 10,2–11,1 min |
+
+- Par 28 nœuds, tous finissent ; un bateau a pris trois départs anticipés.
+- Dans le jeu, avec les réglages par défaut (16 nœuds, vagues de 80 cm, risées de 15 %), le triangle se court en 18,3 à 20,2 min.
+
+**Vérifications** :
+- `tests/imoca.test.mjs`, 27 contrôles :
+  - repos et couple de redressement ;
+  - sept points de polaire ;
+  - aucun couché sur la polaire ;
+  - vitesse de pointe ;
+  - pas de vol complet ;
+  - vérins ;
+  - réglages de départ ;
+  - quille utile au près ;
+  - couché puis redressement ;
+  - virement par 24 nœuds ;
+  - sortie de bout au vent ;
+  - plafond de `sailTrim` ;
+  - plan de voilure ;
+  - trois régates complètes à 18 nœuds.
+- `npm test` : 618 contrôles au vert. Le build passe.
+- **Chrome sans tête, 1280×720 et 1024×640** :
+  - aucune erreur de console ;
+  - le bouton « Aller au départ » est visible sans faire défiler ;
+  - occultation sur 30 à 40 s de course : aucun point du bateau sous un panneau ni hors de l'image.
+- **Captures relues** : menu, départ, course, aide, ligne « Quille » ouverte, résultat. Elles ont fait corriger :
+  - une figure de course bloquée (`mult` manquant) ;
+  - le libellé de la quille qui débordait à 1024×640 ;
+  - le secteur de gîte invisible, remplacé par l'inclinomètre.
+
+**Limites et points non vérifiés** :
+- **Pas joué à la main.** La lisibilité des plages vertes et la difficulté du mode « Tout à la main » restent à juger par l'utilisateur.
+- **Voiles et chiffres.** Les surfaces de voiles sont plus petites que celles d'un IMOCA réel au portant. Les vitesses sont calées sur la seule pointe publiée (38 nœuds).
+- **Enfournement.** Il est modélisé (le pont avant sous l'eau au-dessus de 8 m/s), mais n'est presque jamais apparu dans les essais.
+- **Équipages automatiques.** Ils font eux aussi osciller la gîte au portant dans les vagues : l'écart-type va jusqu'à 7°. Je n'ai pas ralenti leurs régulateurs, pour ne pas déplacer la polaire testée.
+- **Hors du modèle** :
+  - les J0, J1 et code 0, ramenés à quatre voiles d'avant ;
+  - la quête du mât ;
+  - les ballasts ;
+  - le pilote automatique réel du bateau, qui suit le vent apparent.
 - La consommation (tokens, CO₂) de cette étape n'a pas été recalculée.

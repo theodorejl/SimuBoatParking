@@ -1,0 +1,8 @@
+/* IMOCA Initiatives-Cœur — même interface que l'Ultim (verre clair, panneaux aux quatre coins, panneau « Réglages » du mode
+   voile). Seul l'accent change : le rouge du cœur, pour le titre et la jauge de stabilité. */
+@import './ultim.css';
+.im { --sky: #3b8fd9; }
+.im #pmenu h1::after { background: #d52b3a; }
+.im .flyk span:nth-child(3) b { color: #1d2a44; }
+.im .flyk span { gap: 4px; }
+.im .flyk b { white-space: nowrap; }

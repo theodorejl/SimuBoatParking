@@ -428,7 +428,7 @@ function mk(parent, items, key, render) {
 mk('boats', [
   { v: 'solar', t: 'Catamaran solaire', d: '7,5 m, 1,6 kWp, 23 kWh, deux hors-bord : déjauge et tient 20 nd' },
   { href: 'kiteboat.html', t: 'Kiteboat SP80', d: 'Trimaran tiré par un kite, au planing, grande dérive ; couloir de 500 m' },
-  { href: 'ultim.html', t: 'Trimaran volant SVR Lazartigue', d: 'Ultim de 32 m qui vole sur ses foils ; régate contre trois Ultim' }, { off: 1, t: 'IMOCA Initiatives-Cœur', d: 'Bientôt' },
+  { href: 'ultim.html', t: 'Trimaran volant SVR Lazartigue', d: 'Ultim de 32 m qui vole sur ses foils ; régate contre trois Ultim' }, { href: 'imoca.html', t: 'IMOCA Initiatives-Cœur', d: 'Monocoque à foils et quille pendulaire ; régate contre trois IMOCA' },
 ], 'boat', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('courses', COURSES, 'course', o => `<b>${o.n}</b><span>${o.d}</span>`);
 mk('tods', TODS.map(k => ({ v: k, t: TOD[k].n, d: `soleil à ${TOD[k].elev}°, ${fr(solarKW(TOD[k].elev), 1)} kW` })), 'tod', o => `<b>${o.t}</b><span>${o.d}</span>`);

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Initiatives-Cœur, IMOCA à foils — Simu Bateau</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ctext y=%2726%27 font-size=%2726%27%3E⛵%3C/text%3E%3C/svg%3E" />
+</head>
+<body class="ul im">
+<canvas id="c"></canvas>
+
+<div id="pmenu">
+  <div class="card glass">
+    <a class="back" href="./speciaux.html">← Bateaux spéciaux</a>
+    <h1>Initiatives-Cœur</h1>
+    <p class="lead">Monocoque IMOCA à foils de 18,28 m, celui du Vendée Globe. Quille pendulaire qui bascule au vent, deux foils qui portent une part du poids sans faire voler le bateau (la jauge interdit les plans porteurs sur les safrans). Régate contre trois IMOCA.</p>
+    <h2>Parcours</h2>
+    <div class="opts three" id="courses"></div>
+    <h2>Qui règle quoi</h2>
+    <div class="opts" id="crews"></div>
+    <h2>Conditions</h2>
+    <div class="cond"><div class="opts small" id="tods"></div>
+    <div class="sliders">
+      <label><span>Force du vent</span><input type="range" id="skn" min="8" max="30" value="16"><b id="sknv"></b></label>
+      <label><span>Rafales</span><input type="range" id="sgust" min="0" max="40" step="5" value="15"><b id="sgustv"></b></label>
+      <label><span>Vagues</span><input type="range" id="swave" min="0" max="200" step="10" value="80"><b id="swavev"></b></label>
+    </div></div>
+    <p class="mini">Dimensions, vitesse de pointe et règles de la classe viennent des sources citées dans l'aide (touche H). Forme de la coque, foils, surfaces exactes des voiles et coefficients de traînée sont des hypothèses du jeu.</p>
+    <div class="actions"><button class="btn go" id="sgo">Aller au départ</button><button class="btn" id="sresume" hidden>Reprendre</button></div>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <section id="race" class="glass" aria-label="Régate"></section>
+
+  <section id="tools" class="glass" aria-label="Outils">
+    <div class="tbtns">
+      <button data-k="p" title="Pilote : tient l'angle au vent (P)"><b>P</b>Pilote</button>
+      <button data-k="v" title="Changer de vue (V)"><b>V</b>Vue</button>
+      <button data-k="t" title="Accélérer le temps (T)"><b>T</b><span id="tmul">×1</span></button>
+      <button data-k=" " title="Pause (Espace)"><b>␣</b>Pause</button>
+      <button data-k="h" title="Aide (H)"><b>H</b>Aide</button>
+      <button data-k="m" title="Menu (M)"><b>M</b>Menu</button>
+    </div>
+    <canvas id="cMini" width="300" height="300"></canvas>
+  </section>
+
+  <section id="flight" class="glass" aria-label="Vitesse et stabilité">
+    <div class="big"><b id="dSog">0,0</b><span>nd</span><em id="dFly">coque dans l'eau</em></div>
+    <div class="sub"><span>Vent réel</span><b id="dTw">–</b></div>
+    <div class="sub"><span>Vent apparent</span><b id="dAw">–</b></div>
+    <canvas id="cFly" width="460" height="230" title="Le bateau vu de l'arrière : gîte, quille et bulbe, foils ; secteur vert : gîte visée"></canvas>
+    <div class="flyk"><span>Gîte <b id="dHeel">–</b></span><span>Quille <b id="dKeel">–</b></span><span>Foil <b id="dFoil">–</b></span><span>Coque <b id="dWet">–</b></span></div>
+  </section>
+
+  <section id="helm" class="glass" aria-label="Barre">
+    <div class="hl"><span><kbd>←</kbd> bâbord</span><span id="dHdg">barre</span><span>tribord <kbd>→</kbd></span></div>
+    <div class="rail"><i class="knob" id="helmKnob"></i></div>
+  </section>
+
+  <section id="trim" class="glass" aria-label="Réglages">
+    <div class="th"><b>Réglages</b><span><kbd>1</kbd>…<kbd>9</kbd> choisir · <kbd>↑</kbd> <kbd>↓</kbd> régler</span></div>
+    <div id="rows"></div>
+  </section>
+
+  <div id="msgs"><div id="warn" class="glass warn" hidden></div><div id="toasts"></div></div>
+  <div id="pausePop" class="glass pop" hidden>Pause — <kbd>Espace</kbd> pour reprendre</div>
+  <div id="result" class="glass" hidden></div>
+  <div id="helpov" hidden><div id="help" class="glass"></div></div>
+</div>
+</body>
+<script type="module" src="/src/special/imocaMain.js"></script>
+</html>
