@@ -296,7 +296,7 @@ export function buildWorld(scene, L, opts) {
       const beamM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uCol: { value: new THREE.Color(0xfff0c0) } },
         vertexShader: `varying float vV; varying vec3 vN, vP; void main(){ vV = uv.y; vec4 wp = modelMatrix*vec4(position,1.); vP = wp.xyz; vN = normalize(mat3(modelMatrix)*normal); gl_Position = projectionMatrix*viewMatrix*wp; }`,
         // lumineux près du phare, s'éteint vers le bout ; bords adoucis (vu de face plus que par la tranche)
-        fragmentShader: `uniform vec3 uCol; varying float vV; varying vec3 vN, vP; void main(){ float e = pow(abs(dot(normalize(vN), normalize(cameraPosition - vP))), 2.0); gl_FragColor = vec4(uCol*0.16*pow(vV, 3.0)*e, 1.0); }` });
+        fragmentShader: `uniform vec3 uCol; varying float vV; varying vec3 vN, vP; void main(){ float e = pow(abs(dot(normalize(vN), normalize(cameraPosition - vP))), 2.0); gl_FragColor = vec4(uCol*0.16*pow(max(vV, 0.0), 3.0)*e, 1.0); }` });
       const beams = new THREE.Group(); beams.position.set(lx, 21, lz);
       for (const a of [0, 0.62]) { const b = new THREE.Mesh(beamG, beamM); b.rotation.y = a; b.layers.set(1); beams.add(b); }
       root.add(beams); flashers.beams = beams;
@@ -453,7 +453,7 @@ export function buildWorld(scene, L, opts) {
   const beamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
     uniforms: { uFade: { value: 1 }, uCol: { value: new THREE.Color(0x5ff0a8) } },
     vertexShader: 'varying float vH; varying float vE; void main(){ vH = uv.y; vec4 mv = modelViewMatrix*vec4(position,1.); vec3 n = normalize(normalMatrix*vec3(position.x,0.,position.z)); vE = abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix*mv; }',
-    fragmentShader: 'uniform float uFade; uniform vec3 uCol; varying float vH; varying float vE; void main(){ float a = pow(1.-vH, 1.3)*(0.25+0.75*vE)*uFade; gl_FragColor = vec4(uCol, a); }' });
+    fragmentShader: 'uniform float uFade; uniform vec3 uCol; varying float vH; varying float vE; void main(){ float a = pow(max(1.-vH, 0.), 1.3)*(0.25+0.75*vE)*uFade; gl_FragColor = vec4(uCol, a); }' });
   const beam = new THREE.Mesh(beamGeo, beamMat); beam.frustumCulled = false; beam.renderOrder = 3;
   const fillMat = new THREE.MeshBasicMaterial({ color: 0x5ff0a8, transparent: true, opacity: 0.16, depthWrite: false });
   function setTarget(tg) {
