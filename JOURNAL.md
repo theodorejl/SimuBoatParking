@@ -936,7 +936,7 @@ Un joueur peut gagner quelques secondes au trim et sur les trajectoires. Ces rep
 #### Étape 36 — carré noir
 
 - **Reproduit** dans Chrome sans tête : bateau à 260–900 m au large, vue de barre ou de poursuite. Le carré couvre presque tout l'écran.
-- **Cause.** Le faisceau vert de la place cible calculait `pow(1.-vH, 1.3)`. Avec l'anticrénelage MSAA, une valeur interpolée est extrapolée hors de [0, 1] sur les pixels de bord : `vH` dépasse 1, la base devient négative et `pow` rend NaN. 6 à 14 pixels suffisent : le halo (`UnrealBloomPass`) les étale en un grand rectangle noir. De près, le faisceau est éteint, d'où un bug visible seulement du large.
+- **Cause.** Le faisceau vert de la place cible calculait `pow(1.-vH, 1.3)`. Avec l'anticrénelage MSAA, une valeur interpolée est extrapolée hors de [0, 1] sur les pixels de bord : `vH` dépasse 1, la base devient négative et `pow` rend NaN. 6 à 14 pixels suffisent : le halo (`UnrealBloomPass`) les étale en un grand rectangle noir. Ces pixels sont en haut du faisceau, haut de 80 m.
 - **Preuve.** Rendu en flottants avec MSAA : NaN présents, et zéro dès que le faisceau est caché.
 - **Correction.** `pow(max(1.-vH, 0.), 1.3)`. Même borne sur les pinceaux du phare la nuit (`pow(vV, 3.0)`), de même forme : par précaution, aucun NaN n'en sortait sur ce Mac.
 - **Vérifié** après correction : 0 pixel NaN sur 60 cas (5 heures de la journée × 3 vues × 4 distances).
