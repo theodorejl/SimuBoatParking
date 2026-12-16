@@ -1,7 +1,8 @@
-// Bateaux spéciaux — menu de la catégorie et jeu du catamaran solaire.
+// Catamaran solaire SeaZen (page seazen.html, à part des autres bateaux spéciaux depuis l'étape 35).
 // Le catamaran déjauge sur ses coques (pas de foils) : ↑ ↓ gaz, ← → barre (le hors-bord pivote), E / D trim du moteur.
-// Défi : boucler six bouées avant le délai en tirant le moins d'énergie possible de la batterie ; les ombres des nuages
-// coupent les panneaux. Interface en verre clair cantonnée aux coins (comme le kiteboat) ; la caméra cadre le bateau dans
+// Deux modes sur les mêmes six bouées : course chronométrée (nom du joueur à chaque départ, conditions fixes, classement
+// local des 50 meilleurs temps par parcours) et défi énergie (boucler avant le délai en tirant le moins possible sur la
+// batterie ; les ombres des nuages coupent les panneaux). Interface en verre clair cantonnée aux coins (comme le kiteboat) ; la caméra cadre le bateau dans
 // l'espace laissé libre par les panneaux (contrôle d'occultation : window.__proj).
 import * as THREE from 'three';
 import './kite.css';
@@ -16,15 +17,29 @@ import { createSolarCatModel } from '../render/solarCat.js';
 import { buildOcean, PERIOD } from './env.js';
 import { createClouds } from './clouds.js';
 import { createStage } from './stage.js';
+import { createBoard, fmtT10, cleanName, LB_MAX } from './leaderboard.js';
 
 const $ = id => document.getElementById(id), D2R = Math.PI / 180, DT = 1 / 120;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
 const fr = (x, d = 1) => (Math.round(x * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',').replace('-', '−');
 const sgn = (x, d = 1) => (x >= 0 ? '+' : '−') + fr(Math.abs(x), d);
 const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-const cfg = { course: 0, tod: 'midi', clouds: 1, wkn: 8, wave: 20, soc: 6, wdir: 200 };
+const gapS = d => (d <= 0 ? '−' : '+') + fr(Math.abs(d), 1) + ' s';
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const mulberry32 = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const dateFr = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }); };
+function lbTable(list, me, n) {
+  const row = (e, i) => `<tr${e === me ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(e.name)}</td><td>${fmtT10(e.t)}</td><td>${dateFr(e.date)}</td></tr>`;
+  let h = list.slice(0, n).map(row).join(''); const mi = me ? list.indexOf(me) : -1;
+  if (mi >= n) h += `<tr class="skip"><td colspan="4">…</td></tr>` + row(me, mi);
+  return `<table class="lb"><thead><tr><th>#</th><th>Nom</th><th>Temps</th><th>Date</th></tr></thead><tbody>${h}</tbody></table>`;
+}
+const cfg = { mode: 'race', course: 0, tod: 'midi', clouds: 1, wkn: 8, wave: 20, soc: 6, wdir: 200 };
+// course : conditions identiques pour tous (les temps se comparent), batterie pleine, rafales tirées d'une graine fixe
+const RACE = { wkn: 8, wave: 20, wdir: 200 }, NAME_KEY = 'seazen.player', LB = createBoard('seazen.race.v1');
+const MODES = [{ v: 'race', t: 'Course chronométrée', d: 'Les six bouées le plus vite possible ; votre nom au départ, classement des temps' }, { v: 'energy', t: 'Défi énergie', d: 'Les six bouées dans le délai en tirant le moins possible sur la batterie' }];
 const PACE = 6;                                                          // délai = parcours à 6 nd de moyenne
-const COURSES = [{ n: 'Boucle courte', Rc: 600, d: '1,9 mille, délai 19 min' }, { n: 'Grand tour', Rc: 1200, d: '3,9 milles, délai 39 min : avec 6 kWh au départ, impossible de tout faire déjaugé' }];
+const COURSES = [{ n: 'Boucle courte', Rc: 600, d: '1,9 mille, délai 19 min', dr: '1,9 mille' }, { n: 'Grand tour', Rc: 1200, d: '3,9 milles, délai 39 min : avec 6 kWh au départ, impossible de tout faire déjaugé', dr: '3,9 milles' }];
 const TODS = ['matin', 'midi', 'soir'], CLOUDS = [{ n: 'Aucun nuage', d: 'ciel dégagé' }, { n: 'Nuages rares', d: 'quelques ombres à contourner' }, { n: 'Ciel chargé', d: 'cumulus noirs fréquents' }];
 const WARPS = [1, 2, 4, 8], VIEWS = ['Poursuite', 'Poste de barre', 'Travers', 'Vue du dessus'];
 
@@ -73,26 +88,28 @@ function disposeRun() {
   if (!R) return; scene.remove(R.boat); R.model.traverse(o => { o.geometry && o.geometry.dispose(); });
   R.world.dispose(); R.clouds.dispose(); scene.remove(R.course.grp); R.course.grp.traverse(o => { o.geometry && o.geometry.dispose(); });
 }
-function startRun() {
+function startRun(name) {
+  const race = cfg.mode === 'race', K = race ? { ...cfg, ...RACE, soc: P.battery } : cfg;   // conditions de la partie
   disposeRun(); ENV = stage.ensureEnv(cfg.tod); stage.resize();
   const world = buildOcean(scene), C = COURSES[cfg.course], course = buildCourse(C.Rc);
   const g = { world, course, acc: 0, emitT: 0, hudT: 0, t: 0, done: false, seen: new Set(), shadowK: 1, curveT: 0, curve: null, liveWh: null, humpT: 0, regime: '', bestT: null };
   g.deadline = course.dist / (PACE * KN);
-  g.wind = createWind({ fromDeg: cfg.wdir, kn: cfg.wkn, gustPct: 20, shiftDeg: 6 }); updateWind(g.wind, 0.01);
-  g.ws = waveSet(cfg.wdir, cfg.wkn, cfg.wave); setWaves(ENV.water, g.ws);
+  g.mode = race ? 'race' : 'energy'; g.player = name || ''; g.rt = 0; g.rtOn = false; g.splits = []; g.lastGap = null; g.rec = race ? LB.list(cfg.course)[0] || null : null;
+  g.wind = createWind({ fromDeg: K.wdir, kn: K.wkn, gustPct: 20, shiftDeg: 6 }, race ? mulberry32(20261216 + cfg.course) : undefined); updateWind(g.wind, 0.01);
+  g.ws = waveSet(K.wdir, K.wkn, K.wave); setWaves(ENV.water, g.ws);
   g.model = createSolarCatModel(); g.boat = new THREE.Group(); g.tilt = g.model.userData.tilt; g.boat.add(g.model); scene.add(g.boat);
   g.float = new FloatMotion(P.L, P.B, { Th: 1.6, Tr: 1.8, Tp: 1.7, zeta: 0.45 });
   const h0 = Math.atan2(course.pts[0].y, course.pts[0].x);
-  g.s = createSolarState(0, 0, h0, cfg.soc);
+  g.s = createSolarState(0, 0, h0, K.soc);
   const tod = TOD[cfg.tod];
-  g.clouds = createClouds(scene, { density: cfg.clouds, windFromRad: cfg.wdir * D2R, windMs: cfg.wkn * KN, sunDir: ENV.sky.dir, elevDeg: tod.elev, seed: 7 + cfg.course });
+  g.clouds = createClouds(scene, { density: cfg.clouds, windFromRad: K.wdir * D2R, windMs: K.wkn * KN, sunDir: ENV.sky.dir, elevDeg: tod.elev, seed: 7 + cfg.course });
   if (cfg.clouds > 0) { g.clouds.spawn(0, 0, true, 650); g.clouds.spawn(300, 300, false, 900); }
   g.elev = tod.elev;
   R = g; T = 0; viewIdx = 0; lookYaw = lookPitch = 0; zoom = 1; warpI = 0; chaseYaw = h0; FR.snap = true; FR.freeT = 0;
   paintCourse(course); $('warp').textContent = '×1';
   $('hud').hidden = false; $('pmenu').hidden = true; $('sresume').hidden = false; $('result').hidden = true; $('pausePop').hidden = true;
   paused = false; inMenu = false; updateHelp(); refreshCurve(g); updateHud(true);
-  toast('Cap sur la bouée au faisceau jaune. <kbd>↑</kbd> <kbd>↓</kbd> gaz, <kbd>←</kbd> <kbd>→</kbd> barre, <kbd>E</kbd> <kbd>D</kbd> trim.', '', 'start', 7);
+  toast(race ? `${esc(g.player)} à la barre. Le chrono part au premier coup de gaz (<kbd>↑</kbd>) ; cap sur la bouée au faisceau jaune.` : 'Cap sur la bouée au faisceau jaune. <kbd>↑</kbd> <kbd>↓</kbd> gaz, <kbd>←</kbd> <kbd>→</kbd> barre, <kbd>E</kbd> <kbd>D</kbd> trim.', '', 'start', 7);
 }
 
 // ---------- caméras ----------
@@ -190,8 +207,16 @@ function frame() {
       g.clouds.update(DT, s.x, s.y); g.shadowK = g.clouds.shadowK(s.x, s.y);
       stepSolar(s, { elev: g.elev, cloudK: g.shadowK, wind: wv }, { steer, dThr, thrSet: g.thrSet, dTrim, trimSet: g.trimSet }, DT); g.thrSet = null; g.trimSet = null;
       g.acc -= DT;
+      if (g.mode === 'race') { if (!g.rtOn && Math.abs(s.thrCmd) > 1e-3) { g.rtOn = true; toast('Top chrono !', 'good', 'chrono', 1.6); } if (g.rtOn) g.rt += DT; }
       const c = g.course, p = c.pts[c.next];
-      if (p && Math.hypot(s.x - p.x, s.y - p.y) < c.R) { c.next++; paintCourse(c); if (c.next >= c.pts.length) { finish(); break; } toast(`Bouée ${c.next} / ${c.pts.length} passée`, 'good', 'buoy', 2.5); }
+      if (p && Math.hypot(s.x - p.x, s.y - p.y) < c.R) {
+        c.next++; paintCourse(c);
+        if (g.mode === 'race') { g.splits.push(g.rt); const ref = g.rec && Array.isArray(g.rec.splits) ? g.rec.splits[c.next - 1] : null; g.lastGap = Number.isFinite(ref) ? g.rt - ref : null; }
+        if (c.next >= c.pts.length) { finish(); break; }
+        if (g.mode === 'race') {
+          toast(`Bouée ${c.next} / ${c.pts.length} · <b>${fmtT10(g.rt)}</b>` + (g.lastGap != null ? ` · ${gapS(g.lastGap)} sur le record` : ''), g.lastGap > 0 ? 'bad' : 'good', 'buoy', 3);
+        } else toast(`Bouée ${c.next} / ${c.pts.length} passée`, 'good', 'buoy', 2.5);
+      }
     }
     teach(g, dt);
   }
@@ -241,7 +266,7 @@ function teach(g, dt) {
   if (rk === 'hull') once(g, 'hull', 'Vitesse de coque (≈ 7 nd) : la coque creuse sa propre vague. Chaque nœud de plus coûte très cher.');
   if (g.humpT > 2) once(g, 'hump', 'Sur la bosse : le mille coûte le plus cher. Trim rentré (<kbd>D</kbd>) et gaz pour passer, ou redescendez sous 6 nd.', 'bad', 7);
   if (rk === 'plane') once(g, 'plane', `Déjaugé : les coques glissent. Vous pouvez réduire la manette jusqu'à ≈ ${Math.round(MIN_PLANE * 100)} % sans retomber sur la bosse.`, 'good', 7);
-  if (g.shadowK < 0.5) once(g, 'shade', 'Dans l\'ombre d\'un nuage, les panneaux ne donnent plus que 14 % : la batterie paie seule.', 'bad', 6);
+  if (g.mode !== 'race' && g.shadowK < 0.5) once(g, 'shade', 'Dans l\'ombre d\'un nuage, les panneaux ne donnent plus que 14 % : la batterie paie seule.', 'bad', 6);
   if (s.limp === 1) once(g, 'limp', 'Batterie sous 10 % : le système de gestion bride le moteur à 8 kW. Plus moyen de déjauger.', 'bad', 7);
   if (s.limp === 2) once(g, 'dead', 'Batterie vide : il ne reste que les panneaux. Cherchez le soleil.', 'bad', 7);
 }
@@ -279,7 +304,7 @@ function drawCurve(g) {
   // vitesse la plus économe
   const ek = C.free ? C.free.k : C.eco.k, ew = C.free ? 0 : C.eco.wh; x.fillStyle = '#2f9d7e'; x.beginPath(); x.arc(X(ek), Y(ew), 3, 0, 7); x.fill();
   $('lgEco').innerHTML = C.free ? `soleil seul jusqu'à <b>${fr(C.free.k, 1)} nd</b>` : `le moins cher : <b>${fr(C.eco.k, 1)} nd</b>`;
-  $('lgNeed').innerHTML = need > 30 ? 'délai : <b>dépassé</b>' : `allure du délai <b>${fr(need, 1)} nd</b>`;
+  $('lgNeed').innerHTML = g.mode === 'race' ? (need ? `allure du record <b>${fr(need, 1)} nd</b>` : 'premier temps à faire') : need > 30 ? 'délai : <b>dépassé</b>' : `allure du délai <b>${fr(need, 1)} nd</b>`;
   // point du bateau (mesuré)
   const kn = g.s.speed / KN; if (g.liveWh != null && kn > 0.8) { const px = X(Math.min(kn, maxK)), py = Y(g.liveWh); x.fillStyle = '#e4567a'; x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.beginPath(); x.arc(px, py, 4.2, 0, 7); x.fill(); x.stroke(); }
 }
@@ -288,7 +313,7 @@ function drawCurve(g) {
 function updateHud(run) {
   const g = R, s = g.s, kn = s.speed / KN, c = g.course, nm = s.dist / 1852, netWh = s.E.batt * 1000, [rk, rn] = regimeOf(s);
   const live = kn > 0.8 ? (s.pElec + P.hotel - s.pSolar) * 1000 / kn : null; g.liveWh = live == null ? null : g.liveWh == null ? live : lerp(g.liveWh, live, 0.3);
-  const rem = remaining(g), left = g.deadline - g.t; g.needKn = left > 1 ? rem / left / KN : 99;
+  const rem = remaining(g), left = g.deadline - g.t; g.needKn = g.mode === 'race' ? (g.rec ? c.dist / g.rec.t / KN : null) : left > 1 ? rem / left / KN : 99;
   // vitesse et commandes
   $('dSog').textContent = fr(kn); const chip = $('dRegime'); chip.textContent = rn; chip.className = 'chip ' + rk;
   const tw = 160, z = 60 / tw * 100, a = Math.abs(s.thr) / 1.6 * 100; $('thrFill').style.left = (s.thr >= 0 ? z : z - a) + '%'; $('thrFill').style.width = a + '%';
@@ -308,7 +333,14 @@ function updateHud(run) {
   else { const rng = auto * kn; A.innerHTML = `À ce rythme : <b>${auto * 60 < 120 ? Math.round(auto * 60) + ' min' : fr(auto) + ' h'}</b>` + (kn > 0.8 ? `, <b>${fr(rng)} milles</b> (reste ${fr(rem / 1852)})` : ''); A.classList.toggle('short', kn > 0.8 && rng < rem / 1852); }
   // parcours
   const nx = c.pts[c.next], dN = nx ? Math.hypot(nx.x - s.x, nx.y - s.y) : 0, sc = score(g), eta = kn > 0.8 ? rem / s.speed : Infinity, late = g.t + eta > g.deadline;
-  $('run').innerHTML = `<h3>${COURSES[cfg.course].n}<em>${fr(c.dist / 1852)} mille${c.dist >= 2 * 1852 ? 's' : ''}, délai ${fmtT(g.deadline)}</em></h3>
+  if (g.mode === 'race') $('run').innerHTML = `<h3>Course · ${COURSES[cfg.course].n}<em>${COURSES[cfg.course].dr}, six bouées</em></h3>
+    <div class="chrono">${fmtT10(g.rt)}</div>
+    <div class="kv"><span>À la barre</span><b class="who">${esc(g.player)}</b></div>
+    <div class="kv"><span>Bouée suivante</span><b>${Math.min(c.next + 1, 6)} / 6 · ${Math.round(dN)} m</b></div>
+    <div class="meter"><i style="width:${100 * (1 - rem / c.dist)}%"></i></div>
+    ${g.lastGap != null ? `<div class="kv ${g.lastGap > 0 ? 'late' : 'ok'}"><span>Écart au record, bouée ${c.next}</span><b>${gapS(g.lastGap)}</b></div>` : ''}
+    <div class="ref">${g.rec ? `Record : <b>${fmtT10(g.rec.t)}</b>, ${esc(g.rec.name)}` : 'Pas encore de temps sur ce parcours.'}${g.rtOn ? '' : '<br>Le chrono part au premier coup de gaz.'}</div>`;
+  else $('run').innerHTML = `<h3>${COURSES[cfg.course].n}<em>${fr(c.dist / 1852)} mille${c.dist >= 2 * 1852 ? 's' : ''}, délai ${fmtT(g.deadline)}</em></h3>
     <div class="kv"><span>Bouée suivante</span><b>${Math.min(c.next + 1, 6)} / 6 · ${Math.round(dN)} m</b></div>
     <div class="meter"><i style="width:${100 * (1 - rem / c.dist)}%"></i></div>
     <div class="kv"><span>Temps</span><b>${fmtT(g.t)} <small>/ ${fmtT(g.deadline)}</small></b></div>
@@ -318,7 +350,8 @@ function updateHud(run) {
     <div class="kv"><span>Score à ce rythme</span><b>${Math.round(sc.total)}</b></div>`;
   // ombre de nuage
   const W = $('cwarn'), na = g.clouds.nearestAhead(s.x, s.y, s.h);
-  if (g.shadowK < 0.6) { W.hidden = false; W.className = 'glass warn cloud in'; W.textContent = `☁ Sous un nuage : panneaux à ${Math.round(g.shadowK * 100)} %`; }
+  if (g.mode === 'race') W.hidden = true;                                   // en course, les nuages ne changent pas la vitesse
+  else if (g.shadowK < 0.6) { W.hidden = false; W.className = 'glass warn cloud in'; W.textContent = `☁ Sous un nuage : panneaux à ${Math.round(g.shadowK * 100)} %`; }
   else if (na && na.d < 450 && kn > 0.8) { W.hidden = false; W.className = 'glass warn cloud'; W.textContent = `☁ Ombre de nuage à ${Math.round(na.d)} m devant : panneaux ÷ 7`; }
   else W.hidden = true;
   drawCurve(g); drawMini();
@@ -345,6 +378,7 @@ function score(g) {
   return { whnm, base, over, tEnd, total };
 }
 function finish() {
+  if (R.mode === 'race') return finishRace();
   const g = R; g.done = true; const sc = score(g), s = g.s, stars = sc.total >= 600 ? 3 : sc.total >= 500 ? 2 : sc.total >= 300 ? 1 : 0;
   $('result').querySelector('.card').innerHTML = `<h2>Parcours bouclé</h2><div class="score">${Math.round(sc.total)} <small>/ 1000</small></div><div class="stars" aria-label="${stars} étoiles sur 3">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
   <table><tr><td>Temps</td><td>${fmtT(g.t)} (délai ${fmtT(g.deadline)})</td></tr><tr><td>Distance</td><td>${fr(s.dist / 1852, 2)} milles</td></tr>
@@ -354,6 +388,42 @@ function finish() {
   <div class="actions"><button class="btn go" id="again">Rejouer <kbd>R</kbd></button><button class="btn" id="tomenu">Menu</button></div>`;
   $('result').hidden = false; $('again').onclick = () => startRun(); $('tomenu').onclick = () => { $('result').hidden = true; openMenu(); };
 }
+
+// course : temps au dixième, rang, dix meilleurs temps du parcours (et le vôtre s'il est plus loin)
+function finishRace() {
+  const g = R; g.done = true; const s = g.s, t = Math.round(g.rt * 10) / 10, prev = g.rec;
+  const entry = { name: g.player, t, splits: g.splits.map(x => Math.round(x * 10) / 10), date: new Date().toISOString() };
+  const { rank, total, list } = LB.add(cfg.course, entry), C = COURSES[cfg.course];
+  const head = rank === 1 ? (prev ? `Nouveau record du parcours, ${gapS(t - prev.t)} sur l'ancien (${esc(prev.name)})` : 'Premier temps du parcours : c\'est le record') : `${rank}<sup>e</sup> sur ${total}` + (prev ? ` · ${gapS(t - prev.t)} sur le record` : '');
+  $('result').querySelector('.card').innerHTML = `<h2>Arrivée · ${esc(g.player)}</h2><div class="score">${fmtT10(t)}</div><p class="rank">${head}</p>
+  <h3>Classement · ${C.n} <small>${C.dr}</small></h3><div id="lbBox">${lbTable(list, entry, 10)}</div>
+  <p class="mini">Temps de ce navigateur seulement (${LB_MAX} meilleurs par parcours). Course : ${fr(s.dist / 1852, 2)} milles parcourus, ${Math.round(s.E.batt * 1000)} Wh tirés de la batterie.</p>
+  <div class="actions"><button class="btn go" id="again">Rejouer <kbd>R</kbd></button><button class="btn" id="tomenu">Menu</button><button class="btn quiet" id="lbClear">Effacer le classement</button></div>`;
+  $('result').hidden = false; $('again').onclick = () => requestStart(); $('tomenu').onclick = () => { $('result').hidden = true; openMenu(); };
+  $('lbClear').onclick = () => { if (!confirm(`Effacer tous les temps du parcours « ${C.n} » dans ce navigateur ?`)) return; LB.clear(cfg.course); $('lbBox').innerHTML = '<p class="mini">Classement effacé.</p>'; $('lbClear').hidden = true; };
+}
+
+// ---------- nom du joueur, demandé à chaque départ en course ----------
+let nameCtx = null;
+function requestStart() {
+  if (cfg.mode !== 'race') { startRun(); return; }
+  nameCtx = { wasPaused: paused }; paused = true;
+  const inp = $('nameIn'); $('nameErr').hidden = true; $('namePop').hidden = false;
+  try { inp.value = localStorage.getItem(NAME_KEY) || ''; } catch { inp.value = ''; }
+  inp.focus(); inp.select();
+}
+function closeName(go) {
+  $('namePop').hidden = true;
+  if (!go && nameCtx && R && !inMenu && !R.done) paused = nameCtx.wasPaused;
+  nameCtx = null;
+}
+$('nameForm').onsubmit = e => {
+  e.preventDefault(); const n = cleanName($('nameIn').value);
+  if (!n) { $('nameErr').hidden = false; $('nameIn').focus(); return; }
+  try { localStorage.setItem(NAME_KEY, n); } catch { /* rien */ }
+  closeName(true); startRun(n);
+};
+$('nameCancel').onclick = () => closeName(false);
 
 // ---------- entrées ----------
 function act(k) {
@@ -366,14 +436,17 @@ function act(k) {
   // une pression brève fait un cran (2 % de manette, 0,5° de trim) ; l'appui maintenu continue ensuite à vitesse constante
   else if (k === 'arrowup' || k === 'arrowdown') R.thrSet = clamp(Math.round((R.s.thrCmd + (k === 'arrowup' ? 0.02 : -0.02)) * 50) / 50, -0.6, 1);
   else if (k === 'e' || k === 'pageup' || k === 'd' || k === 'pagedown') R.trimSet = clamp(Math.round((R.s.trimCmd + (k === 'e' || k === 'pageup' ? 0.5 : -0.5)) * 2) / 2, P.trimMin, P.trimMax);
+  else if (k === 't' && R.mode === 'race') toast('En course, le temps ne s\'accélère pas.', '', 'warp', 2);
   else if (k === 't') { warpI = (warpI + 1) % WARPS.length; $('warp').textContent = '×' + WARPS[warpI]; toast(`Temps ×${WARPS[warpI]}`, '', 'warp', 1.5); }
-  else if (k === 'r') startRun();
+  else if (k === 'r') requestStart();
 }
 addEventListener('keydown', e => {
+  if (!$('namePop').hidden) { if (e.key === 'Escape') { e.preventDefault(); closeName(false); } return; }
   if (e.target.tagName === 'INPUT' && e.target.type === 'range' && e.key.startsWith('Arrow')) e.target.blur();
   if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase();
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'pageup', 'pagedown'].includes(k)) e.preventDefault();
   if (inMenu) return; keys.add(k); if (!e.repeat) act(k);
+  if (!$('namePop').hidden) { e.preventDefault(); keys.clear(); }      // R a ouvert la fenêtre du nom : ne pas y taper « r »
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
@@ -400,9 +473,11 @@ function updateHelp() {
 <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>barre : le hors-bord central pivote. La poussée orientée fait tourner, donc sans gaz on gouverne mal.</td></tr>
 <tr><td><kbd>E</kbd> <kbd>D</kbd></td><td>trim du moteur : <kbd>E</kbd> relève, <kbd>D</kbd> rentre. La plage verte montre le meilleur trim à la vitesse du moment.</td></tr>
 <tr><td><kbd>V</kbd> · <kbd>1</kbd>–<kbd>4</kbd></td><td>vues : poursuite, poste de barre, travers (pour voir l'assiette), dessus. Glisser la souris pour regarder autour, molette pour le recul.</td></tr>
-<tr><td><kbd>T</kbd></td><td>accélérer le temps ×1, ×2, ×4, ×8 (une boucle lente au soleil dure une demi-heure).</td></tr>
+<tr><td><kbd>T</kbd></td><td>accélérer le temps ×1, ×2, ×4, ×8 (une boucle lente au soleil dure une demi-heure) ; pas en course.</td></tr>
 <tr><td><kbd>P</kbd> <kbd>R</kbd> <kbd>M</kbd></td><td>pause (ou <kbd>Espace</kbd>), recommencer, menu.</td></tr></table>
-<h3>Le défi</h3><p>Passez les six bouées dans l'ordre (la suivante porte un faisceau jaune) avant le délai, calculé sur une moyenne de ${PACE} nœuds. Score : 1000 si les panneaux ont tout payé, 0 à 2000 Wh tirés de la batterie par mille ; chaque pour-cent de retard retire 3 % du score.</p>
+<h3>Deux modes, mêmes bouées</h3><p>Passez les six bouées dans l'ordre (la suivante porte un faisceau jaune) ; la dernière ramène au départ.</p>
+<p><b>Course chronométrée</b> : le plus vite possible. Votre nom est demandé à chaque départ (le dernier est proposé : <kbd>Entrée</kbd> pour le garder). Le chrono part au premier coup de gaz et s'arrête à la sixième bouée ; à chaque bouée, l'écart avec le temps de passage du record. Conditions fixes pour que les temps se comparent : vent de ${RACE.wkn} nœuds, vagues de ${RACE.wave} cm, batterie pleine, mêmes rafales. Classement des ${LB_MAX} meilleurs temps par parcours, gardé dans ce navigateur (il ne suit pas d'un ordinateur à l'autre).</p>
+<p><b>Défi énergie</b> : avant le délai, calculé sur une moyenne de ${PACE} nœuds. Score : 1000 si les panneaux ont tout payé, 0 à 2000 Wh tirés de la batterie par mille ; chaque pour-cent de retard retire 3 % du score.</p>
 <h3>Ce que montre la courbe « coût d'un mille »</h3>
 <p>Énergie nette tirée de la batterie pour parcourir un mille, selon la vitesse, au soleil du moment et avec votre trim. Le point rose est le vôtre, mesuré.</p>
 <p><b>Lent, au soleil</b> (3 à 4 nd) : le moteur prend environ 1 kW, autant que les 1,6 kWp de panneaux à midi. On avance presque gratuitement.</p>
@@ -428,21 +503,20 @@ function mk(parent, items, key, render) {
     el.appendChild(d);
   });
 }
-mk('boats', [
-  { v: 'solar', t: 'Catamaran solaire', d: '7,5 m, 1,6 kWp, 23 kWh, deux hors-bord : déjauge et tient 20 nd' },
-  { href: 'kiteboat.html', t: 'Kiteboat SP80', d: 'Trimaran tiré par un kite, au planing, grande dérive ; couloir de 500 m' },
-  { href: 'ultim.html', t: 'Trimaran volant SVR Lazartigue', d: 'Ultim de 32 m qui vole sur ses foils ; régate contre trois Ultim' }, { href: 'imoca.html', t: 'IMOCA Initiatives-Cœur', d: 'Monocoque à foils et quille pendulaire ; régate contre trois IMOCA' },
-], 'boat', o => `<b>${o.t}</b><span>${o.d}</span>`);
-mk('courses', COURSES, 'course', o => `<b>${o.n}</b><span>${o.d}</span>`);
+mk('modes', MODES, 'mode', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('tods', TODS.map(k => ({ v: k, t: TOD[k].n, d: `soleil à ${TOD[k].elev}°, ${fr(solarKW(TOD[k].elev), 1)} kW` })), 'tod', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('cloudsOpt', CLOUDS, 'clouds', o => `<b>${o.n}</b><span>${o.d}</span>`);
-cfg.boat = 'solar';
 function refreshMenu() {
+  const race = cfg.mode === 'race';
+  mk('courses', COURSES.map((o, i) => { const b = LB.list(i)[0]; return { v: i, n: o.n, d: race ? `${o.dr} · ${b ? `record ${fmtT10(b.t)}, ${esc(b.name)}` : 'pas encore de temps'}` : o.d }; }), 'course', o => `<b>${o.n}</b><span>${o.d}</span>`);
+  const L = LB.list(cfg.course); $('board').hidden = !race;
+  $('board').innerHTML = L.length ? `<h2>Meilleurs temps · ${COURSES[cfg.course].n}</h2>${lbTable(L, null, 5)}` : `<h2>Meilleurs temps · ${COURSES[cfg.course].n}</h2><p class="mini">Aucun temps sur ce parcours : le premier sera le record.</p>`;
+  $('raceCond').hidden = !race; $('sliders').hidden = race;
   document.querySelectorAll('#pmenu .opt').forEach(d => d.classList.toggle('on', !!d._k && cfg[d._k] === d._v));
   $('sknv').textContent = cfg.wkn + ' nd'; $('swavev').textContent = cfg.wave + ' cm'; $('ssocv').textContent = fr(cfg.soc) + ' kWh'; $('sdirv').textContent = cfg.wdir + '°';
 }
 [['skn', 'wkn'], ['swave', 'wave'], ['ssoc', 'soc'], ['sdir', 'wdir']].forEach(([id, k]) => { $(id).oninput = e => { cfg[k] = +e.target.value; refreshMenu(); }; });
-$('sgo').onclick = () => startRun();
+$('sgo').onclick = () => requestStart();
 $('sresume').onclick = () => { if (!R) return; inMenu = false; paused = R.done; $('pmenu').hidden = true; $('hud').hidden = false; };
 refreshMenu();
 frame();

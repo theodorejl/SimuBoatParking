@@ -864,3 +864,66 @@ Demande (16/12/2026, 10:34) : « mets à part le mode seasen ; améliore largeme
 - dans le jeu, à 20,3 nd déjaugé, 1280×720 et 1024×640 : aucune erreur de console ; poursuite, travers et dessus sans aucun point du bateau sous un panneau ;
 - `tests/solar.test.mjs` : contrôle « 2 × 25 kW » remplacé par « hors-bord de 50 kW annoncé comme hypothèse, écart avec la brochure dit », plus « un seul hors-bord, au centre du tableau ». `npm test` : 619 contrôles au vert. Build OK.
 
+#### Étape 35 — SeaZen à part, deux modes de jeu, course chronométrée
+
+**SeaZen à part.**
+- Le jeu passe de `speciaux.html` à `seazen.html` (`git mv`), avec sa propre carte sur l'accueil : « Catamaran solaire SeaZen », dessin du SRE 23 de profil, quatrième carte.
+- `speciaux.html` devient un sommaire sans 3D (`src/special/hub.js`) des trois autres bateaux. Les liens « ← Bateaux spéciaux » du kiteboat, de l'Ultim et de l'IMOCA restent donc justes. Une ligne y renvoie vers la page SeaZen.
+- La carte « Bateaux spéciaux » de l'accueil ne parle plus du solaire et a un nouveau dessin (kite, trimaran sur foil).
+- Les quatre cartes tiennent sur une ligne à 1280×720 et à 1024×640 : largeur `min(290px, 22vw)`, 200 px au moins.
+- `vite.config.js` construit `seazen.html`.
+
+**Deux modes au menu** (« Mode de jeu ») :
+- **Course chronométrée**, par défaut.
+- **Défi énergie** : le jeu d'avant, inchangé (délai à 6 nd de moyenne, score sur 1000, curseurs de batterie, de vent et de vagues).
+
+**Course chronométrée** (`src/special/main.js`), voulue simple :
+- **Nom à chaque départ.** Une fenêtre « Qui est à la barre ? » s'ouvre sur Appareiller, sur <kbd>R</kbd> et sur Rejouer. Le dernier nom est proposé et sélectionné : on le garde avec Entrée ou on tape par-dessus. Vide : refusé. 20 caractères au plus, caractères de contrôle retirés, échappé à l'affichage. Pendant la saisie, les touches ne pilotent pas le bateau. Échap annule.
+- **Mêmes conditions pour tous**, pour que les temps se comparent : vent de 8 nd au 200°, vagues de 20 cm, batterie pleine (23 kWh), rafales tirées d'une graine fixe par parcours. Le soleil et les nuages restent au choix, car ils ne changent pas la vitesse (le moteur est plafonné à 50 kW et la batterie ne descend pas sous 10 %). L'alerte d'ombre de nuage est masquée en course. <kbd>T</kbd> n'accélère pas le temps.
+- **Chrono au dixième**, compté pas de physique par pas de physique (1/120 s). Il part au premier coup de gaz et s'arrête à la sixième bouée.
+- **À chaque bouée** : temps de passage et écart avec le passage du record (vert si en avance). Le panneau de course montre le chrono, le nom, la bouée suivante, l'écart et le record. Sur la courbe, la ligne pointillée devient « allure du record ».
+- **Arrivée** : temps, rang (« Nouveau record », « 3e sur 12 »), dix meilleurs temps du parcours, avec le vôtre surligné et ajouté en bas s'il est plus loin. Bouton « Effacer le classement » (ce parcours, avec confirmation).
+- **Menu** : chaque parcours affiche son record ; les cinq meilleurs temps du parcours choisi sont sous les parcours.
+- **Classement** (`src/special/leaderboard.js`) : 50 meilleurs temps par parcours, clé `seazen.race.v1` du `localStorage`. À temps égal, le plus ancien reste devant. Si le stockage est refusé, le classement reste en mémoire pour la session. **Limite** : le `localStorage` est propre à l'adresse et au navigateur. Les temps faits sur `localhost:5173` n'apparaissent pas sur `127.0.0.1:5173` ni sur un autre ordinateur, et il n'y a pas de classement en ligne.
+
+**Repères de temps**, hors écran, avec la physique du jeu : plein gaz, trim neutre, barre proportionnelle vers chaque bouée, conditions de la course.
+- Boucle courte : 5:45,2 (≈ 58 s par côté).
+- Grand tour : 11:27,6.
+- Batterie à l'arrivée : 18,3 et 13,6 kWh, donc jamais bridée.
+
+Un joueur peut gagner quelques secondes au trim et sur les trajectoires. Ces repères situent un bon temps ; ils ne sont pas un record mesuré à la main.
+
+**Vérifications** :
+- `tests/leaderboard.test.mjs`, 20 contrôles :
+  - format du temps, dont 59,96 s → « 1:00,0 » ;
+  - nettoyage du nom ;
+  - tri, rang et égalités ;
+  - parcours séparés ;
+  - relecture du stockage ;
+  - coupe à 50, avec le rang d'un 51e ;
+  - effacement par parcours ;
+  - données abîmées ou invalides ;
+  - stockage refusé ;
+  - câblage de la page (SeaZen à part, deux modes, nom à chaque départ, conditions fixes).
+- `npm test` : 639 contrôles au vert. Build OK (`dist/seazen.html`, `dist/speciaux.html`).
+- **Chrome sans tête, 1280×720 et 1024×640** :
+  - accueil à quatre cartes sur une ligne ;
+  - cartes → `speciaux.html` et `seazen.html` ; liens du sommaire ;
+  - Appareiller visible sans défiler (barre d'actions collante) ;
+  - nom vide refusé, Échap, 20 caractères, nom avec balises affiché tel quel ;
+  - <kbd>T</kbd> sans effet en course ; chrono lancé au premier coup de gaz ;
+  - deux courses de suite : écart au record affiché aux bouées, puis rang 2e sur 2 avec +3,4 s sur le record, l'écart de la 6e bouée identique au résultat ;
+  - record affiché au menu ; mode énergie sans fenêtre de nom, score sur 1000 ;
+  - effacement ;
+  - aucune erreur de console ;
+  - occultation dans les deux modes, à 20 nd, en poursuite, travers et dessus : aucun point du bateau sous un panneau.
+- Les relectures ont fait corriger trois défauts :
+  - une variable en double qui bloquait le lancement de partie ;
+  - la touche <kbd>R</kbd> qui tapait « r » dans le nom en ouvrant la fenêtre ;
+  - l'écart de la 6e bouée qui gardait la valeur de la 5e.
+
+**Limites** :
+- Pas joué à la main : la difficulté de la course (lignes à 20 nd, trim) reste à juger.
+- Les essais sans tête « téléportent » le bateau près des bouées : leurs temps (14 s) ne sont pas des temps de course.
+- La consommation (tokens, CO₂) de ces étapes n'a pas été recalculée.
+

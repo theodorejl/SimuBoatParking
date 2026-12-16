@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Catamaran solaire SeaZen — Simu Bateau</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ctext y=%2726%27 font-size=%2726%27%3E☀️%3C/text%3E%3C/svg%3E" />
+</head>
+<body class="solar">
+<canvas id="c"></canvas>
+
+<div id="pmenu">
+  <div class="card glass">
+    <a class="back" href="./index.html">← Accueil</a>
+    <h1>Catamaran solaire SeaZen</h1>
+    <p class="lead">Six bouées autour d'un hexagone, deux façons de les boucler : le plus vite possible pour entrer au classement, ou dans le délai en tirant le moins possible sur la batterie.</p>
+    <h2>Mode de jeu</h2>
+    <div class="opts" id="modes"></div>
+    <h2>Parcours</h2>
+    <div class="opts" id="courses"></div>
+    <div id="board" hidden></div>
+    <h2>Soleil et nuages</h2>
+    <div class="opts three" id="tods"></div>
+    <div class="opts three" id="cloudsOpt" style="margin-top:8px"></div>
+    <p class="mini fixed" id="raceCond">En course, mêmes conditions pour tous pour que les temps se comparent : vent de 8 nœuds, vagues de 20 cm, batterie pleine (23 kWh). Le soleil et les nuages ne changent pas la vitesse.</p>
+    <div class="sliders" id="sliders">
+      <label><span>Charge de la batterie au départ</span><input type="range" id="ssoc" min="2" max="23" step="0.5" value="6"><b id="ssocv"></b></label>
+      <label><span>Force du vent</span><input type="range" id="skn" min="0" max="25" value="8"><b id="sknv"></b></label>
+      <label><span>Direction du vent</span><input type="range" id="sdir" min="0" max="359" value="200"><b id="sdirv"></b></label>
+      <label><span>Hauteur des vagues</span><input type="range" id="swave" min="0" max="150" step="5" value="20"><b id="swavev"></b></label>
+    </div>
+    <div class="actions"><button class="btn go" id="sgo">Appareiller</button><button class="btn" id="sresume" hidden>Reprendre</button></div>
+    <p class="mini">Dessiné d'après les photos de la brochure du SeaZen SRE 23 : 7 × 2,5 m, ombrière de 2 × 4 panneaux (1,6 kWp), batterie jusqu'à 23 kWh. Le gros hors-bord de 50 kW qui le fait déjauger et tenir 20 nœuds est une hypothèse du jeu : la brochure annonce 6 kW et 7 nœuds (aide, touche H).</p>
+  </div>
+</div>
+
+<div id="namePop" hidden>
+  <form class="card glass" id="nameForm" autocomplete="off">
+    <h2>Qui est à la barre ?</h2>
+    <p class="mini">Le nom s'inscrit au classement avec le temps. Entrée pour partir, Échap pour annuler.</p>
+    <input id="nameIn" type="text" maxlength="20" placeholder="Votre nom" aria-label="Nom du joueur" spellcheck="false" />
+    <p class="err" id="nameErr" hidden>Écrivez un nom pour partir.</p>
+    <div class="actions"><button class="btn go" type="submit">Partir</button><button class="btn" type="button" id="nameCancel">Annuler</button></div>
+  </form>
+</div>
+
+<div id="hud" hidden>
+  <section id="run" class="glass" aria-label="Parcours"></section>
+
+  <section id="tools" class="glass" aria-label="Outils">
+    <div class="tbtns">
+      <button data-k="p" title="Pause (P ou Espace)"><b>P</b>Pause</button>
+      <button data-k="v" title="Changer de vue (V, ou 1 à 4)"><b>V</b>Vue</button>
+      <button data-k="t" title="Accélérer le temps (T)"><b>T</b><span id="warp">×1</span></button>
+      <button data-k="r" title="Recommencer (R)"><b>R</b>Rejouer</button>
+      <button data-k="h" title="Aide (H)"><b>H</b>Aide</button>
+      <button data-k="m" title="Menu (M ou Échap)"><b>M</b>Menu</button>
+    </div>
+    <canvas id="cMini" width="316" height="232"></canvas>
+  </section>
+
+  <section id="speed" class="glass" aria-label="Vitesse et commandes">
+    <div class="big"><span><b id="dSog">0,0</b> <span>nd</span></span><span id="dRegime" class="chip">À l'arrêt</span></div>
+    <div class="ctl" title="↑ ↓ (X : point mort), ou cliquer-glisser"><span>Gaz</span><div class="bar thrbar" id="thrBar"><i id="thrFill"></i><s></s></div><b id="dThr">0 %</b></div>
+    <div class="sub"><span>Moteur <b id="dKw">0,0 kW</b></span><span><span class="wide">Poussée </span><b id="dThrust">0 N</b></span></div>
+    <div class="ctl" title="E relève, D rentre ; la plage verte est le meilleur trim à cette vitesse"><span>Trim</span><div class="bar trimbar" id="trimBar"><em id="trimBand"></em><s></s><u id="trimMark"></u></div><b id="dTrim">0°</b></div>
+    <div class="sub"><span>Assiette <b id="dTau">0,4°</b></span><span>Cap <b id="dHdg">000°</b></span></div>
+  </section>
+
+  <section id="energy" class="glass" aria-label="Énergie">
+    <div class="khead"><span>Coût d'un mille</span><em id="dWhnm">—</em></div>
+    <canvas id="cCurve" width="512" height="244"></canvas>
+    <div class="legend"><span class="lg-need" id="lgNeed"></span><span class="lg-eco" id="lgEco"></span><span class="lg-you">vous</span></div>
+    <div class="batrow"><div class="bat" title="Batterie (trait rouge : 10 %, le système de gestion bride le moteur)"><i id="batFill"></i><s></s></div><b id="batKwh">0 kWh</b></div>
+    <div class="flows"><span class="sun">soleil<b id="fSol">0</b></span><span class="mot">moteur<b id="fMot">0</b></span><span class="hot">bord<b id="fHot">0</b></span><span class="net">batterie<b id="fNet">0</b></span></div>
+    <div id="dAuto">—</div>
+  </section>
+
+  <div id="msgs"><div id="cwarn" class="glass warn cloud" hidden></div><div id="toasts"></div></div>
+  <div id="pausePop" class="glass pop" hidden>Pause — <kbd>P</kbd> pour reprendre</div>
+  <div id="result" hidden><div class="card glass"></div></div>
+  <div id="helpov" hidden><div id="help" class="glass"></div></div>
+</div>
+</body>
+<script type="module" src="/src/special/main.js"></script>
+</html>

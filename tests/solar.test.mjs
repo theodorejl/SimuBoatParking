@@ -88,7 +88,7 @@ let maxErr = 0; for (let k = 0.5; k < 30; k += 0.37) for (const t of [-3.3, 0, 2
 ok('table de résistance : écart < 2 % au calcul direct', maxErr < 0.02, (maxErr * 100).toFixed(2) + ' %');
 
 // 12. Page de jeu : commandes et textes cohérents avec la physique
-const main = readFileSync(new URL('../src/special/main.js', import.meta.url), 'utf8'), html = readFileSync(new URL('../speciaux.html', import.meta.url), 'utf8');
+const main = readFileSync(new URL('../src/special/main.js', import.meta.url), 'utf8'), html = readFileSync(new URL('../seazen.html', import.meta.url), 'utf8');
 ok('page : plus de commande de foils (touche F, bouton, état)', !/foilOn|toggleFoil|\.fd\b|'f'/.test(main) && !/foilBtn|Foils/.test(html));
 ok('page : trim sur E / D, gaz ↑ ↓, barre ← →', /keys\.has\('e'\)/.test(main) && /keys\.has\('d'\)/.test(main) && /arrowup/.test(main) && /arrowright/.test(main));
 ok('page : contrôle d\'occultation exposé (__proj)', /window\.__proj\s*=/.test(main));
