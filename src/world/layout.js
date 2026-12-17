@@ -173,4 +173,17 @@ export function parkingStatus(s, p, tgt) {
   const fits = bowEnd <= tgt.fl / 2 + 2.4;
   return { dist: Math.hypot(rx, ry), angDeg: angD * 57.3, lat, along, inside: Math.abs(lat) < Math.max(0.5, (tgt.clear - p.boat.beam) / 2 + 0.25) && angD < 0.1 && fits && Math.abs(along) < tgt.fl * 0.5 + 1 };
 }
+// Distance (m) entre le bateau (rectangle longueur × largeur) et la place cible ; 0 dès qu'un point du bateau est dans la place.
+export function berthGap(s, p, tgt) {
+  if (!tgt) return Infinity;
+  const q = tgt.alongside, w = q ? tgt.wid : tgt.clear, hl = (q ? tgt.len : tgt.fl) / 2, hw = w / 2;
+  const ox = q ? tgt.x : tgt.cx, oy = q ? (tgt.face ?? 138) - hw : tgt.cy, ax = q ? 1 : Math.cos(tgt.axis), ay = q ? 0 : Math.sin(tgt.axis);
+  const c = Math.cos(s.h), sn = Math.sin(s.h), L = p.boat.loa / 2, B = p.boat.beam / 2;
+  let best = Infinity;
+  for (let i = 0; i <= 8; i++) for (let j = 0; j <= 4; j++) {
+    const lx = L * (i / 4 - 1), ly = B * (j / 2 - 1), rx = s.x + lx * c - ly * sn - ox, ry = s.y + lx * sn + ly * c - oy;
+    best = Math.min(best, Math.hypot(Math.max(0, Math.abs(rx * ax + ry * ay) - hl), Math.max(0, Math.abs(-rx * ay + ry * ax) - hw)));
+  }
+  return best;
+}
 export function wrapPi(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }

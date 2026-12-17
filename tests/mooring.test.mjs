@@ -2,8 +2,8 @@
 import { BOATS, makeParams, KN } from '../src/physics/boats.js';
 import { createState, stepSim } from '../src/physics/sim.js';
 import { windVector } from '../src/physics/wind.js';
-import { buildLayout, parkingStatus } from '../src/world/layout.js';
-import { cleatsOf, createMooring, attach, detach, setTension, stepMooring, tensionPct, judge, boatPoint } from '../src/physics/mooring.js';
+import { buildLayout, parkingStatus, berthGap } from '../src/world/layout.js';
+import { cleatsOf, createMooring, attach, detach, setTension, stepMooring, tensionPct, judge, boatPoint, secure } from '../src/physics/mooring.js';
 let fail = 0; const ok = (n, c, i = '') => { console.log((c ? 'OK   ' : 'FAIL ') + n + ' ' + i); if (!c) fail++; };
 const d41 = BOATS.find(b => b.id === 'd41'), p = makeParams(d41, {}), L = buildLayout(3, d41);
 for (const ex of ['A', 'B', 'C', 'D']) {
@@ -34,4 +34,21 @@ ok('amarres lâches : plus de mou, le bateau bouge davantage qu\'avec des amarre
   setTension(m.lines[0], 0.1); ok('une amarre trop lâche est signalée', judge(m, p).hints.some(h => h.includes('trop lâche')));
   setTension(m.lines[0], 0.7); setTension(m.lines[1], 1); ok('une amarre à fond est signalée trop tendue', judge(m, p).hints.some(h => h.includes('trop tendue')));
   detach(m, m.lines[2].id); ok('détacher une amarre la remet à frapper', judge(m, p).hints.some(h => h.includes('à frapper')) && m.lines[2].T === 0); }
+// amarres disponibles à moins de 5 m de la place
+{ const at = d => createState(p, b.cx + Math.cos(b.axis) * d, b.cy + Math.sin(b.axis) * d, b.axis), half = b.fl / 2 + p.boat.loa / 2;
+  ok('distance à la place : 0 dedans', berthGap(at(0), p, b) === 0);
+  for (const sg of [-1, 1]) { const near = berthGap(at(sg * (half + 4)), p, b), far = berthGap(at(sg * (half + 6)), p, b);
+    ok(`distance à la place, côté ${sg} : 4 m puis 6 m`, Math.abs(near - 4) < 0.05 && Math.abs(far - 6) < 0.05, `${near.toFixed(2)} / ${far.toFixed(2)}`); }
+  const q = L.quayTarget, qs = d => createState(p, q.x, (q.face ?? 138) - q.wid - p.boat.beam / 2 - d, 0);
+  ok('distance au ponton visiteur : 4 m puis 6 m', Math.abs(berthGap(qs(4), p, q) - 4) < 0.05 && Math.abs(berthGap(qs(6), p, q) - 6) < 0.05); }
+// amarre frappée avant d'être en place : tenue en main, sans effort, puis prise à la bonne longueur
+{ const s = createState(p, b.cx + Math.cos(b.axis) * 9, b.cy + Math.sin(b.axis) * 9, b.axis), m = createMooring();
+  const ln = attach(m, 'avb', cleats[0], s, p, true);
+  s.x = b.cx; s.y = b.cy; let f = stepMooring(m, s, p);
+  const a = boatPoint(s, p, ln), d = Math.hypot(cleats[0].x - a.x, cleats[0].y - a.y);
+  ok('amarre en main : aucun effort, la longueur suit le bateau', f.length === 0 && ln.T === 0 && Math.abs(ln.d0 - d) < 1e-9);
+  secure(m); s.x += 3 * Math.cos(b.axis); s.y += 3 * Math.sin(b.axis); stepMooring(m, s, p);
+  ok('bateau en place : l\'amarre est prise et garde sa longueur', !ln.free && Math.abs(ln.d0 - d) < 1e-9);
+  setTension(ln, 0.7, s, p); const a2 = boatPoint(s, p, ln);
+  ok('régler l\'amarre reprend le mou depuis la distance actuelle', Math.abs(ln.d0 - Math.hypot(cleats[0].x - a2.x, cleats[0].y - a2.y)) < 1e-9); }
 console.log(fail ? `\n${fail} échec(s)` : '\nTout est bon'); process.exit(fail ? 1 : 0);

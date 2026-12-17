@@ -5,7 +5,7 @@ import { createWind, updateWind, windAt, windVector } from './physics/wind.js';
 import { waveSet, waveHeight, shelterAt } from './physics/wave.js';
 import { createSlam, stepSlam } from './physics/seaway.js';
 import { createDyn, stepDyn } from './physics/dynamics.js';
-import { buildLayout, parkingStatus, wrapPi } from './world/layout.js';
+import { buildLayout, parkingStatus, berthGap, wrapPi } from './world/layout.js';
 import { buildBay, BAY_PORTS } from './world/bay.js';
 import { buildWorld } from './world/scene.js';
 import { createSky, TOD } from './render/sky.js';
@@ -23,12 +23,12 @@ import { createMob, stepMob, mobBearing, MOB } from './physics/mob.js';
 import { boatKind, helpHtml, menuHint } from './help.js';
 import { createThumbs } from './render/thumbs.js';
 import { placeMarker, fmtDist } from './marker.js';
-import { cleatsOf, createMooring, attach, detach, setTension, stepMooring, tensionPct, judge, LINES } from './physics/mooring.js';
+import { cleatsOf, createMooring, attach, detach, setTension, secure, stepMooring, tensionPct, judge, LINES } from './physics/mooring.js';
 import { depthAt as depthAtX, createAnchor, stepAnchor, localWind, createFleet, stepFleet, chainProfile, fairleadH } from './physics/anchor.js';
 import { TRAFFIC_MODES, reserveBerths, createTraffic, stepTraffic } from './physics/traffic.js';
 
 const $ = id => document.getElementById(id);
-const cfg = { boat: 2, prop: 'fixed', rud: 1, wdir: 200, wkn: 12, wave: 20, gust: 35, shift: 10, ex: 'B', port: 'beaulieu', moor: 0, traffic: 'none', tod: 'soir', q: 'haut' };
+const cfg = { boat: 2, prop: 'fixed', rud: 1, wdir: 200, wkn: 12, wave: 20, gust: 35, shift: 10, ex: 'B', port: 'beaulieu', moor: 1, traffic: 'none', tod: 'soir', q: 'haut' };
 
 // ---------- rendu ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
@@ -98,7 +98,7 @@ mk('prop', [{ v: 'fixed', t: 'Fixe', d: 'Pleine efficacité en marche arrière, 
 mk('rud', [{ v: 1, t: '1 safran', d: 'Dans le flux de l\'hélice : un coup de gaz fait tourner l\'arrière à l\'arrêt.' }, { v: 2, t: '2 safrans', d: 'De part et d\'autre de l\'hélice : pas de flux, peu d\'effet sans vitesse.' }], 'rud', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('portrow', [{ v: 'beaulieu', t: BAY_PORTS.beaulieu.name, d: BAY_PORTS.beaulieu.desc }, { v: 'stjean', t: BAY_PORTS.stjean.name, d: BAY_PORTS.stjean.desc }, { v: 'generic', t: 'Marina générique', d: 'L\'ancienne carte : une seule marina, sans la baie.' }], 'port', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('ex', [{ v: 'A', t: 'Allée A — large', d: 'Allée ≈ 2 longueurs de bateau, places avec 1,4 m de jeu total. Pour débuter.' }, { v: 'B', t: 'Allée B — moyenne', d: 'Allée ≈ 1,5 longueur, places avec 1,0 m de jeu.' }, { v: 'C', t: 'Allée C — étroite', d: 'Allée ≈ 1,25 longueur, places avec 0,7 m de jeu. Pour experts.' }, { v: 'D', t: 'Allée D — en L', d: 'Couloir d\'entrée, puis un coude à 90° vers l\'est : places de chaque côté du bras, perpendiculaires aux autres. Pour experts.' }, { v: 'Q', t: 'Ponton visiteur', d: 'Accostage le long du ponton, sans place.' }, { v: 'K', t: 'Mouillage', d: 'Mouillez l\'ancre près de la falaise, parmi une dizaine de bateaux. Réglez la longueur de chaîne (O / L) et vérifiez que l\'ancre croche. Vent d\'est conseillé : la falaise y crée un rotor.' }, { v: 'M', t: 'Homme à la mer', d: 'Au large, devant le port : accélérez, un équipier tombe à l\'eau. Revenez le récupérer le long du bord, moteur au point mort.' }], 'ex', o => `<b>${o.t}</b><span>${o.d}</span>`);
-mk('moorrow', [{ v: 0, t: 'Sans amarres', d: 'Réussi dès que le bateau est bien placé.' }, { v: 1, t: 'Avec amarres', d: 'Une fois placé, frappez les 4 aussières sur les taquets et réglez-les.' }], 'moor', o => `<b>${o.t}</b><span>${o.d}</span>`);
+mk('moorrow', [{ v: 0, t: 'Sans amarres', d: 'Réussi dès que le bateau est bien placé.' }, { v: 1, t: 'Avec amarres', d: 'À moins de 5 m de la place, frappez les 4 aussières sur les taquets, puis réglez-les.' }], 'moor', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('traffic', Object.entries(TRAFFIC_MODES).map(([k, t]) => ({ v: k, t: t.n, d: t.d })), 'traffic', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('tod', Object.entries(TOD).map(([k, t]) => ({ v: k, t: t.n, d: { matin: 'Lumière rasante et fraîche.', midi: 'Soleil haut, ombres courtes.', soir: 'Lumière dorée, ombres longues.', coucher: 'Ciel orangé, lampadaires allumés.', nuit: 'Clair de lune, feux de navigation, phares à éclats, projecteur de pont.' }[k] })), 'tod', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('q', [{ v: 'haut', t: 'Haute', d: 'Reflets nets, halo lumineux, 70 000 brins d\'herbe.' }, { v: 'eco', t: 'Économie', d: 'Pour un ordinateur moins puissant.' }], 'q', o => `<b>${o.t}</b><span>${o.d}</span>`);
@@ -307,7 +307,7 @@ function moorClick(x, y) {
   camera.updateMatrixWorld();
   if (mo.sel) {   // un taquet pour l'amarre choisie
     let best = null, bd = 34; for (const c of mo.cleats) { const p = scr(P3.set(c.x, 0.5, c.y)); if (!p.front) continue; const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = c; } }
-    if (best) { const ln = attach(mo.m, mo.sel, best, g.s, g.p); if (ln.d0 > 1.2 * g.p.boat.loa) say('Taquet un peu loin : choisissez-en un plus proche de l\'amarre.', false, 3); mo.sel = null; mo.gauge = ln.id; openGauge(ln, x, y); return; }
+    if (best) { const ln = attach(mo.m, mo.sel, best, g.s, g.p, !mo.inside); if (!ln.free && ln.d0 > 1.2 * g.p.boat.loa) say('Taquet un peu loin : choisissez-en un plus proche de l\'amarre.', false, 3); mo.sel = null; mo.gauge = ln.id; openGauge(ln, x, y); return; }
     mo.sel = null; return;
   }
   let hit = null, hd = 14; for (const ln of mo.m.lines) { if (!ln.cleat) continue; for (const q of ropePts(g, ln)) { const p = scr(q); if (p.front && Math.hypot(p.x - x, p.y - y) < hd) { hd = Math.hypot(p.x - x, p.y - y); hit = ln; } } }
@@ -320,7 +320,7 @@ function openGauge(ln, x, y) {
   const el = $('lgauge'); el.classList.remove('hidden'); $('lgname').textContent = ln.n; $('lgr').value = Math.round(ln.g * 100);
   el.style.left = Math.max(8, Math.min(innerWidth - 214, x - 100)) + 'px'; el.style.top = Math.max(70, Math.min(innerHeight - 190, y + 16)) + 'px';
 }
-$('lgr').oninput = e => { const g = G; if (!g || !g.mo || !g.mo.gauge) return; setTension(g.mo.m.lines.find(l => l.id === g.mo.gauge), +e.target.value / 100); };
+$('lgr').oninput = e => { const g = G; if (!g || !g.mo || !g.mo.gauge) return; setTension(g.mo.m.lines.find(l => l.id === g.mo.gauge), +e.target.value / 100, g.s, g.p); };
 $('lgdet').onclick = () => { const g = G; if (!g || !g.mo || !g.mo.gauge) return; detach(g.mo.m, g.mo.gauge); g.mo.gauge = null; $('lgauge').classList.add('hidden'); };
 $('lgauge').addEventListener('pointerdown', e => e.stopPropagation());
 $('c').addEventListener('pointerdown', e => { MO.drag0 = [e.clientX, e.clientY]; });
@@ -340,7 +340,7 @@ function moorUI(dt) {
   $('mlines').querySelectorAll('.ml').forEach(el => { const ln = mo.m.lines.find(l => l.id === el.dataset.id); el.classList.toggle('att', !!ln.cleat); el.classList.toggle('sel', mo.sel === ln.id); el.querySelector('span').textContent = ln.cleat ? `${tensionPct(ln, g.p).toFixed(0)} %` : '—'; });
   if (mo.sel) hint = 'Cliquez le taquet (point jaune) où frapper cette amarre.'; else if (jd.attached < 4) hint = 'Cliquez un point blanc sur le bateau (ou une ligne du panneau), puis un taquet du ponton.'; else hint = jd.ok ? '' : jd.hints[0] + ' — cliquez l\'amarre pour régler sa tension.';
   $('mtext').textContent = mo.done ? '✅ Amarré dans les règles de l\'art.' : hint; $('mstat').textContent = mo.done ? 'terminé' : `${jd.attached}/4 frappées`;
-  mo.hold = jd.ok && Math.hypot(g.s.u, g.s.v) < 0.2 ? mo.hold + dt : 0;
+  mo.hold = jd.ok && g.st && g.st.inside && Math.hypot(g.s.u, g.s.v) < 0.2 ? mo.hold + dt : 0;
   if (!mo.done && mo.hold > 3) { mo.done = true; say('⚓ Amarré dans les règles de l\'art : 4 amarres frappées et réglées. [R] recommencer · [N] autre place', true); }
   if (mo.gauge) { const ln = mo.m.lines.find(l => l.id === mo.gauge), tp = tensionPct(ln, g.p); $('lgbar').style.width = Math.min(100, tp) + '%'; $('lgbar').style.background = tp > 90 ? '#ff6a5a' : tp > 60 ? '#ffd166' : '#35e08a'; $('lgval').textContent = ln.g < 0.5 ? 'lâche' : ln.g > 0.96 ? 'trop tendue' : `tension ${tp.toFixed(0)} %`; }
 }
@@ -641,7 +641,13 @@ function frame() {
     if (sea && g.limT === 0 && g.s.y > 150 && Math.min(g.s.x - sea.x0, sea.x1 - g.s.x, sea.y1 - g.s.y) < 60 + (g.s.u * g.s.u + g.s.v * g.s.v) / (2 * LIM_DECEL)) { say('Limite de la zone de navigation — faites demi-tour'); g.limT = 8; }
     const st = g.st, sp = Math.hypot(g.s.u, g.s.v);
     if (st && st.inside && sp < 0.15 && Math.abs(g.s.r) < 0.02) g.parkT += dt; else g.parkT = 0;
-    if (g.parkT > 2.5 && !g.parked && g.mo) { g.parked = true; g.mo.phase = 'lines'; $('moor').classList.remove('hidden'); say('Bien placé ! Frappez maintenant les 4 amarres : cliquez une amarre sur le bateau, puis un taquet du ponton.', true); }
+    if (g.mo) {   // amarres disponibles dès 5 m de la place ; panneau refermé si on repart sans rien avoir frappé
+      const mo = g.mo, gap = berthGap(g.s, g.p, g.target), none = !mo.m.lines.some(l => l.cleat);
+      if (mo.phase === 'wait' && gap < 5) { mo.phase = 'lines'; $('moor').classList.remove('hidden'); say('Amarres disponibles : cliquez un point blanc sur le bateau, puis un taquet.', false, 5); }
+      else if (mo.phase === 'lines' && gap > 6 && none && !mo.done) { mo.phase = 'wait'; mo.sel = mo.gauge = null; $('moor').classList.add('hidden'); $('lgauge').classList.add('hidden'); }
+      if (st && st.inside && !mo.inside) { mo.inside = true; secure(mo.m); }
+    }
+    if (g.parkT > 2.5 && !g.parked && g.mo) { g.parked = true; if (!g.mo.done) say('Bien placé ! Frappez et réglez les 4 amarres.', false, 6); }
     else if (g.parkT > 2.5 && !g.parked) { g.parked = true; const lat = st.lat !== undefined ? `décalage ${(Math.abs(st.lat) * 100).toFixed(0)} cm` : `à ${(Math.abs(st.off) * 100).toFixed(0)} cm du ponton`; say(`⚓ Bien amarré ! ${lat}, angle ${st.angDeg.toFixed(0)}°, ${g.s.hits} choc(s). [R] recommencer · [N] autre place`, true); }
     if (msgT < 90000) { msgT -= dt; if (msgT < 0) $('msg').style.opacity = 0; }
     updateTargetHUD(); hud(windFor(g, g.s.x, g.s.y)); if (g.anc) ancHUD(g);

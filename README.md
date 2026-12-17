@@ -190,7 +190,7 @@ Menu « Trafic » : **Aucun** (défaut), **Modéré** ou **Intense**.
 - Leurs places sont retirées de celles proposées au joueur ; la tienne et ses voisines immédiates ne sont jamais prises.
 
 ### Amarres à la souris (`src/physics/mooring.js`)
-Menu « Amarres » → « Avec amarres » (exercices avec une place ou le ponton visiteur). Quand le bateau est bien placé, le panneau « Amarres » apparaît :
+Actives par défaut (menu « Amarres » pour les retirer), dans les exercices avec une place ou le ponton visiteur. Le panneau « Amarres » apparaît dès que le bateau est à moins de 5 m de la place. Une amarre frappée avant d'être en place est tenue en main (aucun effort) ; elle est prise quand le bateau entre en place ou quand on règle sa tension :
 1. cliquez un des quatre points blancs sur le bateau (pointes avant bâbord / tribord, gardes arrière bâbord / tribord) ou la ligne du panneau ;
 2. cliquez un taquet jaune du ponton : l'aussière est frappée ;
 3. cliquez l'aussière : une petite jauge permet de la régler de lâche à tendue, avec la tension réelle en dessous ; « Détacher » la retire.

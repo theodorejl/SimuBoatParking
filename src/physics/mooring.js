@@ -28,12 +28,19 @@ export function cleatsOf(tgt) {
   return out;
 }
 
-export function createMooring() { return { lines: LINES.map(l => ({ ...l, cleat: null, g: 0.3, d0: 0, len: 0, T: 0, d: 0 })) }; }
+export function createMooring() { return { lines: LINES.map(l => ({ ...l, cleat: null, free: false, g: 0.3, d0: 0, len: 0, T: 0, d: 0 })) }; }
 const lenOf = ln => ln.d0 + 1.0 - 1.15 * ln.g;   // g = 0 : 1 m de mou ; g = 1 : 15 cm trop courte (tendue)
 export function boatPoint(s, p, ln) { const L = p.boat.loa, B = p.boat.beam, c = Math.cos(s.h), sn = Math.sin(s.h), lx = ln.lx * L, ly = ln.ly * B; return { x: s.x + lx * c - ly * sn, y: s.y + lx * sn + ly * c, lx, ly }; }
-export function attach(m, id, cleat, s, p) { const ln = m.lines.find(l => l.id === id); if (!ln) return null; const a = boatPoint(s, p, ln); ln.cleat = cleat; ln.d0 = Math.hypot(cleat.x - a.x, cleat.y - a.y); ln.len = lenOf(ln); return ln; }
+// free : amarre frappée avant que le bateau soit dans sa place. L'équipier la tient en main (aucun effort, la longueur suit) jusqu'à secure().
+export function attach(m, id, cleat, s, p, free = false) { const ln = m.lines.find(l => l.id === id); if (!ln) return null; ln.free = free; const a = boatPoint(s, p, ln); ln.cleat = cleat; ln.d0 = Math.hypot(cleat.x - a.x, cleat.y - a.y); ln.len = lenOf(ln); return ln; }
 export function detach(m, id) { const ln = m.lines.find(l => l.id === id); if (ln) { ln.cleat = null; ln.T = 0; } }
-export function setTension(ln, g) { ln.g = clamp(g, 0, 1); if (ln.cleat) ln.len = lenOf(ln); }
+export function secure(m) { for (const ln of m.lines) ln.free = false; }
+// avec s et p : le réglage reprend le mou depuis la distance actuelle au taquet
+export function setTension(ln, g, s, p) {
+  ln.g = clamp(g, 0, 1); if (!ln.cleat) return;
+  if (s) { const a = boatPoint(s, p, ln); ln.d0 = Math.hypot(ln.cleat.x - a.x, ln.cleat.y - a.y); ln.free = false; }
+  ln.len = lenOf(ln);
+}
 
 // forces de chaque aussière au point d'attache (repère monde), à passer à sim.js via s.exts
 export function stepMooring(m, s, p) {
@@ -42,7 +49,8 @@ export function stepMooring(m, s, p) {
     if (!ln.cleat) { ln.T = 0; continue; }
     const a = boatPoint(s, p, ln), dx = ln.cleat.x - a.x, dy = ln.cleat.y - a.y, d = Math.max(1e-6, Math.hypot(dx, dy)), ux = dx / d, uy = dy / d;
     const pvx = vx - s.r * a.ly * cs - s.r * a.lx * sn, pvy = vy + s.r * a.lx * cs - s.r * a.ly * sn, away = -(pvx * ux + pvy * uy);
-    ln.d = d; const ext = d - ln.len; let T = ext > 0 ? k * ext + (away > 0 ? c * away : 0) : 0; T = clamp(T, 0, 12 * p.m);
+    ln.d = d; if (ln.free) { ln.d0 = d; ln.len = lenOf(ln); ln.T = 0; continue; }
+    const ext = d - ln.len; let T = ext > 0 ? k * ext + (away > 0 ? c * away : 0) : 0; T = clamp(T, 0, 12 * p.m);
     ln.T = T; if (T > 0) out.push({ fx: ux * T, fy: uy * T, lx: a.lx, ly: a.ly });
   }
   return out;
