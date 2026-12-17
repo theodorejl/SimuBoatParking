@@ -43,6 +43,7 @@ Source : base `~/.claude/claude-carbon/carbon.db`, table `sessions`, relevée le
 | 16 | 16/12/2026 10:34 (réponse à 10:39, photos à 10:45) | SeaZen à part ; dessin fidèle d'après la brochure SRE et les photos ; deux modes de jeu (course chronométrée avec nom et classement, défi énergie actuel) — commits 34 et 35, §8.6 | — | — | — | — | non recalculé |
 | 17 | 16/12/2026 ≈ 11:40 | Carré noir en mode manœuvre en regardant le port depuis le large ; SeaZen : départ à côté de la bouée — commits 36 et 37, §8.7 | — | — | — | — | non recalculé |
 | 18 | 17/12/2026 | Amarres par défaut, disponibles à moins de 5 m de la place ; vagues réglées en amplitude (0–20 m) et période (1–60 s) — commits 38 et 39, §8.8 | — | — | — | — | non recalculé |
+| 19 | 17/12/2026 | Tutoriels : visites guidées en surbrillance jaune des écrans du site et des tableaux de bord — commit 40, §8.9 | — | — | — | — | non recalculé |
 
 Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1. … » à « 21. … » (plus « 10b »).
 
@@ -968,3 +969,15 @@ Un joueur peut gagner quelques secondes au trim et sur les trajectoires. Ces rep
 - Vérifié sans tête à 0,1 m / 2,7 s (défaut), 20 m / 15 s, 20 m / 1 s et 20 m / 60 s : aucune erreur, aucun pixel NaN.
 - Limites : seul le mode manœuvre a ces deux réglages. L'abri du port garde 18 % de la houle : à 20 m d'amplitude il reste 7 m de creux dans le port, et les pontons sont fixes.
 
+### 8.9 Étape 40 — visites guidées du site (tutoriels, 1re partie)
+
+> « Ajoute 2 catégories de tutos : des tutos sur le fonctionnement du site dans le style des surbrillances jaunes de ce site (MusicDataWebappV3), et des tutos dans les modes de jeu pour comprendre comment faire au mieux, surtout en mode parking (une vingtaine d'exercices, démonstration du bateau qui réussit, avec ou sans propulseur d'étrave), et pareil pour la voile. »
+
+La demande a trois parties. Cette étape livre la première : la visite du site.
+- Style repris du dépôt public indiqué (voile sombre découpé, cadre jaune #FFC94D qui pulse, carte crème, points de progression), réécrit sans dépendance dans `src/tour/`.
+- Bouton « ? » sur les menus ; en partie, bouton dans l'aide (H). Pendant la visite : partie en pause, touches du jeu interceptées (phase de capture), Échap ferme seulement la visite.
+- Une étape sans cible visible est sautée ; le décompte « Étape x sur n » ne compte que les étapes visibles.
+- Carte placée de l'un des quatre côtés de la cible, ou en coin, en retenant le placement qui la recouvre le moins.
+- Vérifié sans tête à 1280×720 et 1024×640 sur les 8 menus et les 6 tableaux de bord : aucune erreur, aucune carte hors écran ; recouvrement seulement pour deux très grandes cibles (liste des bateaux, liste des leçons). Test de fuite de touches : flèches, espace, V, 3, R, Q pendant la visite ne changent ni le bateau ni la vue.
+- Nouveau test `tests/tour.test.mjs` (164 vérifications), ajouté à `npm test` (total 821).
+- Pas encore fait : l'académie de manœuvres (une vingtaine d'exercices, démonstration automatique, avec ou sans propulseur) et les tutoriels de réglage de voiles par cas.

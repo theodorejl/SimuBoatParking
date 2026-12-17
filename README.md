@@ -273,10 +273,17 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 - Claquement de l'inverseur quand une vitesse s'engage. Compresseur doux en sortie : pas de saturation quand moteur, choc et gerbe s'additionnent.
 - **Performance** : géométries fusionnées et instanciées, soit environ 200 à 550 appels de dessin par image. Résolution adaptative : elle baisse automatiquement si l'image ralentit.
 
+## Visites guidées
+
+Un bouton rond « ? » en haut à droite des menus (accueil, manœuvres, voile, SeaZen, kiteboat, Ultim, IMOCA, bateaux spéciaux) lance une visite : l'écran s'assombrit, l'endroit expliqué est cerné d'un cadre jaune qui pulse, une carte crème l'explique, avec des points de progression. Flèches ou boutons pour avancer, Échap pour fermer. En partie, la touche H ouvre l'aide, qui propose « Visite guidée du tableau de bord » : la partie reste en pause et les touches du jeu sont bloquées pendant la visite. Une étape dont la cible n'est pas à l'écran est sautée. Le style reprend celui de la visite de ZikoSect3D.
+
+Code : `src/tour/tour.js` (moteur), `src/tour/content.js` (textes, une entrée par page), `src/tour/boot.js` (une ligne dans chaque page HTML).
+
 ## Tests
 
-`npm test` lance 657 vérifications. Elles portent sur :
+`npm test` lance 821 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
+- visites guidées : chaque page charge le module, chaque cible écrite en dur existe dans le HTML de la page ;
 - vagues de 0 à 2 m : hauteur, cambrure, résistance ajoutée, tapes d'étrave, vitesse perdue de face ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
 - navigation au large : plein gaz dans 16 directions sans sortir de la zone, limite sans choc, cap et roche solides, sortie par le chenal ;
