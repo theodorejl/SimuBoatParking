@@ -45,6 +45,7 @@ Source : base `~/.claude/claude-carbon/carbon.db`, table `sessions`, relevée le
 | 18 | 17/12/2026 | Amarres par défaut, disponibles à moins de 5 m de la place ; vagues réglées en amplitude (0–20 m) et période (1–60 s) — commits 38 et 39, §8.8 | — | — | — | — | non recalculé |
 | 19 | 17/12/2026 | Tutoriels : visites guidées en surbrillance jaune des écrans du site et des tableaux de bord — commit 40, §8.9 | — | — | — | — | non recalculé |
 | 20 | 17/12/2026 | Académie de manœuvres : 22 exercices, démonstrations commentées par un pilote automatique, avec ou sans propulseur — commit 41, §8.10 | — | — | — | — | non recalculé |
+| 21 | 17/12/2026 | Voile : 10e leçon « petit temps », jeu d'exercices vérifié par élève automatique — commit 42, §8.11 | — | — | — | — | non recalculé |
 
 Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1. … » à « 21. … » (plus « 10b »).
 
@@ -994,3 +995,9 @@ La demande a trois parties. Cette étape livre la première : la visite du site.
 - Vérifié sans tête à 1280×720 et 1024×640 : liste, fiche, démonstration jusqu'au bout, « À moi de jouer », R, Échap, option sans propulseur (bouton caché, Q sans effet) ; aucune erreur console.
 - Hypothèse non vérifiée : la démonstration est déterministe sans rafales ni vagues ; avec rafales (exercice « rafales ») elle n'est pas proposée.
 - Pas encore fait : tutoriels de réglage de voiles par cas.
+
+### 8.11 Étape 42 — voile : leçon « petit temps »
+
+- Les 9 leçons existantes couvrent déjà les cas de réglage (allures, penons, gîte, vrillage, creux, ris, virement, empannage, spinnaker). Ajout d'une 10e : petit temps (5 nœuds, travers) où le bateau part voiles trop bordées, penons décrochés, à environ 3,3 nœuds ; on choque génois puis grand-voile jusqu'aux penons à plat pour dépasser 4 nœuds. Chiffres mesurés sur la physique du jeu (4,2 nœuds au réglage juste, 3,3 trop bordé).
+- Le test `tests/trim.test.mjs` fait réussir la leçon à l'élève automatique (58 s) et vérifie qu'elle ne se valide pas seule (899 vérifications au total).
+- Limite : pas de leçon dédiée au près serré / VMG ni au portant sans spinnaker. Leur validation demande un élève qui barre, que le banc d'essai actuel n'a pas ; elles ne sont donc pas ajoutées sans mesure.

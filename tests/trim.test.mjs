@@ -61,6 +61,7 @@ const PLAN = {   // lignes réglées à chaque étape : 'band' = vers le meilleu
   vrillage: [[], [['vang', 'band']], [['C', 'band'], ['vang', 'band']]],
   creux: [[['outh', 0.85]], [['cunn', 0.65]], [['back', 0.65]], [['ms', 'band'], ['J', 'band'], ['trav', 'band']]],
   ris: [[], [['reef', 1]], [['furl', 0.65]], [['ms', 'band'], ['J', 'band'], ['trav', 'band'], ['C', 'band']]],
+  'petit-temps': [[], [['J', 'band']], [['ms', 'band'], ['J', 'band']], [['ms', 'band'], ['J', 'band']]],
   spi: [[['spiUp', 1]], [['spiGuy', 'band']], [['spiSheet', 'band'], ['spiGuy', 'band']]],
 };
 function runBot(les, plan, tMax) {

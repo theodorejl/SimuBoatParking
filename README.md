@@ -287,7 +287,7 @@ Le pilote (`src/academy/pilot.js`, `plans2.js`) suit un tracé sur la physique r
 
 ## Tests
 
-`npm test` lance 897 vérifications. Elles portent sur :
+`npm test` lance 899 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - académie : exercices cohérents, scénario résolu sur le port, 26 démonstrations rejouées jusqu'à la réussite sans choc ;
 - visites guidées : chaque page charge le module, chaque cible écrite en dur existe dans le HTML de la page ;

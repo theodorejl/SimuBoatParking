@@ -108,6 +108,17 @@ export const LESSONS = [
       { t: 'Réglez l\'<b>écoute</b> (<kbd>7</kbd>) : choquez jusqu\'à ce que le guindant rentre (colle), puis rebordez un peu. Efficacité ≥ 70 % pendant 5 s.', hold: 5, check: c => c.F && c.F.spi && c.F.spi.E > 0.7, why: 'À la limite de l\'effondrement, le spinnaker donne le plus de portance. Trop bordé, il décroche ; trop choqué, il s\'effondre.' },
     ],
   },
+  {
+    id: 'petit-temps', n: 10, title: 'Petit temps : choquer pour faire avancer', fam: 'Écoutes', cond: { wkn: 5, wave: 5 },
+    start: { twa: 90, kn: 3.3, trim: { ms: 0.4, jsP: 0.45, jsS: 0.45, vang: 0.1, cunn: 0, outh: 0.2 }, pilot: true },
+    intro: 'Dans peu de vent, le réflexe « border pour aller plus vite » est faux : une voile trop bordée <b>décroche</b> (l\'écoulement se détache, la voile ne porte plus). Il faut au contraire <b>choquer</b> et laisser du creux. Ici le bateau est au travers par 5 nœuds de vent, voiles trop bordées : les penons sont rouges.',
+    steps: [
+      { t: 'Constatez : le bateau fait moins de <b>3,6 nœuds</b> et les penons de la grand-voile sont décrochés.', hold: 1.5, check: c => c.kn < 3.6 && c.F && c.F.main && !allOk(c.F.main.secs), why: 'À 5 nœuds de vent, une voile bordée plat reçoit le vent trop de face pour son profil : l\'air ne suit plus la voile et la poussée s\'effondre.' },
+      { t: 'Choquez l\'<b>écoute de génois</b> (<kbd>7</kbd>, <kbd>↓</kbd> par petits coups) jusqu\'à ce que les trois penons soient à plat.', hold: 3, check: c => allOk(c.F && c.F.jib && c.F.jib.secs), why: 'En choquant, vous rouvrez la voile vers le vent : l\'écoulement se rattache. Si vous choquez trop, le penon au vent se soulève : revenez un peu.' },
+      { t: 'Faites de même avec la <b>grand-voile</b> (<kbd>1</kbd>, <kbd>↓</kbd>) : penons à plat, sans faseyement.', hold: 3, check: c => allOk(c.F && c.F.main && c.F.main.secs), why: 'Voile ouverte et creuse : dans le petit temps, le creux donne de la puissance que le vent ne peut pas donner.' },
+      { t: 'Objectif : <b>4 nœuds</b> tenus 6 secondes.', hold: 6, check: c => c.kn > 4, why: 'Vous avez gagné près d\'un nœud sans changer de cap ni de voile : seulement en choquant.' },
+    ],
+  },
 ];
 
 // Texte comparatif des manœuvres selon le type de bateau (le modèle physique simulé est un monocoque de croisière de 50 pieds)

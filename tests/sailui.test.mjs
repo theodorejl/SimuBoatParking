@@ -39,6 +39,6 @@ tr = defaultTrim(); c = createControl(); c.sel = 'cunn'; for (let i = 0; i < 600
 ok('réglage borné', tr.cunn <= LINE.cunn.hi && tr.cunn >= LINE.cunn.lo);
 ok('charge d\'écoute croît avec la force du vent', lineLoad('ms', defaultTrim(), FH, 1) > lineLoad('ms', defaultTrim(), F, 1));
 // leçons
-ok('9 leçons, chacune avec étapes vérifiables', LESSONS.length === 9 && LESSONS.every(l => l.steps.length >= 2 && l.steps.every(s => typeof s.check === 'function' && s.t)));
+ok('10 leçons, chacune avec étapes vérifiables', LESSONS.length === 10 && LESSONS.every(l => l.steps.length >= 2 && l.steps.every(s => typeof s.check === 'function' && s.t)));
 ok('virement et empannage expliquent les types de bateau', LESSONS.filter(l => l.manoeuvre).length === 2);
 console.log(fail ? `\n${fail} ÉCHEC(S)` : '\nTout est bon'); process.exit(fail ? 1 : 0);

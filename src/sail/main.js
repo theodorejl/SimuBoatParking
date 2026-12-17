@@ -374,7 +374,7 @@ function updateHelp() {
 function toggleHelp() { $('helpov').classList.toggle('hidden'); paused = !$('helpov').classList.contains('hidden'); }
 $('helpov').onclick = e => { if (e.target === $('helpov')) toggleHelp(); };
 function openMenu() { inMenu = true; paused = true; release(); $('smenu').classList.remove('hidden'); $('shud').classList.add('hidden'); refreshMenu(); }
-const modes = [{ v: 'tuto', t: 'Tutoriel', d: 'Neuf leçons guidées, une par famille de réglages, dans un océan sans fin avec îles et phare pour repères.' }, { v: 'free', t: 'Navigation libre', d: 'La carte du simulateur de port : sortez de la marina et réglez tout comme vous le souhaitez.' }];
+const modes = [{ v: 'tuto', t: 'Tutoriel', d: 'Dix leçons guidées, par famille de réglages et par cas de vent, dans un océan sans fin avec îles et phare pour repères.' }, { v: 'free', t: 'Navigation libre', d: 'La carte du simulateur de port : sortez de la marina et réglez tout comme vous le souhaitez.' }];
 function mk(parent, items, key, render) { const el = $(parent); el.innerHTML = ''; items.forEach((it, i) => { const d = document.createElement('button'); d.className = 'opt'; d.innerHTML = render(it, i); d._v = it.v ?? i; d._k = key; d.onclick = () => { cfg[key] = d._v; refreshMenu(); }; el.appendChild(d); }); }
 mk('modes', modes, 'mode', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('lessons', LESSONS, 'lesson', l => `<i>Leçon ${l.n} · ${l.fam}</i><b>${l.title}</b>`);
