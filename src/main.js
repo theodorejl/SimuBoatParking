@@ -654,7 +654,7 @@ function frame() {
       const mo = g.mo, gap = berthGap(g.s, g.p, g.target), none = !mo.m.lines.some(l => l.cleat);
       if (mo.phase === 'wait' && gap < 5) { mo.phase = 'lines'; $('moor').classList.remove('hidden'); say('Amarres disponibles : cliquez un point blanc sur le bateau, puis un taquet.', false, 5); }
       else if (mo.phase === 'lines' && gap > 6 && none && !mo.done) { mo.phase = 'wait'; mo.sel = mo.gauge = null; $('moor').classList.add('hidden'); $('lgauge').classList.add('hidden'); }
-      if (st && st.inside && !mo.inside) { mo.inside = true; secure(mo.m); }
+      if (st) { if (st.inside && !mo.inside) secure(mo.m); mo.inside = st.inside; }
     }
     if (g.parkT > 2.5 && !g.parked && g.mo) { g.parked = true; if (!g.mo.done) say('Bien placé ! Frappez et réglez les 4 amarres.', false, 6); }
     else if (g.parkT > 2.5 && !g.parked) { g.parked = true; const lat = st.lat !== undefined ? `décalage ${(Math.abs(st.lat) * 100).toFixed(0)} cm` : `à ${(Math.abs(st.off) * 100).toFixed(0)} cm du ponton`; say(`⚓ Bien amarré ! ${lat}, angle ${st.angDeg.toFixed(0)}°, ${g.s.hits} choc(s). [R] recommencer · [N] autre place`, true); }
