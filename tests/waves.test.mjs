@@ -58,4 +58,15 @@ function vFinal(H, h) {
 const vc = vFinal(0, Math.PI), vh = vFinal(2, Math.PI), vf = vFinal(2, 0), vf0 = vFinal(0, 0);
 ok(`voilier de face dans 2 m : plus lent qu'en mer plate (${vh.toFixed(2)} < ${vc.toFixed(2)} nd)`, vh < vc - 0.15);
 ok(`voilier houle dans le dos : vitesse inchangée (${vf.toFixed(2)} = ${vf0.toFixed(2)} nd)`, Math.abs(vf - vf0) < 0.01);
+// réglage amplitude + période (mode manœuvre)
+const AP = (ampM, periodS) => waveSet(200, 12, undefined, { ampM, periodS });
+const lam = w => 2 * Math.PI / w[0].k;
+for (const T of [1, 8, 60]) ok(`période ${T} s : λ = gT²/2π et ω = 2π/T`, Math.abs(lam(AP(0.05, T)) / (9.81 * T * T / (2 * Math.PI)) - 1) < 1e-9 && Math.abs(AP(0.05, T)[0].w - 2 * Math.PI / T) < 1e-9);
+ok('amplitude 3 m, 12 s : creux de 6 m, non limité', Math.abs(AP(3, 12).H - 6) < 1e-9 && !AP(3, 12).limited);
+ok('amplitude 20 m, 15 s : autorisée', Math.abs(AP(20, 15).H - 40) < 1e-9 && !AP(20, 15).limited);
+ok('amplitude 20 m, 2 s : limitée au déferlement (H = λ/7)', AP(20, 2).limited && Math.abs(AP(20, 2).H - lam(AP(20, 2)) / 7) < 1e-9);
+ok('amplitude 0 : mer plate', range(AP(0, 5)) < 1e-9);
+const dragL = l => waveDragFx({ H: 10, dir: 0, lam: l }, { h: Math.PI, u: 3 }, p);
+ok('clapot court : résistance inchangée', dragL(11) === F(Math.PI, 3, 10));
+ok('longue houle : le bateau la suit, résistance bien plus faible', dragL(350) < 0 && dragL(350) > F(Math.PI, 3, 10) / 20);
 console.log(fail ? `\n${fail} échec(s)` : '\nTout est bon'); process.exit(fail ? 1 : 0);

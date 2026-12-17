@@ -9,7 +9,8 @@ export function waveDragFx(sea, s, p) {
   const za = sea.H / 2, B = p.boat.beam, L = p.boat.loa;
   const head = -(Math.cos(s.h) * Math.cos(sea.dir) + Math.sin(s.h) * Math.sin(sea.dir));   // 1 = houle de face
   const R = 0.18 * RHO * G * za * za * B * B / L;
-  return -R * Math.max(0, head) * Math.min(1, Math.max(0, s.u) / 1.0);   // de l’arrière : pas de frein
+  const ride = sea.lam ? Math.min(1, (4 * L / sea.lam) ** 2) : 1;   // houle bien plus longue que le bateau : il la suit
+  return -R * ride * Math.max(0, head) * Math.min(1, Math.max(0, s.u) / 1.0);   // de l’arrière : pas de frein
 }
 
 // Détecteur de tape : l'étrave replonge dans l'eau montante plus vite que ce que la coque peut suivre.

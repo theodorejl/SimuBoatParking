@@ -28,7 +28,7 @@ import { depthAt as depthAtX, createAnchor, stepAnchor, localWind, createFleet, 
 import { TRAFFIC_MODES, reserveBerths, createTraffic, stepTraffic } from './physics/traffic.js';
 
 const $ = id => document.getElementById(id);
-const cfg = { boat: 2, prop: 'fixed', rud: 1, wdir: 200, wkn: 12, wave: 20, gust: 35, shift: 10, ex: 'B', port: 'beaulieu', moor: 1, traffic: 'none', tod: 'soir', q: 'haut' };
+const cfg = { boat: 2, prop: 'fixed', rud: 1, wdir: 200, wkn: 12, amp: 0.1, per: 2.7, gust: 35, shift: 10, ex: 'B', port: 'beaulieu', moor: 1, traffic: 'none', tod: 'soir', q: 'haut' };
 
 // ---------- rendu ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
@@ -81,6 +81,12 @@ function layoutHud() {
 }
 
 // ---------- menu ----------
+function wavesLabel() {
+  const f = v => String(Math.round(v * 10) / 10).replace('.', ','), ws = waveSet(0, 0, undefined, { ampM: cfg.amp, periodS: cfg.per });
+  $('wampv').textContent = `${f(cfg.amp)} m (creux ${f(2 * cfg.amp)} m)`; $('wperv').textContent = f(cfg.per) + ' s';
+  $('wlim').hidden = !ws.limited;
+  if (ws.limited) $('wlim').textContent = `À ${f(cfg.per)} s, la vague déferlerait : amplitude limitée à ${ws.H / 2 < 1 ? String(Math.round(ws.H * 50) / 100).replace('.', ',') : f(ws.H / 2)} m. Allongez la période pour des vagues plus hautes.`;
+}
 const mk = (parent, items, key, render) => { const el = $(parent); el.innerHTML = ''; items.forEach((it, i) => { const d = document.createElement('div'); d.className = 'opt'; d.innerHTML = render(it, i); d.onclick = () => { cfg[key] = it.v !== undefined ? it.v : i; if (key === 'ex' && cfg.ex === 'K') { cfg.wdir = 90; cfg.wkn = Math.max(cfg.wkn, 12); $('wdir').value = cfg.wdir; $('wkn_i').value = cfg.wkn; } refreshMenu(); }; d._v = it.v !== undefined ? it.v : i; d._key = key; el.appendChild(d); }); };
 function refreshMenu() {
   const rib = isRib(BOATS[cfg.boat]), cat = isCat(BOATS[cfg.boat]), yac = isYacht(BOATS[cfg.boat]);
@@ -90,7 +96,7 @@ function refreshMenu() {
   $('ribnote').textContent = rib ? '— sans objet : le semi-rigide gouverne en orientant son hors-bord' : yac ? '— sans objet : hélices d\'arbre à pas fixe' : cat ? '— des deux moteurs' : '';
   $('exnote').textContent = yac ? '— le yacht ne tient pas dans les places : ponton visiteur ou homme à la mer' : '';
   $('menuhint').innerHTML = menuHint(yac ? 'yacht' : cat ? 'cat' : rib ? 'rib' : 'mono');
-  $('rudnote').textContent = cat ? '— sans objet : un safran par coque, derrière son hélice' : yac ? '— sans objet : un safran derrière chaque hélice' : ''; $('wdirv').textContent = cfg.wdir + '° ' + ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(cfg.wdir / 45) % 8]; $('wknv').textContent = cfg.wkn + ' nd'; $('wwavev').textContent = cfg.wave < 100 ? cfg.wave + ' cm' : (cfg.wave / 100).toFixed(2).replace('.', ',') + ' m'; $('wgustv').textContent = cfg.gust + ' %'; $('wshiftv').textContent = '± ' + cfg.shift + '°'; }
+  $('rudnote').textContent = cat ? '— sans objet : un safran par coque, derrière son hélice' : yac ? '— sans objet : un safran derrière chaque hélice' : ''; $('wdirv').textContent = cfg.wdir + '° ' + ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(cfg.wdir / 45) % 8]; $('wknv').textContent = cfg.wkn + ' nd'; wavesLabel(); $('wgustv').textContent = cfg.gust + ' %'; $('wshiftv').textContent = '± ' + cfg.shift + '°'; }
 mk('boats', BOATS.filter(b => !isCat(b) && !isYacht(b)).map(b => ({ ...b, v: BOATS.indexOf(b) })), 'boat', b => `<i class="th" data-b="${b.v}"></i><b>${b.name}</b><span>${isRib(b) ? `${b.loa} m · flotteurs<br>largeur ${b.beam} m · ${b.disp} kg<br>hors-bord ${b.hp} ch` : `${b.ft} ft · ${b.loa} m<br>largeur ${b.beam} m · ${b.disp} kg<br>moteur ~${b.hp} ch`}</span>`);
 mk('yachts', BOATS.filter(isYacht).map(b => ({ ...b, v: BOATS.indexOf(b) })), 'boat', b => `<i class="th" data-b="${b.v}"></i><b>${b.name}</b><span>${b.loa} m · ${b.disp / 1000} t<br>largeur ${b.beam} m · ${b.vmaxKn} nd<br>2 × ${b.hp} ch · propulseur ${b.btKgf} kgf</span>`);
 mk('cats', CATS.map(b => ({ ...b, v: BOATS.indexOf(b) })), 'boat', b => `<i class="th" data-b="${b.v}"></i><b>${b.name}</b><span>${b.ft} ft · ${b.loa} m<br>largeur ${b.beam} m · ${b.disp} kg<br>2 moteurs ~${b.hp} ch</span>`);
@@ -102,7 +108,9 @@ mk('moorrow', [{ v: 0, t: 'Sans amarres', d: 'Réussi dès que le bateau est bie
 mk('traffic', Object.entries(TRAFFIC_MODES).map(([k, t]) => ({ v: k, t: t.n, d: t.d })), 'traffic', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('tod', Object.entries(TOD).map(([k, t]) => ({ v: k, t: t.n, d: { matin: 'Lumière rasante et fraîche.', midi: 'Soleil haut, ombres courtes.', soir: 'Lumière dorée, ombres longues.', coucher: 'Ciel orangé, lampadaires allumés.', nuit: 'Clair de lune, feux de navigation, phares à éclats, projecteur de pont.' }[k] })), 'tod', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('q', [{ v: 'haut', t: 'Haute', d: 'Reflets nets, halo lumineux, 70 000 brins d\'herbe.' }, { v: 'eco', t: 'Économie', d: 'Pour un ordinateur moins puissant.' }], 'q', o => `<b>${o.t}</b><span>${o.d}</span>`);
-[['wdir', 'wdir'], ['wkn_i', 'wkn'], ['wwave', 'wave'], ['wgust', 'gust'], ['wshift', 'shift']].forEach(([id, k]) => { $(id).oninput = e => { cfg[k] = +e.target.value; refreshMenu(); }; });
+$('wamp').oninput = e => { cfg.amp = Math.round(200 * (e.target.value / 100) ** 2.5) / 10; refreshMenu(); };
+$('wper').oninput = e => { const t = 60 ** (e.target.value / 100); cfg.per = t < 10 ? Math.round(t * 10) / 10 : Math.round(t); refreshMenu(); };
+[['wdir', 'wdir'], ['wkn_i', 'wkn'], ['wgust', 'gust'], ['wshift', 'shift']].forEach(([id, k]) => { $(id).oninput = e => { cfg[k] = +e.target.value; refreshMenu(); }; });
 refreshMenu();
 
 // ---------- état de jeu ----------
@@ -157,7 +165,7 @@ function newGame(preview = false) {
   const g = { p, layout, preview, ex: cfg.ex, acc: 0, parkT: 0, parked: false, smooth: { roll: 0 }, emitT: 0, shake: 0, prevU: 0, accel: 0 };
   g.target = pickTarget(g, cfg.ex);
   if (!preview) reserveBerths(layout, cfg.traffic, g.target);   // places réservées au trafic : jamais proposées au joueur
-  g.ws = waveSet(cfg.wdir, cfg.wkn, cfg.wave); g.ws.shelter = { y0: 150, y1: 240, k: 0.18 }; setWaves(ENV.water, g.ws); g.slam = createSlam();
+  g.ws = waveSet(cfg.wdir, cfg.wkn, undefined, { ampM: cfg.amp, periodS: cfg.per }); g.ws.shelter = { y0: 150, y1: 240, k: 0.18 }; setWaves(ENV.water, g.ws); g.slam = createSlam();
   g.shore = bakeShore(layout); const U = ENV.water.material.uniforms; U.uShore.value = g.shore.tex; U.uShoreRect.value.copy(g.shore.rect);
   g.world = buildWorld(scene, layout, { tod: ENV.sky.t, sunDir: ENV.sky.dir, quality: cfg.q, target: g.target });
   g.boat = new THREE.Group(); g.tilt = new THREE.Group(); g.boat.add(g.tilt); scene.add(g.boat);
@@ -406,10 +414,11 @@ function cameras(dt) {
   } else if (v.id === 'chase') {
     chaseYaw += wrapPi(s.h - chaseYaw) * Math.min(1, dt * 2);
     const d = (p.L * 1.15 + 6) * zoom, ang = chaseYaw + Math.PI + lookYaw, hgt = (3.5 + d * 0.28) * (1 + Math.max(0, lookPitch) * 1.5);
-    lookFrom(V1.set(s.x + Math.cos(ang) * d, hgt, s.y + Math.sin(ang) * d), V2.set(s.x, 1.5, s.y)); camT.fov = 60;
+    const bz = G.boat.position.y;   // les vues extérieures suivent le bateau dans la houle
+    lookFrom(V1.set(s.x + Math.cos(ang) * d, hgt + bz, s.y + Math.sin(ang) * d), V2.set(s.x, 1.5 + bz, s.y)); camT.fov = 60;
   } else if (v.id === 'top') {
     const hh = 55 * zoom + 8;
-    lookFrom(V1.set(s.x, hh, s.y + 0.001), V2.set(s.x, 0, s.y), topNorth ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(Math.cos(s.h), 0, Math.sin(s.h))); camT.fov = 50;
+    lookFrom(V1.set(s.x, hh + G.boat.position.y, s.y + 0.001), V2.set(s.x, G.boat.position.y, s.y), topNorth ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(Math.cos(s.h), 0, Math.sin(s.h))); camT.fov = 50;
   } else if (v.id === 'dock') {
     const t = G.target; let px, pz;
     if (!t) {   // homme à la mer : vue de la personne dans l'eau (ou du musoir avant la chute)
@@ -421,7 +430,7 @@ function cameras(dt) {
     } camT.fov = THREE.MathUtils.clamp(60 / zoom, 15, 90);
   } else { // vue « maquette » 3/4 : angle fixe sur le monde, téléobjectif, suivi amorti avec anticipation
     const vx = s.u * Math.cos(s.h) - s.v * Math.sin(s.h), vy = s.u * Math.sin(s.h) + s.v * Math.cos(s.h);
-    isoF.lerp(V2.set(s.x + vx * 1.5, 0.8, s.y + vy * 1.5), 1 - Math.exp(-dt * 2.5));
+    isoF.lerp(V2.set(s.x + vx * 1.5, 0.8, s.y + vy * 1.5), 1 - Math.exp(-dt * 2.5)); isoF.y = 0.8 + G.boat.position.y;
     const az = 0.45 + lookYaw, el = THREE.MathUtils.clamp(0.6 - lookPitch * 0.6, 0.12, 1.45), d = (p.L * 2.4 + 18) * zoom;
     lookFrom(V1.set(isoF.x + Math.sin(az) * Math.cos(el) * d, isoF.y + Math.sin(el) * d, isoF.z + Math.cos(az) * Math.cos(el) * d), isoF); camT.fov = 30;
   }
@@ -746,7 +755,7 @@ function syncScene(dt, run) {
   }
   const f = g.float.update(dt, g.ws, T, s.x, s.y, s.h, heel, pitchExt);
   // tape de l'étrave dans la vague : bruit sourd, gerbe, secousse, cabrage inverse et petite perte de vitesse
-  g.sea = { H: g.ws.H * shelterAt(g.ws, s.y), dir: g.ws.dir, vp: f.vp, slam: 0 }; s.sea = g.sea.H > 0.01 ? g.sea : null;
+  g.sea = { H: g.ws.H * shelterAt(g.ws, s.y), lam: 2 * Math.PI / g.ws[0].k, dir: g.ws.dir, vp: f.vp, slam: 0 }; s.sea = g.sea.H > 0.01 ? g.sea : null;
   if (run && g.ws.H > 0.05) {
     const e = stepSlam(g.slam, f, g.ws, T, s, L, dt, g.rib);
     if (e) {

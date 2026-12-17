@@ -19,6 +19,10 @@ Code : `src/special/main.js`, `src/special/leaderboard.js`, `src/physics/solar.j
 
 Sommaire de trois bateaux, chacun sur sa page. **Kiteboat SP80** (`kiteboat.html`) : trimaran à kite qui part au planing (pas de foil), grande dérive inclinée qui l'empêche de décoller. Pilotage et commandes du kite repris du mode expert d'Aether Swiss Kite (projet 5-Code) : <kbd>Espace</kbd> lance ou rentre l'aile, <kbd>←</kbd> <kbd>→</kbd> la dirigent, <kbd>↓</kbd> borde, <kbd>↑</kbd> choque, <kbd>Q</kbd> <kbd>D</kbd> tiennent la barre ; surface (20, 35, 50 m²) et lignes (25, 100, 200 m) au choix, kite rangé ; mode « kite assisté » ; couloir de mesure de 500 m. **Trimaran volant SVR Lazartigue** (`ultim.html`) : Ultim de 32 m qui vole sur le foil du flotteur sous le vent, la dérive et les élévateurs des safrans, en régate contre trois Ultim (triangle, aller-retour au travers, banane ; départ lancé d'une minute, abordages, classement). Panneau « Réglages » : <kbd>1</kbd> rake, <kbd>2</kbd> <kbd>3</kbd> foils sous le vent et au vent (descente bloquée dans l'eau au-dessus de 9 nd), <kbd>4</kbd> volet de dérive, <kbd>5</kbd> élévateurs, <kbd>6</kbd>–<kbd>8</kbd> écoutes et chariot, <kbd>9</kbd> voile d'avant (J0–J3), <kbd>0</kbd> ris, puis <kbd>↑</kbd> <kbd>↓</kbd> ; la plage verte du vol est le réglage qu'annonce un navigant. Quatre partages du travail avec l'équipage, de « Équipage complet » à « Tout à la main » ; <kbd>←</kbd> <kbd>→</kbd> barre ou pilote, <kbd>P</kbd> pilote, <kbd>Entrée</kbd> virer ou empanner, <kbd>L</kbd> largage d'urgence. ≈ 40 nd au reaching, décollage vers 12 nd de vent (JOURNAL §8.4). **IMOCA Initiatives-Cœur** (`imoca.html`) : monocoque à foils de 18,28 m, étrave scow, en régate contre trois IMOCA aux couleurs inventées (mêmes parcours). Sans élévateur sur les safrans, il ne vole pas : le foil sous le vent porte une part du poids, la quille pendulaire (bulbe au vent jusqu'à 38°) tient le bateau ; au-delà de 50° de gîte il se couche puis se relève. Panneau « Réglages » : <kbd>1</kbd> rake (5° de jauge), <kbd>2</kbd> <kbd>3</kbd> foils sous le vent et au vent (≈ 25 s pour sortir), <kbd>4</kbd> quille au vent, <kbd>5</kbd>–<kbd>7</kbd> écoutes et chariot, <kbd>8</kbd> voile d'avant (J3, J2, FR0, gennaker), <kbd>9</kbd> ris ; jauge vue de l'arrière avec inclinomètre (gîte visée 12–22°). Quatre partages du travail, de « Équipage complet » à « Tout à la main » (dont « Quille et foils à vous ») ; mêmes commandes de barre que l'Ultim. Avant le canon, si vous tenez les voiles, les plages vertes des écoutes indiquent la vitesse pour couper la ligne au signal (Ultim aussi). ≈ 38 nd de pointe (JOURNAL §8.5). Code : `src/physics/kite.js`, `src/physics/kiteboat.js`, `src/physics/ultim.js`, `src/physics/ultimBot.js`, `src/physics/imoca.js`, `src/physics/imocaBot.js`, `src/render/sp80.js`, `src/render/ultimModel.js`, `src/render/imocaModel.js`, `src/special/` (dont `regatta.js`).
 
+## Vagues (manœuvres de port)
+
+Deux réglages au menu : l'amplitude (0 à 20 m, soit un creux de 0 à 40 m) et la période (1 à 60 s). La longueur d'onde suit la période (λ = gT²/2π) et la hauteur est plafonnée au déferlement (creux ≤ λ/7) : 20 m d'amplitude demande au moins 14 s de période.
+
 ## Lancer / arrêter
 
 - **Lancer** : double-clic sur `Lancer.command`. Il démarre le serveur et ouvre http://127.0.0.1:5173.
@@ -271,7 +275,7 @@ Gîte au vent et en giration, cabrage à l'accélération, secousse et gerbe d'e
 
 ## Tests
 
-`npm test` lance 641 vérifications. Elles portent sur :
+`npm test` lance 657 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - vagues de 0 à 2 m : hauteur, cambrure, résistance ajoutée, tapes d'étrave, vitesse perdue de face ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;

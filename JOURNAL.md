@@ -42,6 +42,7 @@ Source : base `~/.claude/claude-carbon/carbon.db`, table `sessions`, relevée le
 | 15 | 15/12/2026 10:30 (précision SP80 à 10:47) | Refonte des bateaux spéciaux : kite façon mode expert d'Aether Swiss Kite, SP80 sans foil ; voilier (réglages plus sensibles, nouveau panneau) ; puis solaire, SVR Lazartigue, IMOCA — commits 29 et suivants, §8 | — | — | — | — | non recalculé |
 | 16 | 16/12/2026 10:34 (réponse à 10:39, photos à 10:45) | SeaZen à part ; dessin fidèle d'après la brochure SRE et les photos ; deux modes de jeu (course chronométrée avec nom et classement, défi énergie actuel) — commits 34 et 35, §8.6 | — | — | — | — | non recalculé |
 | 17 | 16/12/2026 ≈ 11:40 | Carré noir en mode manœuvre en regardant le port depuis le large ; SeaZen : départ à côté de la bouée — commits 36 et 37, §8.7 | — | — | — | — | non recalculé |
+| 18 | 17/12/2026 | Amarres par défaut, disponibles à moins de 5 m de la place ; vagues réglées en amplitude (0–20 m) et période (1–60 s) — commits 38 et 39, §8.8 | — | — | — | — | non recalculé |
 
 Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1. … » à « 21. … » (plus « 10b »).
 
@@ -947,4 +948,23 @@ Un joueur peut gagner quelques secondes au trim et sur les trajectoires. Ces rep
 - La 6e bouée est en (0, 0) et le bateau était créé en (0, 0) : il partait dans la bouée.
 - Il part maintenant à 12 m à bâbord d'elle, étrave vers la première bouée. De ce côté, la caméra de poursuite montre la bouée à droite du bateau. Décalage latéral : la distance à la première bouée ne change que de 12 cm, les temps du classement restent comparables.
 - Vérifié sans tête dans les deux modes et sur les deux parcours : 12 m.
+
+### 8.8 Étapes 38 et 39 — amarres dès 5 m, vagues en amplitude et période
+
+> « 1. ajoute ammares par défaut et possibilité de les fixer dès que le bateau est à moins de 5m de la place
+> 2. pour les vagues modifie avec 2 réglages : l'amplitude (0 à 20m), et la période : 1s à 60 secondes) »
+
+#### Étape 38 — amarres
+- « Avec amarres » est le choix par défaut.
+- Le panneau s'ouvre dès que la distance entre le bateau (rectangle longueur × largeur) et la place est sous 5 m (`berthGap`, `layout.js`). Il se referme au-delà de 6 m si rien n'est frappé.
+- Une amarre frappée avant d'être en place est « en main » : aucun effort, sa longueur suit le bateau, sinon elle bloquerait l'entrée. Elle est prise quand le bateau entre en place ou quand on règle sa tension (le réglage reprend le mou depuis la distance actuelle).
+- L'exercice n'est réussi que bateau dans sa place.
+
+#### Étape 39 — vagues
+- Amplitude = demi-creux. Longueur d'onde du train principal λ = gT²/2π, les quatre autres gardent leurs rapports.
+- Creux plafonné à λ/7 (déferlement) ; le menu le dit quand le plafond s'applique.
+- Résistance ajoutée réduite en (4L/λ)² quand la houle est bien plus longue que le bateau, qui la suit.
+- Les vues extérieures (poursuite, dessus, maquette) suivent la hauteur du bateau, sinon il sort du cadre dans les creux.
+- Vérifié sans tête à 0,1 m / 2,7 s (défaut), 20 m / 15 s, 20 m / 1 s et 20 m / 60 s : aucune erreur, aucun pixel NaN.
+- Limites : seul le mode manœuvre a ces deux réglages. L'abri du port garde 18 % de la houle : à 20 m d'amplitude il reste 7 m de creux dans le port, et les pontons sont fixes.
 

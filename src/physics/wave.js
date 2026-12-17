@@ -8,15 +8,21 @@ const SUM = BASE.reduce((a, b) => a + b[2], 0);
 
 // heightCm : hauteur creux-à-crête réglée au menu (0 à 200 cm) = 2 × somme des amplitudes.
 // Plus la mer grossit, plus les longueurs d'onde s'allongent (cambrure réaliste : λ ∝ √H au-delà de 20 cm).
-export function waveSet(windFromDeg, kn, heightCm) {
+// Avec { ampM, periodS } (mode manœuvre) : amplitude = demi-creux, longueur d'onde donnée par la période (λ = gT²/2π),
+// et hauteur plafonnée au déferlement (H ≤ λ/7).
+export function waveSet(windFromDeg, kn, heightCm, set) {
   const th = windFromDeg * Math.PI / 180, a0 = Math.atan2(Math.cos(th), -Math.sin(th));
-  const H = heightCm === undefined ? (0.012 + 0.0042 * kn) * 3.2 : Math.max(0, heightCm) / 100;
-  const A = H / 2, sc = Math.min(4.5, Math.max(1, Math.sqrt(H / 0.2)));
+  let H = heightCm === undefined ? (0.012 + 0.0042 * kn) * 3.2 : Math.max(0, heightCm) / 100, limited = false, sc;
+  if (set) {
+    const L0 = G * set.periodS ** 2 / (2 * Math.PI), want = 2 * Math.max(0, set.ampM);
+    H = Math.min(want, L0 / 7); limited = want > H + 1e-9; sc = L0 / BASE[0][1];
+  } else sc = Math.min(4.5, Math.max(1, Math.sqrt(H / 0.2)));
+  const A = H / 2;
   const ws = BASE.map(([da, lam, ra, ph]) => {
     const a = a0 + da, k = 2 * Math.PI / (lam * sc);
     return { dx: Math.cos(a), dy: Math.sin(a), k, w: Math.sqrt(G * k), amp: A * ra / SUM, ph };
   });
-  ws.H = H; ws.dir = a0;   // direction de propagation du train principal
+  ws.H = H; ws.limited = limited; ws.dir = a0;   // direction de propagation du train principal
   return ws;
 }
 
