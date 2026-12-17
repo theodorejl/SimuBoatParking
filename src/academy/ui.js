@@ -102,7 +102,7 @@ export function initAcademy(host) {
       <h3>Conseils</h3><ul>${l.tips.map(t => `<li>${t}</li>`).join('')}</ul><p class="note">${esc(l.stars)}</p>
       ${canBt ? `<div class="opt"><span>Propulseur d’étrave :</span><span class="seg"><button data-th="1" class="${thruster ? 'on' : ''}">avec</button><button data-th="0" class="${thruster ? '' : 'on'}">sans</button></span></div>` : (l.noThruster ? '<p class="note">Ce bateau n’a pas de propulseur d’étrave : deux moteurs suffisent.</p>' : '')}
       <div class="acts"><button class="btn go" data-a="play">Commencer l’exercice</button><button class="btn" data-a="demo" ${dm ? '' : 'disabled'}>▶ Voir la démonstration</button></div>
-      <p class="note">${dm ? (dm.noteNoThruster ? 'Cette démonstration se fait sans le propulseur : la manœuvre n’en a pas besoin.' : 'Le bateau réussit la manœuvre sur la vraie physique, avec commentaires.') : 'Pas de démonstration pour cet exercice : lisez les conseils, puis essayez.'}</p>`;
+      <p class="note">${dm ? (dm.noteNoThruster ? 'Pas de démonstration avec propulseur pour cet exercice : celle-ci se fait sans. Vous pouvez quand même l’essayer avec le propulseur.' : 'Le bateau réussit la manœuvre sur la vraie physique, avec commentaires.') : 'Pas de démonstration pour cet exercice : lisez les conseils, puis essayez.'}</p>`;
     el.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { thruster = b.dataset.th === '1'; renderDetail(); });
     el.querySelector('[data-a=play]').onclick = () => begin(l, false);
     el.querySelector('[data-a=demo]').onclick = () => begin(l, true);
@@ -140,7 +140,7 @@ export function initAcademy(host) {
       const l = current.les, n = starsFor(l, r), first = !progress[l.id], nx = nextLesson(l.id);
       if (!current.demo) { progress[l.id] = Math.max(progress[l.id] || 0, n); saveProgress(progress); }
       const verdict = current.demo ? 'Démonstration terminée' : n === 3 ? 'Parfait' : n === 2 ? 'Bien amarré' : 'Amarré';
-      res.innerHTML = `<div class="c"><h2>${verdict}</h2><div class="st">${starsHtml(current.demo ? 3 : n)}</div>
+      res.innerHTML = `<div class="c"><h2>${verdict}</h2>${current.demo ? '' : `<div class="st">${starsHtml(n)}</div>`}
         <p>${r.hits ? `${r.hits} choc${r.hits > 1 ? 's' : ''}` : 'aucun choc'}${r.kind === 'quay' ? `, à ${(Math.abs(r.off) * 100).toFixed(0)} cm du ponton, écart d’axe ${r.ang.toFixed(0)}°` : r.kind === 'berth' ? `, décalage de ${(Math.abs(r.lat) * 100).toFixed(0)} cm, écart d’axe ${r.ang.toFixed(0)}°` : ''}.</p>
         ${current.demo ? '<p>À vous : l’exercice se joue avec les mêmes commandes que ce que vous venez de voir.</p>' : n < 3 ? '<p>Pour trois étoiles : aucun choc et bien centré.</p>' : ''}
         <div class="acts">${current.demo ? '<button class="btn go" data-a="play">À moi de jouer</button>' : ''}<button class="btn" data-a="again">${current.demo ? 'Revoir' : 'Recommencer'}</button>${!current.demo && nx ? '<button class="btn go" data-a="next">Exercice suivant</button>' : ''}<button class="btn" data-a="list">Liste</button></div></div>`;

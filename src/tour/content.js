@@ -16,6 +16,7 @@ export const PAGES = {
       { root: '#landing', steps: [
         { title: 'Bienvenue', text: p('Quatre façons de naviguer, du plus technique au plus spectaculaire.', 'Cette visite explique chaque écran. Le bouton <kbd>?</kbd> en haut à droite la relance quand un menu est affiché ; en partie, ouvrez l’aide avec <kbd>H</kbd> et lancez la visite du tableau de bord.') },
         { at: '#lgPort', title: 'Manœuvres de port', text: p('Le cœur du simulateur : entrer dans une place, accoster, mouiller, récupérer un homme à la mer, avec du vent, des vagues et du trafic.') },
+        { at: '#lgAcad', title: 'Académie de manœuvres', text: p('Vingt-deux exercices du plus simple au plus difficile. Pour la plupart, une démonstration où le bateau réussit la manœuvre en expliquant chaque geste, avec ou sans propulseur d’étrave, puis « À moi de jouer ».') },
         { at: '#lgSail', title: 'Réglage des voiles', text: p('Un croiseur de 50 pieds sans moteur. Chaque réglage a sa touche et sa plage verte de bon réglage. Leçons guidées ou navigation libre.') },
         { at: '#lgSea', title: 'Catamaran solaire SeaZen', text: p('Six bouées à boucler : le plus vite possible pour le classement, ou en ménageant la batterie.') },
         { at: '#lgSpec', title: 'Bateaux spéciaux', text: p('Kiteboat, trimaran volant et IMOCA : des bateaux de record et de régate à foils.') },

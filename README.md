@@ -281,15 +281,15 @@ Code : `src/tour/tour.js` (moteur), `src/tour/content.js` (textes, une entrée p
 
 ## Académie de manœuvres
 
-Carte « Académie de manœuvres » sur l'accueil : 22 exercices en 5 niveaux (premiers pas, vent, marche arrière, allées en L et rafales, autres bateaux et mouillage / homme à la mer). Chaque exercice donne le but, des conseils et, pour 15 d'entre eux, une **démonstration commentée** : un pilote automatique conduit le vrai bateau avec les mêmes commandes que le clavier (barre, manette, propulseur) et annonce chaque phase (remonter l'allée, s'arrêter, pivoter, entrer…). « À moi de jouer » reprend la main à tout instant. Interrupteur **avec / sans propulseur d'étrave** : sans, la touche Q/D et le bouton disparaissent. Les étoiles sont gardées dans le navigateur.
+Carte « Académie de manœuvres » sur l'accueil : 22 exercices en 5 niveaux (premiers pas, vent, marche arrière, allées en L et rafales, autres bateaux et mouillage / homme à la mer). Chaque exercice donne le but, des conseils et, pour 14 d'entre eux, une **démonstration commentée** : un pilote automatique conduit le vrai bateau avec les mêmes commandes que le clavier (barre, manette, propulseur) et annonce chaque phase (remonter l'allée, s'arrêter, pivoter, entrer…). « À moi de jouer » reprend la main à tout instant. Interrupteur **avec / sans propulseur d'étrave** : sans, le bouton d'étrave est caché et la touche Q/D n'a aucun effet. Les étoiles sont gardées dans le navigateur.
 
-Le pilote (`src/academy/pilot.js`, `plans2.js`) suit un tracé sur la physique réelle ; ses réglages par exercice sont trouvés par recherche (`node tools/academy-tune.mjs <id>`) et rangés dans `src/academy/tuned/`. Un exercice sans fichier de réglage utilisable (allée étroite C, quai avec vent déventant, allées en L, rafales, mouillage, homme à la mer) n'a pas de démonstration.
+Le pilote (`src/academy/pilot.js`, `plans2.js`) suit un tracé sur la physique réelle ; ses réglages par exercice sont trouvés par recherche (`node tools/academy-tune.mjs <id>`) et rangés dans `src/academy/tuned/`. Un exercice sans fichier de réglage utilisable (allée étroite C, vent de bâbord sans propulseur, quai avec vent déventant, allées en L, rafales, mouillage, homme à la mer) n'a pas de démonstration.
 
 ## Tests
 
 `npm test` lance 899 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
-- académie : exercices cohérents, scénario résolu sur le port, 26 démonstrations rejouées jusqu'à la réussite sans choc ;
+- académie : exercices cohérents, scénario résolu sur le port, 24 démonstrations rejouées jusqu'à la réussite sans choc ;
 - visites guidées : chaque page charge le module, chaque cible écrite en dur existe dans le HTML de la page ;
 - vagues de 0 à 2 m : hauteur, cambrure, résistance ajoutée, tapes d'étrave, vitesse perdue de face ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
