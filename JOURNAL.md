@@ -44,6 +44,7 @@ Source : base `~/.claude/claude-carbon/carbon.db`, table `sessions`, relevée le
 | 17 | 16/12/2026 ≈ 11:40 | Carré noir en mode manœuvre en regardant le port depuis le large ; SeaZen : départ à côté de la bouée — commits 36 et 37, §8.7 | — | — | — | — | non recalculé |
 | 18 | 17/12/2026 | Amarres par défaut, disponibles à moins de 5 m de la place ; vagues réglées en amplitude (0–20 m) et période (1–60 s) — commits 38 et 39, §8.8 | — | — | — | — | non recalculé |
 | 19 | 17/12/2026 | Tutoriels : visites guidées en surbrillance jaune des écrans du site et des tableaux de bord — commit 40, §8.9 | — | — | — | — | non recalculé |
+| 20 | 17/12/2026 | Académie de manœuvres : 22 exercices, démonstrations commentées par un pilote automatique, avec ou sans propulseur — commit 41, §8.10 | — | — | — | — | non recalculé |
 
 Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1. … » à « 21. … » (plus « 10b »).
 
@@ -983,3 +984,13 @@ La demande a trois parties. Cette étape livre la première : la visite du site.
 - Textes relus contre les aides de chaque page ; ajout d'une étape « Pour réussir » au kiteboat, à l'Ultim et à l'IMOCA, tirée de leurs aides. Test de fuite de touches : flèches, espace, V, 3, R, Q pendant la visite ne changent ni le bateau ni la vue.
 - Nouveau test `tests/tour.test.mjs` (164 vérifications), ajouté à `npm test` (total 821).
 - Pas encore fait : l'académie de manœuvres (une vingtaine d'exercices, démonstration automatique, avec ou sans propulseur) et les tutoriels de réglage de voiles par cas.
+
+### 8.10 Étape 41 — académie de manœuvres (tutoriels, 2e partie)
+
+- 22 exercices en 5 niveaux (`src/academy/lessons.js`), place choisie de façon déterministe sur le port de démonstration (`lessonScenario`).
+- Démonstration : pilote en boucle fermée sur la physique réelle (suivi de tracé de type Stanley, régulation de vitesse par rafales de marche avant / point mort / marche arrière, pivot sur place « va-et-vient » avant l'entrée). Aucune force de `sim.js` n'est modifiée ; sans propulseur, la commande d'étrave est simplement masquée.
+- Réglages trouvés par recherche aléatoire (90 à 120 essais par exercice et par variante) : taux de réussite de 1 % à 77 % selon l'exercice, la meilleure combinaison est conservée. Seuls les réglages réussis sont enregistrés et le test les rejoue (26 démonstrations).
+- Sans démonstration faute de réglage réussi : allée étroite C, quai avec vent déventant ; faute de plan : allées en L, rafales, mouillage, homme à la mer (consignes et conseils seulement). Vent de bâbord : démonstration seulement avec propulseur ; vent de tribord : seulement sans propulseur. Arrière avec propulseur : pas de démonstration en allée C. Le jeu retombe sur la variante sans propulseur en le disant.
+- Vérifié sans tête à 1280×720 et 1024×640 : liste, fiche, démonstration jusqu'au bout, « À moi de jouer », R, Échap, option sans propulseur (bouton caché, Q sans effet) ; aucune erreur console.
+- Hypothèse non vérifiée : la démonstration est déterministe sans rafales ni vagues ; avec rafales (exercice « rafales ») elle n'est pas proposée.
+- Pas encore fait : tutoriels de réglage de voiles par cas.

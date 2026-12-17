@@ -1,0 +1,24 @@
+{
+ "plain": {
+  "opt": {
+   "yAhead": 2.5,
+   "blend": 12,
+   "kct": 0.06,
+   "kick": 0.4,
+   "pull": 1
+  },
+  "t": 105,
+  "rate": 0.45555555555555555
+ },
+ "thruster": {
+  "opt": {
+   "yAhead": 2.5,
+   "blend": 8,
+   "kct": 0.06,
+   "kick": 0.6,
+   "pull": 1
+  },
+  "t": 87,
+  "rate": 0.2
+ }
+}

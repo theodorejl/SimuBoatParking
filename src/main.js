@@ -26,6 +26,11 @@ import { placeMarker, fmtDist } from './marker.js';
 import { cleatsOf, createMooring, attach, detach, setTension, secure, stepMooring, tensionPct, judge, LINES } from './physics/mooring.js';
 import { depthAt as depthAtX, createAnchor, stepAnchor, localWind, createFleet, stepFleet, chainProfile, fairleadH } from './physics/anchor.js';
 import { TRAFFIC_MODES, reserveBerths, createTraffic, stepTraffic } from './physics/traffic.js';
+import { lessonScenario } from './academy/lessons.js';
+import { initAcademy } from './academy/ui.js';
+import { demoChoice, createDemo, demoInput } from './academy/demo.js';
+// réglages du pilote de démonstration, un fichier par exercice (src/academy/tuned/<id>.json)
+const TUNED = Object.fromEntries(Object.entries(import.meta.glob('./academy/tuned/*.json', { eager: true })).map(([k, v]) => [k.split('/').pop().replace('.json', ''), v.default || v]));
 
 const $ = id => document.getElementById(id);
 const cfg = { boat: 2, prop: 'fixed', rud: 1, wdir: 200, wkn: 12, amp: 0.1, per: 2.7, gust: 35, shift: 10, ex: 'B', port: 'beaulieu', moor: 1, traffic: 'none', tod: 'soir', q: 'haut' };
@@ -161,10 +166,11 @@ function newGame(preview = false) {
   ensureEnv();
   if (G) disposeGame(G);
   const boat = BOATS[cfg.boat], p = makeParams(boat, { prop: cfg.prop, rudders: cfg.rud });
-  const lseed = 1 + Math.floor(Math.random() * 1e6) % 50, layout = cfg.port === 'generic' ? buildLayout(lseed, boat) : buildBay(lseed, boat, cfg.port);
-  const g = { p, layout, preview, ex: cfg.ex, acc: 0, parkT: 0, parked: false, smooth: { roll: 0 }, emitT: 0, shake: 0, prevU: 0, accel: 0 };
-  g.target = pickTarget(g, cfg.ex);
-  if (!preview) reserveBerths(layout, cfg.traffic, g.target);   // places réservées au trafic : jamais proposées au joueur
+  const scen = cfg.lesson && !preview ? lessonScenario(cfg.lesson) : null;   // académie : marina, place et départ fixés par l'exercice
+  const lseed = 1 + Math.floor(Math.random() * 1e6) % 50, layout = scen ? scen.layout : cfg.port === 'generic' ? buildLayout(lseed, boat) : buildBay(lseed, boat, cfg.port);
+  const g = { p, layout, preview, scen, lesson: scen ? cfg.lesson : null, noBow: !!(scen && cfg.noBow), demoWanted: scen ? cfg.demoChoice : null, ex: cfg.ex, acc: 0, parkT: 0, parked: false, smooth: { roll: 0 }, emitT: 0, shake: 0, prevU: 0, accel: 0 };
+  g.target = scen ? scen.berth : pickTarget(g, cfg.ex);
+  if (!preview && !scen) reserveBerths(layout, cfg.traffic, g.target);   // places réservées au trafic : jamais proposées au joueur
   g.ws = waveSet(cfg.wdir, cfg.wkn, undefined, { ampM: cfg.amp, periodS: cfg.per }); g.ws.shelter = { y0: 150, y1: 240, k: 0.18 }; setWaves(ENV.water, g.ws); g.slam = createSlam();
   g.shore = bakeShore(layout); const U = ENV.water.material.uniforms; U.uShore.value = g.shore.tex; U.uShoreRect.value.copy(g.shore.rect);
   g.world = buildWorld(scene, layout, { tod: ENV.sky.t, sunDir: ENV.sky.dir, quality: cfg.q, target: g.target });
@@ -180,7 +186,7 @@ function newGame(preview = false) {
   }
   g.fenders = createFenders(g.model, boat.loa); g.fc = FCFG[boat.id] ||= { out: false, slots: evenLayout() };
   // HUD et aide selon le type : catamaran = deux manettes, pas de propulseur
-  $('ctl').classList.toggle('tw', g.twin); $('lever2').classList.toggle('hidden', !g.twin); $('btcol').classList.toggle('hidden', g.cat);
+  $('ctl').classList.toggle('tw', g.twin); $('lever2').classList.toggle('hidden', !g.twin); $('btcol').classList.toggle('hidden', g.cat || g.noBow);
   $('levlab').innerHTML = g.twin ? 'bâbord A Q · tribord E D' : 'manette ↑ ↓'; $('btlab').textContent = g.yacht ? 'propulseur W X' : 'propulseur Q D';
   G = g; buildFenderPanel(); resetRun(); PR.wait = 2; PR.acc = 0; PR.n = 0;   // l'image de construction est longue : ne pas la compter
   if (!preview) {
@@ -194,7 +200,7 @@ function resetRun() {
   g.wind = createWind({ fromDeg: cfg.wdir, kn: cfg.wkn, gustPct: cfg.gust, shiftDeg: cfg.shift }); updateWind(g.wind, 0.01);
   g.dyn = createDyn(g.layout);
   // homme à la mer : au large, devant l'entrée du port, étrave vers le large (sud), entre le port et l'îlot
-  const sp = cfg.ex === 'Q' ? (g.layout.qSpawn || { x: 78, y: 122, h: Math.PI }) : cfg.ex === 'K' ? g.layout.anchorage.spawn : cfg.ex === 'M' ? { x: (g.layout.gap[0] + g.layout.gap[1]) / 2, y: 260, h: Math.PI / 2 } : g.layout.spawn(cfg.ex);
+  const sp = g.scen ? g.scen.spawn : cfg.ex === 'Q' ? (g.layout.qSpawn || { x: 78, y: 122, h: Math.PI }) : cfg.ex === 'K' ? g.layout.anchorage.spawn : cfg.ex === 'M' ? { x: (g.layout.gap[0] + g.layout.gap[1]) / 2, y: 260, h: Math.PI / 2 } : g.layout.spawn(cfg.ex);
   g.s = createState(g.p, sp.x, sp.y, sp.h); g.s.lever = 0;
   trafficClear(g); g.traffic = createTraffic(g.layout, g.preview || cfg.ex === 'K' ? 'none' : cfg.traffic, { seed: 1 + Math.floor(Math.random() * 1e6), player: playerOf(g) }); g.dyn.traffic = g.traffic.boats;
   g.mob = cfg.ex === 'M' ? createMob() : null; g.mobLast = '';
@@ -211,7 +217,8 @@ function resetRun() {
   // semi-rigide : léger et large -> mouvements plus vifs
   g.float = new FloatMotion(boat.loa, boat.beam, g.yacht ? { Th: 3.0, Tr: 5.5, Tp: 3.6, zeta: 0.35 } : g.rib ? { Th: 1.4, Tr: 2.2, Tp: 1.6, zeta: 0.3 } : g.cat ? { Th: 1.8 + 0.03 * boat.loa, Tr: 2.0, Tp: 2.0 + 0.03 * boat.loa, zeta: 0.3 } : { Th: 2.0 + 0.03 * boat.loa, Tr: 2.8 + 0.08 * boat.loa });   // catamaran : roulis court et faible
   g.moorFloats = g.dyn.boats.map(b => new FloatMotion(b.boat.loa, b.boat.beam, { Th: 2.0 + 0.03 * b.boat.loa, Tr: 2.8 + 0.08 * b.boat.loa + Math.random() * 0.3 }));
-  g.parkT = 0; g.parked = false; g.shake = 0; g.st = null;
+  g.parkT = 0; g.parked = false; g.shake = 0; g.st = null; g.lessonEnd = false;
+  g.demo = g.demoWanted ? createDemo(g.lesson, g, g.demoWanted) : null;   // académie : le pilote reprend la manœuvre au début
   isoF.set(g.s.x, 0, g.s.y); chaseYaw = g.s.h;
   setView(viewIdx, true); updateTargetHUD();
 }
@@ -227,7 +234,7 @@ function ancJudge(g, dt) {
   g.anc.near = near;
   const good = A.down && A.set && !A.dragging && A.scope >= 3 && sog < 0.5 && near > 4;
   g.anc.hold = good ? g.anc.hold + dt : Math.max(0, g.anc.hold - dt * 2);
-  if (!g.anc.done && g.anc.hold >= 20) { g.anc.done = true; say(`✅ Bien mouillé : ancre crochée, portée ${A.scope.toFixed(1)}:1 · [R] recommencer`, true); }
+  if (!g.anc.done && g.anc.hold >= 20) { g.anc.done = true; if (g.lesson) lessonDone({ hits: g.s.hits, ang: 0, kind: 'other' }); say(`✅ Bien mouillé : ancre crochée, portée ${A.scope.toFixed(1)}:1 · [R] recommencer`, true); }
   if (A.dragging && !g.anc.warned) { g.anc.warned = true; say('⚠ L\'ancre chasse ! Filez plus de chaîne (portée 5:1 ou plus).', false, 4); } else if (!A.dragging) g.anc.warned = false;
 }
 function ancMsg(g) {
@@ -461,7 +468,7 @@ addEventListener('keydown', e => {
   else if (k === 'v') setView(viewIdx + 1);
   else if (k === 't') topNorth = !topNorth;
   else if (k === 'r') { resetRun(); startBlink(); if (!G.mob) say('Nouvelle tentative — même place'); }
-  else if (k === 'n' && cfg.ex !== 'Q' && cfg.ex !== 'M' && cfg.ex !== 'K') { G.target = pickTarget(G, cfg.ex); G.world.setTarget(G.target); updateTargetHUD(); G.parked = false; moorReset(G); $('msg').style.opacity = 0; }
+  else if (k === 'n' && !G.lesson && cfg.ex !== 'Q' && cfg.ex !== 'M' && cfg.ex !== 'K') { G.target = pickTarget(G, cfg.ex); G.world.setTarget(G.target); updateTargetHUD(); G.parked = false; moorReset(G); $('msg').style.opacity = 0; }
   else if (k === 'm') sound.toggle();
   else if (k === 'h') setHelp(true);
   else if (k === 'f') showFenders($('fpanel').classList.contains('hidden'));
@@ -551,10 +558,11 @@ document.querySelectorAll('#fpanel .frow button').forEach(b => b.onclick = e => 
 function setHelpClosed() { showHelp = false; $('helpov').classList.add('hidden'); }
 function toggleMenu() {
   if (!G || G.preview) return;
+  if (G.lesson) { if (!paused) { paused = true; sound.suspend(); ACAD.show(); } return; }   // exercice de l'académie : la liste d'exercices tient lieu de menu
   paused = !paused; $('menu').classList.toggle('hidden', !paused); $('hud').classList.toggle('hidden', paused); $('resume').classList.toggle('hidden', !G);
   if (paused) sound.suspend(); else { sound.resume(); layoutHud(); }
 }
-$('start').onclick = () => { sound.init(); newGame(); paused = false; setHelpClosed(); $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); $('resume').classList.remove('hidden'); sound.resume(); layoutHud(); startBlink(); };
+$('start').onclick = () => { cfg.lesson = null; cfg.noBow = false; cfg.demoChoice = null; sound.init(); newGame(); paused = false; setHelpClosed(); $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); $('resume').classList.remove('hidden'); sound.resume(); layoutHud(); startBlink(); };
 $('resume').onclick = () => { if (!G || G.preview) return; paused = false; $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); sound.resume(); layoutHud(); };
 
 // ---------- HUD ----------
@@ -625,12 +633,12 @@ function frame() {
   if (blinkT > 0 && !paused && !g.preview) { blinkT -= dt; if (blinkT <= 0) stopBlink(); }
   if (run || g.preview) {
     const inp = run ? { steer: (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0), thr: (keys.has('arrowup') ? 1 : 0) - (keys.has('arrowdown') ? 1 : 0), center: keys.has('c'), neutral: keys.has(' ') || !!g.neutralReq,
-      ...(g.twin ? { bow: g.cat ? 0 : (keys.has('x') ? 1 : 0) - (keys.has('w') ? 1 : 0), thrP: (keys.has('a') ? 1 : 0) - (keys.has('q') ? 1 : 0), thrS: (keys.has('e') ? 1 : 0) - (keys.has('d') ? 1 : 0) }   // catamaran : A/Q bâbord, E/D tribord
-        : { bow: (keys.has('d') ? 1 : 0) - (keys.has('q') ? 1 : 0) }) } : null;
+      ...(g.twin ? { bow: g.cat || g.noBow ? 0 : (keys.has('x') ? 1 : 0) - (keys.has('w') ? 1 : 0), thrP: (keys.has('a') ? 1 : 0) - (keys.has('q') ? 1 : 0), thrS: (keys.has('e') ? 1 : 0) - (keys.has('d') ? 1 : 0) }   // catamaran : A/Q bâbord, E/D tribord
+        : { bow: g.noBow ? 0 : (keys.has('d') ? 1 : 0) - (keys.has('q') ? 1 : 0) }) } : null;
     g.acc += dt; g.neutralReq = false;
     while (g.acc >= DT) {
       updateWind(g.wind, DT);
-      if (run) stepSim(g.s, g.p, inp, windVector(windFor(g, g.s.x, g.s.y)), g.layout.obstacles, DT, g.dyn);
+      if (run) stepSim(g.s, g.p, g.demo ? demoInput(g.demo, g.s, DT) : inp, windVector(windFor(g, g.s.x, g.s.y)), g.layout.obstacles, DT, g.dyn);
       if (run && g.mob) { const m = g.mob, e = stepMob(m, g.s, g.p, windVector(windAt(g.wind, m.phase === 'wait' ? g.s.x : m.x, m.phase === 'wait' ? g.s.y : m.y)), DT); if (e && e !== g.mobLast) mobEvent(e); g.mobLast = e; }
       stepDyn(g.dyn, g.wind, DT);
       if (run && g.mo) g.s.exts = stepMooring(g.mo.m, g.s, g.p);
@@ -657,11 +665,12 @@ function frame() {
       if (st) { if (st.inside && !mo.inside) secure(mo.m); mo.inside = st.inside; }
     }
     if (g.parkT > 2.5 && !g.parked && g.mo) { g.parked = true; if (!g.mo.done) say('Bien placé ! Frappez et réglez les 4 amarres.', false, 6); }
-    else if (g.parkT > 2.5 && !g.parked) { g.parked = true; const lat = st.lat !== undefined ? `décalage ${(Math.abs(st.lat) * 100).toFixed(0)} cm` : `à ${(Math.abs(st.off) * 100).toFixed(0)} cm du ponton`; say(`⚓ Bien amarré ! ${lat}, angle ${st.angDeg.toFixed(0)}°, ${g.s.hits} choc(s). [R] recommencer · [N] autre place`, true); }
+    else if (g.parkT > 2.5 && !g.parked) { g.parked = true; if (g.lesson) lessonDone({ hits: g.s.hits, lat: st.lat, off: st.off, ang: st.angDeg, kind: g.lesson.kind === 'quay' ? 'quay' : 'berth' }); const lat = st.lat !== undefined ? `décalage ${(Math.abs(st.lat) * 100).toFixed(0)} cm` : `à ${(Math.abs(st.off) * 100).toFixed(0)} cm du ponton`; say(`⚓ Bien amarré ! ${lat}, angle ${st.angDeg.toFixed(0)}°, ${g.s.hits} choc(s). [R] recommencer · [N] autre place`, true); }
     if (msgT < 90000) { msgT -= dt; if (msgT < 0) $('msg').style.opacity = 0; }
     updateTargetHUD(); hud(windFor(g, g.s.x, g.s.y)); if (g.anc) ancHUD(g);
     sound.update(g.s, g.wind, dt, g.p, g.sea);
   }
+  if (g.demo && run) ACAD.update(g.demo);
   if (g.mo && run) moorUI(dt);
   syncScene(dt, run);
   updateMarker();
@@ -693,7 +702,7 @@ function mobEvent(e) {
     say('🆘 Un homme à la mer ! Chrono lancé : revenez le récupérer.', false, 6);
   } else if (e === 'warn') say('Hélice embrayée près de la personne — point mort !', false, 3);
   else if (e === 'hold') say('Bateau arrêté le long de la personne… on la hisse à bord', false, MOB.holdS + 0.5);
-  else if (e === 'saved') say(`✅ Équipier récupéré en ${fmtT(m.t)} · [R] recommencer`, true);
+  else if (e === 'saved') { if (G.lesson) lessonDone({ hits: G.s.hits, ang: 0, kind: 'other' }); say(`✅ Équipier récupéré en ${fmtT(m.t)} · [R] recommencer`, true); }
   else if (e === 'fail-prop') say('❌ Échec : hélice embrayée à moins de 3 m de la personne · [R] recommencer', false, 99999);
   else if (e === 'fail-hit') say('❌ Échec : la coque a percuté la personne · [R] recommencer', false, 99999);
 }
@@ -843,8 +852,41 @@ function fillThumbs() {
 }
 cfg.boat = Math.max(0, BOATS.findIndex(b => b.id === 'c50'));   // décor de l'accueil : le croiseur 50
 newGame(true);
+// ---------- académie de manœuvres ----------
+const hasBowThruster = les => { const b = BOATS.find(x => x.id === les.boat); return !!b && b.btKgf > 0 && !isCat(b); };
+const ACAD = initAcademy({
+  hasThruster: hasBowThruster,
+  demoFor: (les, th) => demoChoice(TUNED[les.id], th, hasBowThruster(les)),
+  demoState: () => G && G.demo,
+  start: startLesson, stop: stopLesson, goHome: leaveAcademy, restart: () => { if (G && G.lesson) { resetRun(); startBlink(); } },
+  takeOver: () => { if (!G) return; G.demo = null; G.demoWanted = null; ACAD.takeOver(); say('À vous : mêmes commandes, le bateau est où le pilote l’a laissé.', false, 5); },
+  live: () => !!(G && G.lesson),
+  resume: () => { if (G && G.lesson) { paused = false; sound.resume(); } },
+});
+function startLesson(les, { thruster, demo }) {
+  ACAD.closeResult();
+  const bt = hasBowThruster(les), choice = demo ? demoChoice(TUNED[les.id], thruster, bt) : null;
+  Object.assign(cfg, { boat: BOATS.findIndex(b => b.id === les.boat), prop: les.prop || 'fixed', rud: 1, wdir: les.wdir || 0, wkn: les.wkn || 0, gust: les.gust || 0, shift: les.shift || 0,
+    amp: les.amp || 0, per: les.per || 3, ex: les.fairway, moor: 0, traffic: 'none', tod: 'midi', lesson: les, noBow: bt && !thruster, demoChoice: choice });
+  $('landing').classList.add('hidden'); document.body.classList.add('onland');
+  sound.init(); newGame(); paused = false; setHelpClosed(); $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); $('resume').classList.add('hidden'); sound.resume(); layoutHud();
+  setView(5, true); if (!choice) startBlink();
+  ACAD.begin(les, { thruster: bt && thruster, demo: !!choice });
+  $('msg').style.opacity = 0;
+}
+// un exercice est réussi (ou la démonstration est finie)
+function lessonDone(r) {
+  const g = G; if (!g || !g.lesson || g.lessonEnd) return; g.lessonEnd = true; g.demo = null; g.demoWanted = null;
+  ACAD.finish(r);
+}
+function stopLesson() { cfg.lesson = null; cfg.noBow = false; cfg.demoChoice = null; ACAD.hideHud(); paused = true; $('hud').classList.add('hidden'); newGame(true); }
+function leaveAcademy() {
+  stopLesson(); cfg.boat = Math.max(0, BOATS.findIndex(b => b.id === 'c50')); newGame(true);
+  $('landing').classList.remove('hidden'); document.body.classList.add('onland');
+}
 { const L = $('landing'), dflt = 2;
-  $('lgPort').onclick = () => { cfg.boat = dflt; L.classList.add('hidden'); document.body.classList.remove('onland'); newGame(true); refreshMenu(); };
+  $('lgAcad').onclick = () => { L.classList.add('hidden'); document.body.classList.add('onland'); ACAD.show(); };
+  $('lgPort').onclick = () => { cfg.lesson = null; cfg.noBow = false; cfg.demoChoice = null; cfg.boat = dflt; L.classList.add('hidden'); document.body.classList.remove('onland'); newGame(true); refreshMenu(); };
   $('lgSail').onclick = () => { location.href = 'voile.html'; };
   $('lgSea').onclick = () => { location.href = 'seazen.html'; };
   $('lgSpec').onclick = () => { location.href = 'speciaux.html'; };
