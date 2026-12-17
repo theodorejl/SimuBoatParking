@@ -3,7 +3,7 @@
 // carte crème, points de progression). Moteur sans dépendance, partagé par toutes les pages.
 
 const CSS = `
-.tour-help{position:fixed;right:8px;top:8px;z-index:2147482990;width:38px;height:38px;border-radius:50%;border:2.5px solid #FFC94D;background:rgba(14,26,40,.9);color:#FFC94D;font:700 20px/1 "Avenir Next","Segoe UI",system-ui,sans-serif;cursor:pointer;padding:0;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.tour-help{box-shadow:none;text-transform:none;letter-spacing:0;position:fixed;right:8px;top:8px;z-index:2147482990;width:38px;height:38px;border-radius:50%;border:2.5px solid #FFC94D;background:rgba(14,26,40,.9);color:#FFC94D;font:700 20px/1 "Avenir Next","Segoe UI",system-ui,sans-serif;cursor:pointer;padding:0;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .tour-help:hover,.tour-help:focus-visible{background:#FFC94D;color:#3b2a00;outline:none;box-shadow:0 0 0 4px rgba(255,201,77,.45),0 4px 14px rgba(0,0,0,.35)}
 .tour-help[hidden]{display:none}
 .tour{position:fixed;inset:0;z-index:2147483000;font-family:"Avenir Next","Segoe UI",system-ui,sans-serif;user-select:none}
@@ -14,19 +14,19 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){.tour-spot{animation:none;transition:none}}
 .tour-card{position:absolute;width:min(400px,calc(100vw - 24px));box-sizing:border-box;padding:18px 20px 16px;border:2.5px solid #FFC94D;border-radius:18px;background:#FFFDF5;color:#12303f;box-shadow:0 14px 40px rgba(0,0,0,.4);outline:none;max-height:calc(100vh - 24px);overflow:auto;user-select:text}
 .tour .tour-count{margin:0 0 4px;font-size:12px;font-weight:700;letter-spacing:.04em;color:#8A6400}
-.tour .tour-title{margin:0 0 8px!important;padding:0!important;font:700 21px/1.2 inherit!important;text-transform:none!important;letter-spacing:0!important;color:#12303f!important;opacity:1!important}
+.tour .tour-title{margin:0 0 8px!important;padding:0!important;font-family:inherit!important;font-weight:700!important;font-size:21px!important;line-height:1.2!important;text-transform:none!important;letter-spacing:0!important;color:#12303f!important;opacity:1!important}
 .tour-text{margin:0;font-size:15px;line-height:1.55}
 .tour-text p{margin:0 0 8px}.tour-text p:last-child{margin:0}
-.tour-text kbd{font:600 12px/1 inherit;background:#fff;border:1px solid #c9b57a;border-bottom-width:2px;border-radius:5px;padding:2px 5px}
+.tour .tour-text kbd{font-family:inherit;font-weight:600;font-size:12px;line-height:1;background:#fff;color:#12303f;border:1px solid #c9b57a;border-bottom-width:2px;border-radius:5px;padding:2px 5px;box-shadow:none}
 .tour-dots{display:flex;flex-wrap:wrap;gap:5px;margin:14px 0 12px}
 .tour-dots i{width:8px;height:8px;border-radius:50%;background:rgba(18,48,63,.2)}
 .tour-dots i.done{background:#2b7a8c}.tour-dots i.on{background:#FFC94D;box-shadow:0 0 0 2px #5C4100}
 .tour-btns{display:flex;align-items:center;gap:8px}.tour-grow{flex:1}
-.tour-btns button,.tour-launch{font:600 14px/1 inherit;border-radius:999px;border:2px solid #12303f;background:#fff;color:#12303f;padding:9px 14px;cursor:pointer}
-.tour-btns button.go{background:#FFC94D;border-color:#5C4100;color:#3b2a00}
-.tour-btns button:disabled{opacity:.4;cursor:default}
+.tour .tour-btns button,.tour-launch{font-family:inherit;font-weight:600;font-size:14px;line-height:1;text-transform:none;letter-spacing:0;box-shadow:none;border-radius:999px;border:2px solid #12303f;background:#fff;color:#12303f;padding:9px 14px;margin:0;cursor:pointer;width:auto;height:auto}
+.tour .tour-btns button.tour-next{background:#FFC94D;border-color:#5C4100;color:#3b2a00}
+.tour .tour-btns button:disabled{opacity:.4;cursor:default}
 .tour-btns button:focus-visible,.tour-launch:focus-visible{outline:3px solid #2b7a8c;outline-offset:2px}
-.tour-launch{margin-top:14px;pointer-events:auto;background:#FFC94D;border-color:#5C4100;color:#3b2a00;font-family:inherit}
+.tour-launch{margin-top:14px;pointer-events:auto;background:#FFC94D;border-color:#5C4100;color:#3b2a00}
 `;
 
 const shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
@@ -50,7 +50,7 @@ export function startTour(steps, onEnd) {
   layer = document.createElement('div'); layer.className = 'tour'; layer.setAttribute('role', 'dialog'); layer.setAttribute('aria-modal', 'true'); layer.setAttribute('aria-label', 'Visite guidée');
   layer.innerHTML = `<svg class="tour-veil"><path class="tour-dark" fill-rule="evenodd"></path></svg><div class="tour-spot" hidden></div>
     <div class="tour-card" tabindex="-1"><p class="tour-count"></p><h2 class="tour-title"></h2><div class="tour-text"></div><div class="tour-dots"></div>
-    <div class="tour-btns"><button type="button" data-a="prev">Précédent</button><span class="tour-grow"></span><button type="button" data-a="close">Fermer</button><button type="button" class="go" data-a="next">Suivant</button></div></div>`;
+    <div class="tour-btns"><button type="button" data-a="prev">Précédent</button><span class="tour-grow"></span><button type="button" data-a="close">Fermer</button><button type="button" class="tour-next" data-a="next">Suivant</button></div></div>`;
   document.body.appendChild(layer);
   steps = steps.filter(s => !s.at || resolve(s.at).length);   // le décompte ne compte que les étapes visibles
   state = { steps, i: -1, onEnd };

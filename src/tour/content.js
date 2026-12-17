@@ -71,8 +71,8 @@ export const PAGES = {
       { title: 'Catamaran solaire SeaZen', text: p('Six bouées autour d’un hexagone. Le moteur tire sur la batterie, les panneaux la rechargent un peu : tout l’art est d’aller vite sans la vider.') },
       { at: head('#modes'), title: 'Mode de jeu', text: p('<b>Course chronométrée</b> : le plus vite possible, votre nom au classement. <b>Défi énergie</b> : boucler dans le délai en tirant le moins possible sur la batterie.') },
       { at: head('#courses'), title: 'Le parcours', text: p('Une boucle courte ou le grand tour. En course, le record de chaque parcours est affiché.') },
-      { at: '#board', title: 'Le classement', text: p('Les cinq meilleurs temps du parcours choisi, gardés dans ce navigateur.') },
-      { at: () => [head('#tods')(), '#cloudsOpt'], title: 'Soleil et nuages', text: p('Le soleil donne la puissance des panneaux ; l’ombre d’un nuage la divise par sept. Ils ne changent pas la vitesse en course.') },
+      { at: '#board', title: 'Le classement', text: p('Les meilleurs temps du parcours choisi, gardés dans ce navigateur.') },
+      { at: () => [head('#tods')(), '#cloudsOpt'], title: 'Soleil et nuages', text: p('Le soleil donne la puissance des panneaux ; l’ombre d’un nuage la divise par sept.') },
       { at: () => ['#raceCond', '#sliders'], title: 'Les conditions', text: p('En course elles sont les mêmes pour tous, pour que les temps se comparent. En défi énergie, réglez la batterie de départ, le vent et les vagues.') },
       { at: '#sgo', title: 'Appareiller', text: p('En course, le nom du joueur est demandé à chaque départ.') },
     ] }],
@@ -80,9 +80,9 @@ export const PAGES = {
       { title: 'Le tableau de bord', text: p('Cinq panneaux : le parcours, les outils, la vitesse et les commandes, l’énergie.') },
       { at: '#run', title: 'Le parcours', text: p('La bouée suivante, la distance, l’écart avec le record. Guidez-vous sur le faisceau jaune dans le décor.') },
       { at: '#tools', title: 'Outils et carte', text: p('Pause, vue, accélération du temps (pas en course), rejouer, aide, menu. La carte montre les bouées et les ombres de nuages.') },
-      { at: '#speed', title: 'Gaz et trim', text: p('<kbd>↑</kbd> <kbd>↓</kbd> règlent les gaz, <kbd>X</kbd> les coupe. Le <b>trim</b> (<kbd>E</kbd> relève le moteur, <kbd>D</kbd> le rentre) a une <b>plage verte</b> : le meilleur réglage à la vitesse actuelle. Il fait gagner de la vitesse et économise la batterie.') },
-      { at: '#energy', title: 'L’énergie', text: p('La courbe donne le coût d’un mille selon la vitesse : une bosse vers 10 nœuds, puis le bateau déjauge et le coût redescend. La batterie, avec son seuil de 10 %, et les flux : soleil, moteur, consommation du bord.') },
-      { title: 'Pour réussir', text: p('Déjauger tôt et rester déjaugé : le passage de la bosse coûte cher, y rester coûte plus cher encore. Barrez au plus court entre les bouées et réglez le trim.') },
+      { at: '#speed', title: 'Gaz et trim', text: p('<kbd>↑</kbd> <kbd>↓</kbd> règlent les gaz, <kbd>X</kbd> met au point mort. Le <b>trim</b> (<kbd>E</kbd> relève le moteur, <kbd>D</kbd> le rentre) a une <b>plage verte</b> : le meilleur réglage à la vitesse actuelle. Il fait gagner de la vitesse et économise la batterie.') },
+      { at: '#energy', title: 'L’énergie', text: p('La courbe donne l’énergie tirée de la batterie pour un mille, selon la vitesse : une bosse entre 7 et 12 nœuds, puis le bateau déjauge (au-delà de 13 nœuds) et le coût redescend. Le point rose est le vôtre. Sous 10 % de batterie, le moteur est bridé et ne peut plus déjauger.') },
+      { title: 'Pour réussir', text: p('La bosse de résistance (7 à 12 nœuds) est la pire zone : traversez-la vite, rentrez un peu le moteur (<kbd>D</kbd>) pour baisser l’étrave, puis relevez-le déjaugé. Lent, au soleil, c’est presque gratuit. Barrez au plus court entre les bouées.') },
     ] },
   kiteboat: {
     menus: [{ root: '#pmenu', steps: [
@@ -98,7 +98,8 @@ export const PAGES = {
       { at: '#tools', title: 'Outils', text: p('<kbd>F</kbd> montre la fenêtre de vol du kite, <kbd>T</kbd> sa trace.') },
       { at: '#speed', title: 'Vitesse', text: p('Vitesse, pointe, état de la coque (posée, planante) et vent apparent.') },
       { at: '#helm', title: 'La barre', text: p('<kbd>Q</kbd> bâbord, <kbd>D</kbd> tribord.') },
-      { at: '#kitebox', title: 'Le kite', text: p('<kbd>Espace</kbd> lance ou rentre l’aile. Surface et longueur des lignes se choisissent kite rangé. La <b>tension</b> doit rester entre les deux traits ; la <b>puissance</b> se règle avec <kbd>↓</kbd> (border) et <kbd>↑</kbd> (choquer).') },
+      { at: '#kitebox', title: 'Le kite', text: p('<kbd>Espace</kbd> lance ou rentre l’aile. <kbd>←</kbd> <kbd>→</kbd> tournent l’aile (on la pilote comme un avion, en 8), <kbd>↓</kbd> borde (plus de puissance) et <kbd>↑</kbd> choque. La tension ne doit pas dépasser la zone rose de la barre plus d’une seconde, sinon une ligne casse.') },
+      { title: 'Pour réussir', text: p('Au départ, faites des 8 dans la zone de puissance (en rose sur la fenêtre de vol, <kbd>F</kbd>) pour déjauger. Dès que le bateau accélère, le vent apparent passe sur l’avant : gardez l’aile basse, près du bord avant de la fenêtre, et bordez.') },
     ],
   },
   ultim: ULTIM(),
@@ -128,7 +129,10 @@ function ULTIM(imoca) {
       { at: '#tools', title: 'Outils', text: p('<kbd>P</kbd> engage le pilote (tient l’angle au vent), <kbd>V</kbd> change de vue, <kbd>T</kbd> accélère le temps.') },
       { at: '#flight', title: imoca ? 'Vitesse et stabilité' : 'Vitesse et vol', text: p(imoca ? 'Le bateau vu de l’arrière : gîte, quille et bulbe, foils. Le secteur vert est la gîte visée.' : 'Le bateau vu de l’arrière : hauteur des coques, foil sous le vent. <b>Vert</b> : plage de vol. <b>Rouge</b> : le foil risque de ventiler.') },
       { at: '#helm', title: 'La barre', text: p('<kbd>←</kbd> <kbd>→</kbd> barrer, <kbd>Entrée</kbd> virer ou empanner.') },
-      { at: '#trim', title: 'Les réglages', text: p('Choisissez un réglage avec les chiffres, puis réglez avec <kbd>↑</kbd> <kbd>↓</kbd>. La plage verte est ce qu’annonce un navigant : visez-la.') },
+      { at: '#trim', title: 'Les réglages', text: p('Choisissez un réglage avec les chiffres, puis réglez avec <kbd>↑</kbd> <kbd>↓</kbd> : un appui bref donne un cran, maintenu la valeur défile. La plage verte est celle qu’annonce un navigant : visez-la.') },
+      { title: 'Pour réussir', text: imoca
+        ? p('Au près dans la brise, basculez la quille au vent : le bulbe redresse le bateau, on peut border plus. Trop de gîte (au-delà de 50°) : choquez avant (<kbd>L</kbd> largue tout).', 'Au virement, la quille met environ 15 s à passer de l’autre bord : choquez tant qu’elle n’y est pas. Le foil qui sera sous le vent doit être sorti (≈ 25 s) avant ou juste après.')
+        : p('Sous 12 nœuds de vent, le bateau navigue sur ses coques. Au-delà, rake fort et volet sorti : les coques quittent l’eau vers 20 à 25 nœuds. Trop de rake : le foil ventile (rouge) et le bateau retombe. Trop de gîte : choquez (<kbd>L</kbd> largue tout).', 'Avant un virement, descendez le foil au vent (≈ 60 s) : c’est lui qui portera après la manœuvre.') },
     ],
   };
 }
