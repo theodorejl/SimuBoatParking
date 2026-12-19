@@ -64,3 +64,11 @@
 .mv.sm .miss { padding: 5px 10px 6px; margin-top: 22%; }
 @keyframes missPulse { 50% { background: rgba(224, 70, 52, .96); } }
 @media (prefers-reduced-motion: reduce) { .miss { animation: none; } }
+
+.splats { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.sp { position: absolute; opacity: 0; animation: spLife 9s ease-out both; }
+.sp .bl { display: block; width: 100%; background: radial-gradient(circle at 38% 32%, #e3ea8a 0, #b9c94a 45%, #8da12c 100%); box-shadow: inset -3px -4px 8px rgba(70, 90, 10, .55), 0 2px 6px rgba(60, 80, 10, .35); }
+.sp .dr { position: absolute; top: 72%; display: block; background: linear-gradient(#a7ba3d 70%, rgba(148, 168, 47, .75)); border-radius: 0 0 999px 999px; clip-path: polygon(0 0, 100% 0, 80% 100%, 20% 100%); transform-origin: top; transform: scaleY(0); animation: spDrip 5s ease-in both; }
+@keyframes spLife { 0% { opacity: 0; transform: scale(.4); } 4% { opacity: .94; transform: scale(1.12); } 8% { transform: scale(1); } 70% { opacity: .94; } 100% { opacity: 0; } }
+@keyframes spDrip { to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .sp .dr { animation: none; transform: scaleY(.5); } }

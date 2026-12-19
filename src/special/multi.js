@@ -49,7 +49,7 @@ export function createMulti(ctx) {
   });
   function padEvents(pl, p, m) {
     if ((m.cut | 0) !== p.cut) pl.cut = true;
-    if ((m.v | 0) !== p.v) pl.view = clamp(m.v | 0, 0, M.mode === 'magali' ? 4 : 3);
+    if ((m.v | 0) !== p.v) pl.view = clamp(m.v | 0, 0, M.mode === 'magali' ? 5 : 3);
     if ((m.boost | 0) !== p.boost && !pl.boosted) { pl.boosted = true; pl.pp = withPower(P, BOOST); }   // code secret : +30 % de puissance jusqu'à la fin, sans message
   }
   // une manette qui tient un bouton parle 10 fois par seconde, une manette au repos une fois par seconde :
@@ -159,7 +159,7 @@ export function createMulti(ctx) {
   addEventListener('resize', layout);
   function buildHud() {
     root.innerHTML = ''; const n = M.players.length;
-    for (const pl of M.players) { const el = document.createElement('div'); el.className = 'mv'; el.style.setProperty('--pc', pl.slot.c); el.innerHTML = '<i class="tag"></i><div class="mtop"></div><div class="mmid"></div><div class="mbot"></div>'; root.appendChild(el); pl.hud = el; pl.eTop = el.children[1]; pl.eMid = el.children[2]; pl.eBot = el.children[3]; }
+    for (const pl of M.players) { const el = document.createElement('div'); el.className = 'mv'; el.style.setProperty('--pc', pl.slot.c); el.innerHTML = '<i class="tag"></i><div class="mtop"></div><div class="mmid"></div><div class="mbot"></div><div class="splats"></div>'; root.appendChild(el); pl.hud = el; pl.eTop = el.children[1]; pl.eMid = el.children[2]; pl.eBot = el.children[3]; }
     M.rank = null; if (n >= 3 && n % 2 === 1) { const el = document.createElement('div'); el.className = 'mrank glass'; root.appendChild(el); M.rank = el; }
     M.banner = document.createElement('div'); M.banner.className = 'mbanner'; root.appendChild(M.banner);
     layout();
@@ -175,6 +175,17 @@ export function createMulti(ctx) {
   const dNext = pl => { const g = M.course.gates[pl.next % M.course.gates.length]; return Math.hypot(g.c.x - pl.s.x, g.c.y - pl.s.y); };
   const ord = n => n === 1 ? '1er' : n + 'e';
 
+  function splat(pl) {   // vomi sur l'objectif : des éclaboussures vertes sur la vue du joueur, qui coulent puis s'effacent
+    const box = pl.hud && pl.hud.querySelector('.splats'); if (!box) return;
+    const n = 8 + 3 * Math.min(pl.vom, 6);
+    for (let i = 0; i < n; i++) {
+      const e = document.createElement('div'), w = (i < 3 ? 9 + Math.random() * 9 : 2.5 + Math.random() * 6), d = Math.random() * 1.1;
+      e.className = 'sp'; e.style.cssText = `left:${4 + Math.random() * 90}%;top:${-2 + Math.random() * 72}%;width:${w}%;animation-delay:${d.toFixed(2)}s`;
+      e.innerHTML = `<i class="dr" style="left:${28 + Math.random() * 36}%;width:${8 + Math.random() * 8}%;height:${40 + Math.random() * 150}%;animation-delay:${(d + 0.5).toFixed(2)}s"></i><i class="bl" style="aspect-ratio:${(0.8 + Math.random() * 0.4).toFixed(2)};border-radius:${40 + Math.random() * 20}% ${40 + Math.random() * 20}% ${45 + Math.random() * 15}% ${40 + Math.random() * 20}%"></i>`;
+      e.addEventListener('animationend', ev => { if (ev.target === e) e.remove(); }); box.appendChild(e);
+    }
+    while (box.children.length > 70) box.firstChild.remove();
+  }
   function drawHud() {
     const m = M, cm = m.mode === 'course';
     for (const pl of m.players) {
@@ -226,7 +237,7 @@ export function createMulti(ctx) {
       pl.boat.position.set(s.x, f.z * (1 - 0.5 * wP) * (1 - 0.85 * s.fh) + s.rise + s.fh, s.y); pl.boat.rotation.y = -s.h;
       pl.tilt.rotation.set(f.r * (1 - 0.5 * wP) * (1 - 0.7 * s.fh), 0, f.p * (1 - 0.5 * wP) * (1 - 0.7 * s.fh) + s.tau * D2R + s.fp + clamp(s.ax * 0.004, -0.02, 0.03));
       pl.model.userData.animate(s.rud, s.trim, s.thr, m.paused ? 0 : dt, s.speed);
-      if (pl.viewNext) { pl.viewNext = false; pl.view = (pl.view + 1) % (m.mode === 'magali' ? 5 : 4); }
+      if (pl.viewNext) { pl.viewNext = false; pl.view = (pl.view + 1) % (m.mode === 'magali' ? 6 : 4); }
       if (pl.magali) { nausea(pl, f, dt, run); pl.magali.update(dt, pl.vom, pl.nau); }
       if (pl.flashT > 0) pl.flashT -= dt;
       emitFoam(pl, run, dt);
@@ -248,7 +259,7 @@ export function createMulti(ctx) {
     pl.nau = clamp(pl.nau + (Math.max(0, Math.min(pl.q, 0.65) - NAU.q0) * NAU.gain - NAU.recov) * dt, 0, 1.2); pl.nauSum += pl.q * dt; pl.cool -= dt;
     const thr = Math.max(0.6, 1 - 0.06 * pl.vom);   // de plus en plus fragile
     if (pl.nau >= thr && pl.cool <= 0) { pl.vom++; pl.nau = 0.35; pl.cool = Math.max(4, 7 - 0.3 * pl.vom);   // au moins quelques secondes entre deux vomissements
-      pl.magali.vomit(pl.vom); pl.flashT = 0.9; vomitSound(clamp((M.rects[pl.i].x + M.rects[pl.i].w / 2) / innerWidth * 2 - 1, -1, 1), pl.vom); toPad(pl.i, { ev: 'vomit', n: pl.vom }); }
+      pl.magali.vomit(pl.vom); pl.flashT = 0.9; splat(pl); vomitSound(clamp((M.rects[pl.i].x + M.rects[pl.i].w / 2) / innerWidth * 2 - 1, -1, 1), pl.vom); toPad(pl.i, { ev: 'vomit', n: pl.vom }); }
   }
 
   // ---------- caméras ----------
@@ -260,6 +271,7 @@ export function createMulti(ctx) {
     if (pl.view === 1) { cam.position.copy(ud.anchors.helm).applyMatrix4(pl.tilt.matrixWorld); pl.tilt.getWorldQuaternion(Q1); cam.quaternion.copy(Q1).multiply(new THREE.Quaternion().setFromEuler(E1.set(-0.1, -Math.PI / 2, 0, 'YXZ'))); fov = 72; }
     else if (pl.view === 2) orbit(s.h + Math.PI / 2, 0.07, 25);
     else if (pl.view === 3) { cam.position.set(s.x, 75, s.y + 0.01); M4.lookAt(cam.position, V2.set(s.x, 0, s.y), UP); cam.quaternion.setFromRotationMatrix(M4); fov = 55; }
+    else if (pl.view === 5) { cam.position.set(11.5, 2.7, 0.7).applyMatrix4(pl.tilt.matrixWorld); V2.set(2.2, 1.35, 0).applyMatrix4(pl.tilt.matrixWorld); cam.lookAt(V2); fov = 48; }   // de face : caméra devant l'étrave, Magali assise au premier plan
     else if (pl.view === 4) { cam.position.set(4.9, 2.9, 3.4).applyMatrix4(pl.tilt.matrixWorld); V2.set(2.4, 1.6, 0).applyMatrix4(pl.tilt.matrixWorld); cam.lookAt(V2); fov = 55; }
     else orbit(pl.chaseYaw + Math.PI, 0.2, 23 + Math.min(14, s.speed / KN * 0.15), 3.5);   // juste derrière, bateau au milieu de la vue
     if (cam.fov !== fov) cam.fov = fov;

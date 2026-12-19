@@ -11,7 +11,7 @@ const S = { l: false, s: false, a: false, r: false, cut: 0, v: 0, boost: 0 };
 const msg = (t, sub) => { const m = $('msg'); m.hidden = !t; if (t) m.innerHTML = t + (sub ? `<small>${sub}</small>` : ''); };
 if (!link) { msg('Manette indisponible', 'Lancez le jeu sur le Mac avec « Lancer.command ».'); }
 else {
-  const viewsFor = () => mode === 'magali' ? ['1', '2', '3', '4', 'M'] : ['1', '2', '3', '4'];
+  const viewsFor = () => mode === 'magali' ? ['1', '2', '3', '4', 'M', 'F'] : ['1', '2', '3', '4'];
   const drawViews = () => { $('views').innerHTML = viewsFor().map((t, i) => `<button data-v="${i}" class="${S.v === i ? 'on' : ''}" aria-label="Vue ${t}">${t}</button>`).join(''); };
   drawViews();
   const push = () => link.send({ t: 'in', id, st: (S.s ? 1 : 0) - (S.l ? 1 : 0), a: S.a, r: S.r, cut: S.cut, v: S.v, boost: S.boost, ts: performance.now() });
