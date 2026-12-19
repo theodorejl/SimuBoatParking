@@ -9,7 +9,7 @@ L'accueil propose quatre cartes : **Manœuvres de port** (ce simulateur), **Rég
 
 ## Catamaran solaire SeaZen (`seazen.html`)
 
-Carte à part sur l'accueil. Le **SeaZen SRE 23** est dessiné d'après les photos de la brochure du constructeur : coques fines à fond bleu marine, plateforme en teck à avant arrondi, pavois gris, ombrière de 2 × 4 panneaux, poste de barre à bâbord, un gros hors-bord central. Il déjauge sur ses coques (pas de foils) grâce à un moteur de 50 kW, hypothèse du jeu qui donne 20 nd ; la brochure annonce 6 kW et 7 nd. Manette <kbd>↑</kbd> <kbd>↓</kbd>, barre <kbd>←</kbd> <kbd>→</kbd>, trim <kbd>E</kbd> <kbd>D</kbd>. Deux modes sur les mêmes six bouées :
+Carte à part sur l'accueil. Au menu, choix du **moteur** : 4 kW, 20 kW, 50 kW (base du jeu) ou 1 100 kW (= les 1 500 ch du semi-rigide du mode manœuvre, ≈ 75 nd, batterie vide en une minute), chacun avec son classement. Le **SeaZen SRE 23** est dessiné d'après les photos de la brochure du constructeur : coques fines à fond bleu marine, plateforme en teck à avant arrondi, pavois gris, ombrière de 2 × 4 panneaux, poste de barre à bâbord, un gros hors-bord central. Il déjauge sur ses coques (pas de foils) grâce à un moteur de 50 kW, hypothèse du jeu qui donne 20 nd ; la brochure annonce 6 kW et 7 nd. Manette <kbd>↑</kbd> <kbd>↓</kbd>, barre <kbd>←</kbd> <kbd>→</kbd>, trim <kbd>E</kbd> <kbd>D</kbd>. Deux modes sur les mêmes six bouées :
 - **Course chronométrée** : le nom du joueur est demandé à chaque départ (le dernier est proposé). Le chrono, au dixième, part au premier coup de gaz. À chaque bouée, on voit l'écart au record. Conditions fixes pour tous : vent de 8 nd, vagues de 20 cm, batterie pleine, mêmes rafales. Le classement garde les 50 meilleurs temps par parcours dans le navigateur (`localStorage`, propre à l'adresse : les temps faits sur un autre port ou un autre ordinateur n'y sont pas). Repère : à plein gaz en barrant au plus court, 5 min 45 s sur la boucle courte et 11 min 28 s sur le grand tour.
 - **Défi énergie** (le jeu d'avant) : boucler dans le délai en tirant le moins possible sur la batterie, avec la courbe « coût d'un mille » en direct (bosse, déjaugé, allure du délai), les nuages noirs et leurs ombres.
 
@@ -305,7 +305,7 @@ Fabrication : `node tools/bay/bake.mjs <données brutes> [sortie]` (données Ope
 
 ## Tests
 
-`npm test` lance 933 vérifications. Elles portent sur :
+`npm test` lance 937 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - baie de SeaZen : fichiers, trait de côte, amers, bâtiments, parcours à plus de 150 m de la côte ;
 - académie : exercices cohérents, scénario résolu sur le port, 35 démonstrations rejouées jusqu'à la réussite sans choc ;

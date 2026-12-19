@@ -20,12 +20,12 @@ const clamp01 = v => Math.min(1, Math.max(0, v));
 // coque fine : flancs droits, bouchain arrondi, fond en V, tableau plat, étrave inversée (pointe à la flottaison).
 // Deux couleurs à bord net (une rangée de sommets sur la ligne peinte) : blanc au-dessus, bleu marine en dessous.
 function sreHullGeo(L, b, top, cols) {
-  const NS = 44, x0 = -L / 2, xTip = L / 2 + 0.05, xTop = L / 2 - 0.62, xKeel = L / 2 - 1.35, yTip = 0.05, keel0 = -0.3, rows = [];
+  const NS = 44, x0 = -L / 2, xTip = L / 2 + 0.05, xTop = L / 2 - 0.62, xKeel = L / 2 - 0.6, yTip = 0.05, keel0 = -0.3, rows = [];
   for (let i = 0; i <= NS; i++) {
     const x = x0 + i / NS * (xTip - x0);
     const fb = clamp01((x - xTop) / (xTip - xTop)), fk = clamp01((x - xKeel) / (xTip - xKeel));
     const yT = yTip + (top - yTip) * Math.sqrt(1 - fb * fb);                 // étrave inversée : quart d'ellipse
-    const yK = yTip - (yTip - keel0) * Math.sqrt(1 - fk * fk);              // le brion remonte jusqu'à la pointe
+    const yK = yTip - (yTip - keel0) * Math.pow(1 - fk, 0.9);                // étrave inversée sous l'eau aussi : de la pointe, le brion descend en reculant (pas d'avant-pied bombé)
     const fw = clamp01((x - 0.9) / (xTip - 0.9)), hw = Math.max(0.004, b / 2 * Math.pow(1 - fw * fw, 0.55));
     const h = Math.max(0.001, yT - yK), yBil = yK + Math.min(0.17, 0.45 * h), yBot = yK + Math.min(0.06, 0.18 * h);
     const yBand = Math.min(yT, Math.max(yBil, 0.1 + 0.1 * clamp01((x - 0.5) / 3)));
@@ -169,21 +169,19 @@ export function createSolarCatModel(opts = {}) {
     cylX(0.085, bwF - 0.6, cushion, (bwF + 0.6) / 2, deckY + bh + 0.17, sg * (B / 2 - 0.12));
     for (const px of [0.8, bwF - 0.2]) add(tilt, new THREE.CylinderGeometry(0.014, 0.014, 0.16, 8), alu, px, deckY + bh + 0.08, sg * (B / 2 - 0.1));
   }
-  // coffre à batteries à tribord (couvercle en bois), banquette basse à bâbord derrière le poste
-  add(tilt, box(1.7, 0.44, 0.5), white, -0.35, deckY + 0.22, B / 2 - 0.04 - 0.25);
-  add(tilt, box(1.68, 0.03, 0.48), lid, -0.35, deckY + 0.455, B / 2 - 0.04 - 0.25);
-  add(tilt, box(0.006, 0.006, 0.48), dark, -0.62, deckY + 0.472, B / 2 - 0.04 - 0.25);
-  add(tilt, box(0.9, 0.38, 0.46), white, -2.05, deckY + 0.19, -(B / 2 - 0.04 - 0.23));
-  add(tilt, rbox(0.88, 0.07, 0.45, 0.03), cushion, -2.05, deckY + 0.415, -(B / 2 - 0.04 - 0.23));
+  // coffre à batteries à tribord, sous le même coussin que la banquette avant (pas de banc derrière le poste de barre)
+  add(tilt, box(1.7, 0.4, 0.46), white, -0.35, deckY + 0.2, B / 2 - 0.04 - 0.23);                // coffre à batteries : mêmes coussins que le banc avant
+  add(tilt, rbox(1.66, 0.08, 0.45, 0.03), cushion, -0.35, deckY + 0.44, B / 2 - 0.04 - 0.23);
 
   // table ovale sur deux pieds
-  const ta = 0.365, tr = 0.31, ts = new THREE.Shape();
+  const ta = 0.865, tr = 0.31, ts = new THREE.Shape();
   ts.moveTo(-ta, -tr); ts.lineTo(ta, -tr); ts.absarc(ta, 0, tr, -Math.PI / 2, Math.PI / 2, false); ts.lineTo(-ta, tr); ts.absarc(-ta, 0, tr, Math.PI / 2, Math.PI * 1.5, false);
   const tg = new THREE.ExtrudeGeometry(ts, { depth: 0.04, bevelEnabled: false, curveSegments: 18 }); tg.rotateX(Math.PI / 2);
-  add(tilt, tg, sand, bxc, deckY + 0.76, 0);
-  for (const dx of [-0.42, 0.42]) {
-    add(tilt, new THREE.CylinderGeometry(0.035, 0.035, 0.72, 12), alu, bxc + dx, deckY + 0.36, 0);
-    add(tilt, new THREE.CylinderGeometry(0.11, 0.12, 0.015, 18), alu, bxc + dx, deckY + 0.008, 0);
+  const txc = bxc - 1;                                                                    // table reculée d'1 m
+  add(tilt, tg, sand, txc, deckY + 0.76, 0);
+  for (const dx of [-0.75, 0.75]) {
+    add(tilt, new THREE.CylinderGeometry(0.035, 0.035, 0.72, 12), alu, txc + dx, deckY + 0.36, 0);
+    add(tilt, new THREE.CylinderGeometry(0.11, 0.12, 0.015, 18), alu, txc + dx, deckY + 0.008, 0);
   }
 
   // poste de barre à bâbord : console blanche, tableau incliné avec écran, volant ; siège baquet blanc
@@ -193,16 +191,24 @@ export function createSolarCatModel(opts = {}) {
   const scr = add(tilt, box(0.13, 0.012, 0.2), screen, -0.575, deckY + 0.818, hz + 0.1); scr.rotation.z = 0.6;
   const wheel = new THREE.Group(); wheel.position.set(-0.74, deckY + 0.86, hz - 0.08); wheel.rotation.z = 2.1; tilt.add(wheel);
   const wi = new THREE.Group(); wi.rotation.y = Math.PI / 2; wheel.add(wi);
-  add(wi, new THREE.TorusGeometry(0.17, 0.017, 8, 28), white, 0, 0, 0);
-  add(wi, new THREE.CylinderGeometry(0.035, 0.035, 0.06, 12), dark, 0, 0, 0).rotation.x = Math.PI / 2;
-  for (let k = 0; k < 3; k++) { const sp = add(wi, box(0.17, 0.014, 0.014), white, 0, 0, 0); sp.geometry.translate(0.085, 0, 0); sp.rotation.z = k * 2.094 + 0.52; }
+  const spin = new THREE.Group(); wi.add(spin);                                           // la couronne tourne autour de l'axe de la colonne
+  add(spin, new THREE.TorusGeometry(0.17, 0.017, 8, 28), white, 0, 0, 0);
+  add(spin, new THREE.CylinderGeometry(0.035, 0.035, 0.06, 12), dark, 0, 0, 0).rotation.x = Math.PI / 2;
+  add(spin, box(0.03, 0.012, 0.012), alu, 0.17, 0, 0.0);                                  // repère de milieu de course (haut de la couronne)
+  for (let k = 0; k < 3; k++) { const sp = add(spin, box(0.17, 0.014, 0.014), white, 0, 0, 0); sp.geometry.translate(0.085, 0, 0); sp.rotation.z = k * 2.094 + 0.52; }
   add(wheel, new THREE.CylinderGeometry(0.018, 0.018, 0.16, 8), steel, -0.08, 0, 0).rotation.z = Math.PI / 2;
+  // manette des gaz sur le dessus de la console : embase, fente, levier qui bascule avec les gaz
+  const thrBase = new THREE.Group(); thrBase.position.set(-0.33, deckY + 0.79, hz + 0.16); tilt.add(thrBase);
+  add(thrBase, box(0.2, 0.016, 0.075), dark, 0, 0, 0); add(thrBase, box(0.16, 0.018, 0.016), M(0x0a0c0e, 0.9), 0, 0.004, 0);
+  const lever = new THREE.Group(); lever.position.set(0, 0.012, 0); thrBase.add(lever);
+  add(lever, new THREE.CylinderGeometry(0.011, 0.011, 0.15, 8), steel, 0, 0.075, 0);
+  add(lever, new THREE.SphereGeometry(0.03, 14, 10), M(0x1f2328, 0.45, 0.2), 0, 0.165, 0);
   add(tilt, box(0.36, 0.38, 0.38), white, -1.2, deckY + 0.19, hz);
   add(tilt, rbox(0.5, 0.1, 0.5, 0.04), white, -1.2, deckY + 0.42, hz);
-  add(tilt, new THREE.CylinderGeometry(0.27, 0.25, 0.62, 20, 1, true, Math.PI * 0.85, Math.PI * 1.3), whiteD, -1.19, deckY + 0.76, hz);
+  const back = add(tilt, rbox(0.07, 0.58, 0.48, 0.03), white, -1.46, deckY + 0.76, hz); back.rotation.z = 0.12;   // dossier plat, légèrement incliné vers l'arrière
 
   // toit : cadre alu, 2 × 4 panneaux souples, montants fins
-  const roofL = 3.9, roofW = 2.46, roofX = 0.5, roofY = deckY + 2.05, roof = new THREE.Group(); roof.position.set(roofX, roofY, 0); tilt.add(roof);
+  const roofL = 3.9, roofW = 2.46, roofX = -0.5, roofY = deckY + 2.05, roof = new THREE.Group(); roof.position.set(roofX, roofY, 0); tilt.add(roof);
   for (const sg of [-1, 1]) { add(roof, box(roofL, 0.07, 0.05), alu, 0, 0, sg * (roofW / 2 - 0.025)); add(roof, box(0.05, 0.07, roofW), alu, sg * (roofL / 2 - 0.025), 0, 0); }
   add(roof, box(roofL, 0.05, 0.035), alu, 0, 0, 0);
   const gap = 0.03, pl = (roofL - 0.1 - 3 * gap) / 4, pw = (roofW - 0.1 - gap) / 2;
@@ -212,18 +218,14 @@ export function createSolarCatModel(opts = {}) {
     const p = new THREE.Mesh(box(pl, 0.022, pw), [alu, alu, pTop, pBot, alu, alu]);
     p.position.set(-roofL / 2 + 0.05 + pl / 2 + r * (pl + gap), 0.046, sg * (gap / 2 + pw / 2)); p.castShadow = true; roof.add(p);
   }
-  const postH = roofY - 0.035 - deckY, posts = [[-1.3, 1.19], [2.25, 1.16]];
+  const postH = roofY - 0.035 - deckY, posts = [[-2.3, 1.19], [1.25, 1.16]];
   for (const [px, pz] of posts) for (const sg of [-1, 1]) add(tilt, new THREE.CylinderGeometry(0.028, 0.03, postH, 10), alu, px, deckY + postH / 2, sg * pz);
-  // mât de feu blanc et pavillon à bâbord arrière
-  const poleH = roofY + 1.1 - (deckY + bh);
-  add(tilt, new THREE.CylinderGeometry(0.016, 0.02, poleH, 8), white, -1.33, deckY + bh + poleH / 2, -1.235);
-  add(tilt, new THREE.CylinderGeometry(0.035, 0.035, 0.1, 12), white, -1.33, roofY + 1.15, -1.235);
-  add(tilt, new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12), dark, -1.33, roofY + 1.21, -1.235);
-  const fs = new THREE.Vector3(-1.3, deckY + 1.45, -1.21), fe = new THREE.Vector3(-1.72, deckY + 1.66, -1.5);
-  add(tilt, tube([fs.toArray(), fe.toArray()], 0.01), steel, 0, 0, 0);
+  // pavillon français accroché directement au pied arrière bâbord du toit
+  const fpx = posts[0][0], fpz = -posts[0][1];
+  for (const dy of [1.82, 1.58]) add(tilt, new THREE.TorusGeometry(0.024, 0.006, 6, 12), steel, fpx, deckY + dy, fpz);
   const flagGeo = new THREE.PlaneGeometry(0.45, 0.3, 10, 1); flagGeo.translate(0.225, -0.15, 0);
   const flag = new THREE.Mesh(flagGeo, new THREE.MeshStandardMaterial({ map: flagTexture(), roughness: 0.85, side: THREE.DoubleSide }));
-  flag.position.copy(fe); flag.rotation.y = Math.PI; flag.castShadow = true; tilt.add(flag);
+  flag.position.set(fpx - 0.03, deckY + 1.85, fpz); flag.rotation.y = Math.PI; flag.castShadow = true; tilt.add(flag);
   const flagX = Float32Array.from({ length: flagGeo.attributes.position.count }, (_, i) => flagGeo.attributes.position.getX(i));
 
   // échelle de bain inox sur le tableau tribord, dépliée
@@ -251,7 +253,9 @@ export function createSolarCatModel(opts = {}) {
     anchors: { helm: new THREE.Vector3(-1.3, deckY + 1.28, hz), bow: new THREE.Vector3(L / 2 - 0.7, deckY + 1.0, 0), stern: new THREE.Vector3(-L / 2 + 0.5, deckY + 1.3, 0) },
     // rud : angle de barre (rad), trimDeg : trim du moteur (°), thr : gaz −1..1
     animate(rud, trimDeg, thr, dt) {
-      for (const m of motors) { m.steer.rotation.y = -rud; m.trim.rotation.z = -trimDeg * Math.PI / 180; m.prop.rotation.x += thr * 55 * dt; }
+      spin.rotation.z = -rud / (30 * Math.PI / 180) * 4.2;   // ≈ 2/3 de tour de chaque côté ; sens horaire vu du pilote quand on vire à tribord
+      lever.rotation.z = -thr * 0.75;                           // vers l'avant pour les gaz, vers l'arrière pour la marche arrière
+      for (const m of motors) { m.steer.rotation.y = rud; m.trim.rotation.z = -trimDeg * Math.PI / 180; m.prop.rotation.x += thr * 55 * dt; }
       if (dt > 0) {
         ft += dt; const P = flagGeo.attributes.position;
         for (let i = 0; i < P.count; i++) { const x = flagX[i]; P.setZ(i, 0.035 * (x / 0.45) * Math.sin(ft * 9 - x * 14)); }

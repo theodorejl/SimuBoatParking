@@ -35,9 +35,13 @@ function lbTable(list, me, n) {
   if (mi >= n) h += `<tr class="skip"><td colspan="4">…</td></tr>` + row(me, mi);
   return `<table class="lb"><thead><tr><th>#</th><th>Nom</th><th>Temps</th><th>Date</th></tr></thead><tbody>${h}</tbody></table>`;
 }
-const cfg = { mode: 'race', course: 0, tod: 'midi', clouds: 1, wkn: 8, wave: 20, soc: 6, wdir: 200 };
+const cfg = { motor: 50, mode: 'race', course: 0, tod: 'midi', clouds: 1, wkn: 8, wave: 20, soc: 6, wdir: 200 };
 // course : conditions identiques pour tous (les temps se comparent), batterie pleine, rafales tirées d'une graine fixe
-const RACE = { wkn: 8, wave: 20, wdir: 200 }, NAME_KEY = 'seazen.player', LB = createBoard('seazen.race.v1');
+const RACE = { wkn: 8, wave: 20, wdir: 200 }, NAME_KEY = 'seazen.player', BOARDS = {};
+// Moteur (puissance électrique totale des deux hors-bord) : 4 et 20 kW sont les moteurs de la brochure SeaZen, 50 kW l'hypothèse de base du jeu,
+// 1 100 kW = 1 500 ch, la puissance du semi-rigide du mode manœuvre (1 500 ch × 0,7355). Un classement par moteur, pour que les temps se comparent.
+const MOTORS = [{ v: 4, t: '4 kW', d: 'dans la gamme de la brochure (3 à 20 kW) : 5 nœuds' }, { v: 20, t: '20 kW', d: 'le plus gros de la brochure : vitesse de coque, 8 nœuds' }, { v: 50, t: '50 kW', d: 'hypothèse du jeu : déjauge, 20 nœuds' }, { v: 1100, t: '1 100 kW', d: 'comme le semi-rigide (1 500 ch) : environ 75 nœuds, batterie vide en 1 minute' }];
+const LB = { _b: () => BOARDS[cfg.motor] || (BOARDS[cfg.motor] = createBoard(cfg.motor === 50 ? 'seazen.race.v1' : `seazen.race.v1.${cfg.motor}kw`)), list(c) { return this._b().list(c); }, add(c, e) { return this._b().add(c, e); }, clear(c) { return this._b().clear(c); } };
 const MODES = [{ v: 'race', t: 'Course chronométrée', d: 'Les six bouées le plus vite possible ; votre nom au départ, classement des temps' }, { v: 'energy', t: 'Défi énergie', d: 'Les six bouées dans le délai en tirant le moins possible sur la batterie' }];
 const PACE = 6;                                                          // délai = parcours à 6 nd de moyenne
 // Les six bouées forment un hexagone de rayon Rc centré en c, tourné de rot degrés ; la dernière (au départ) est posée sur le plan d'eau de la baie
@@ -96,12 +100,13 @@ function disposeRun() {
 function startRun(name) {
   if (!BAY) { toast('Chargement de la baie de Beaulieu…', '', 'load', 8); loadBay().then(b => { BAY = b; startRun(name); }); return; }
   const race = cfg.mode === 'race', K = race ? { ...cfg, ...RACE, soc: P.battery } : cfg;   // conditions de la partie
+  P.pMax = cfg.motor; calcMarks();
   disposeRun(); ENV = stage.ensureEnv(cfg.tod); stage.resize();
   if (!WORLD) WORLD = buildBayWorld(scene, BAY);
   const world = WORLD, C = COURSES[cfg.course], course = buildCourse(C);
   { const U = ENV.water.material.uniforms; U.uShore.value = world.shore.tex; U.uShoreRect.value.copy(world.shore.rect); }
   const g = { world, course, acc: 0, emitT: 0, hudT: 0, t: 0, done: false, seen: new Set(), shadowK: 1, curveT: 0, curve: null, liveWh: null, humpT: 0, regime: '', bestT: null };
-  g.deadline = course.dist / (PACE * KN);
+  g.deadline = course.dist / (Math.min(PACE, 0.8 * speedFor(P.pMax, 0, 0) / KN) * KN);   // avec le moteur de 4 kW (5 nd maxi), le délai suit une moyenne de 4 nd
   g.mode = race ? 'race' : 'energy'; g.player = name || ''; g.rt = 0; g.rtOn = false; g.splits = []; g.lastGap = null; g.rec = race ? LB.list(cfg.course)[0] || null : null;
   g.wind = createWind({ fromDeg: K.wdir, kn: K.wkn, gustPct: 20, shiftDeg: 6 }, race ? mulberry32(20261216 + cfg.course) : undefined); updateWind(g.wind, 0.01);
   g.ws = waveSet(K.wdir, K.wkn, K.wave); setWaves(ENV.water, g.ws);
@@ -292,8 +297,10 @@ function teach(g, dt) {
   if (s.limp === 2) once(g, 'dead', 'Batterie vide : il ne reste que les panneaux. Cherchez le soleil.', 'bad', 7);
 }
 // repères de manette calculés une fois sur la physique : franchir la bosse, rester déjaugé (au meilleur trim)
-const MIN_PLANE = (() => { let m = Infinity; for (let k = 13; k <= 19; k += 0.25) m = Math.min(m, powerFor(k * KN, bestTrim(k * KN).best)); return leverFor(m + 0.6); })();
-const HUMP_KW = (() => { for (let kw = 15; kw <= P.pMax; kw += 0.5) if (speedFor(kw, 0, 0) / KN > 13) return kw; return P.pMax; })(), HUMP_LEVER = leverFor(HUMP_KW);
+let MIN_PLANE, HUMP_KW, HUMP_LEVER, HUMP_OK;
+function calcMarks() { MIN_PLANE = (() => { let m = Infinity; for (let k = 13; k <= 19; k += 0.25) m = Math.min(m, powerFor(k * KN, bestTrim(k * KN).best)); return Math.min(1, leverFor(m + 0.6)); })();
+  HUMP_OK = P.pMax >= 15 && speedFor(P.pMax, 0, 0) / KN > 13; HUMP_KW = HUMP_OK ? (() => { for (let kw = 15; kw <= P.pMax; kw += 0.5) if (speedFor(kw, 0, 0) / KN > 13) return kw; return P.pMax; })() : P.pMax; HUMP_LEVER = leverFor(HUMP_KW); }
+calcMarks();
 
 // ---------- courbe « coût d'un mille » ----------
 function refreshCurve(g) {
@@ -502,7 +509,7 @@ function updateHelp() {
 <h3>Ce que montre la courbe « coût d'un mille »</h3>
 <p>Énergie nette tirée de la batterie pour parcourir un mille, selon la vitesse, au soleil du moment et avec votre trim. Le point rose est le vôtre, mesuré.</p>
 <p><b>Lent, au soleil</b> (3 à 4 nd) : le moteur prend environ 1 kW, autant que les 1,6 kWp de panneaux à midi. On avance presque gratuitement.</p>
-<p><b>Vitesse de coque, puis bosse</b> (7 à 12 nd) : la coque creuse sa vague et se cabre, la résistance atteint 14 % du poids. C'est la pire zone : il faut ≈ ${Math.round(HUMP_LEVER * 100)} % de manette (${Math.round(HUMP_KW)} kW) pour la passer.</p>
+<p><b>Vitesse de coque, puis bosse</b> (7 à 12 nd) : la coque creuse sa vague et se cabre, la résistance atteint 14 % du poids. C'est la pire zone : ${HUMP_OK ? `il faut ≈ ${Math.round(HUMP_LEVER * 100)} % de manette (${Math.round(HUMP_KW)} kW) pour la passer.` : `avec ce moteur de ${P.pMax} kW, on ne la passe pas : la vitesse plafonne à ${Math.round(speedFor(P.pMax, 0, 0) / KN)} nœuds.`}</p>
 <p><b>Déjaugé</b> (au-delà de 13 nd) : la portance de l'eau sur les fonds soulève les coques, l'assiette retombe vers 3°, la surface mouillée diminue. Une fois déjaugé, ≈ ${Math.round(e * 100)} % de manette suffisent à tenir 14–15 nd. Mille pour mille, c'est moins cher que la bosse, mais près de dix fois plus cher qu'au soleil à 4 nd.</p>
 <p><b>Trim</b> : rentrer le moteur (−) baisse l'étrave et aide à passer la bosse ; déjaugé, le meilleur trim est proche du neutre ; à pleine vitesse, un peu relevé. Trop rentré à grande vitesse, l'étrave laboure.</p>
 <p><b>Nuages</b> : sous l'ombre d'un cumulus noir, les panneaux tombent à 14 % (lumière diffuse) ; sous un voile, à 55 %. L'ombre est décalée par rapport au nuage, à l'opposé du soleil ; la carte en haut à droite la montre.</p>
@@ -526,6 +533,7 @@ function mk(parent, items, key, render) {
 }
 mk('modes', MODES, 'mode', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('tods', TODS.map(k => ({ v: k, t: TOD[k].n, d: `soleil à ${TOD[k].elev}°, ${fr(solarKW(TOD[k].elev), 1)} kW` })), 'tod', o => `<b>${o.t}</b><span>${o.d}</span>`);
+mk('motors', MOTORS, 'motor', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('cloudsOpt', CLOUDS, 'clouds', o => `<b>${o.n}</b><span>${o.d}</span>`);
 function refreshMenu() {
   const race = cfg.mode === 'race';

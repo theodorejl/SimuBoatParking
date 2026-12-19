@@ -95,4 +95,15 @@ ok('page : contrôle d\'occultation exposé (__proj)', /window\.__proj\s*=/.test
 ok('page : hors-bord de 50 kW annoncé comme hypothèse, écart avec la brochure dit', /50 kW/.test(html) && /hypothèse/.test(html) && /6 kW et 7 nœuds/.test(html) && P.pMax === 50);
 const model = readFileSync(new URL('../src/render/solarCat.js', import.meta.url), 'utf8');
 ok('dessin : un seul hors-bord, au centre du tableau', (model.match(/motors\.push\(/g) || []).length === 1 && /steer\.position\.set\([^)]*, 0\)/.test(model) && /le hors-bord central pivote/.test(main));
+// ---- choix du moteur : 4, 20, 50 (base) et 1 100 kW (= 1 500 ch du semi-rigide) ----
+{
+  const keep = P.pMax, v = {};
+  for (const k of [4, 20, 50, 1100]) { P.pMax = k; v[k] = kn(run(1, k > 100 ? 30 : 90)); }  // 1 100 kW : batterie vide en ≈ 70 s, on mesure avant
+  P.pMax = 1100; const big = run(1, 40, calm, 23, { steer: 1 }); P.pMax = keep;
+  ok('moteurs : 4 kW ≈ 5 nd, 20 kW ≈ 8 nd (vitesse de coque), 50 kW déjauge ≈ 20 nd', v[4] > 4.5 && v[4] < 6 && v[20] > 7 && v[20] < 9 && v[50] > 19 && v[50] < 22, JSON.stringify(v));
+  ok('moteurs : 1 100 kW (1 500 ch) beaucoup plus vite que 50 kW, nombres finis même braqué à fond', v[1100] > 60 && Number.isFinite(big.x) && Number.isFinite(big.h) && Math.abs(big.r) < 1.2, `${v[1100].toFixed(1)} nd, r ${big.r.toFixed(2)}`);
+  ok('moteurs : le menu propose 4, 20, 50 et 1 100 kW, un classement par moteur', /v: 4,/.test(main) && /v: 20,/.test(main) && /v: 50,/.test(main) && /v: 1100,/.test(main) && /seazen\.race\.v1\.\$\{cfg\.motor\}kw/.test(main) && /id="motors"/.test(html));
+  const MODEL = readFileSync(new URL('../src/render/solarCat.js', import.meta.url), 'utf8');
+  ok('dessin : plus de mât de feu ni de banc derrière le poste, dossier plat, volant et manette animés', !/mât de feu blanc/.test(MODEL) && !/-2\.05/.test(MODEL) && /const back = add\(tilt, rbox/.test(MODEL) && /spin\.rotation\.z/.test(MODEL) && /lever\.rotation\.z/.test(MODEL) && /m\.steer\.rotation\.y = rud;/.test(MODEL));
+}
 console.log(fail ? `\n${fail} ÉCHEC(S)` : '\nTout est bon'); process.exit(fail ? 1 : 0);

@@ -48,6 +48,7 @@ Source : base `~/.claude/claude-carbon/carbon.db`, table `sessions`, relevée le
 | 21 | 17/12/2026 | Voile : 10e leçon « petit temps », jeu d'exercices vérifié par élève automatique — commit 42, §8.11 | — | — | — | — | non recalculé |
 | 22 | 19/12/2026 | SeaZen : baie réelle de Beaulieu / Saint-Jean-Cap-Ferrat (OpenStreetMap + relief Terrarium), trois typologies de maisons, feux relevés, parcours en eau libre — commit 43, §8.12 | — | — | — | — | non recalculé |
 | 23 | 19/12/2026 | Académie : démonstrations des deux variantes pour 18 exercices (allée en L, allée étroite, vents), vérifiées dans le navigateur ; feux de la baie à éclats relevés — commit 44, §8.13 |
+| 24 | 19/12/2026 | SeaZen : choix du moteur (4 / 20 / 50 / 1 100 kW), étrave inversée, toit reculé, volant et manette animés, retouches du poste et des banquettes — commit 45, §8.14 |
 
 Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1. … » à « 21. … » (plus « 10b »).
 
@@ -1023,3 +1024,9 @@ La demande a trois parties. Cette étape livre la première : la visite du site.
 - Nouvelles dimensions de recherche du pilote (décalage de couloir `xo`, vitesse `vLane`, arrêt `xs`/`yc` dans l'allée en L) ; l'allée en L se fait par pivot dans le coin (un arc de rayon ≈ longueur du bateau heurte le mur). Recherches de 400 essais par variante manquante.
 - Résultat : 35 démonstrations rejouées sans choc ; aucune pour quai-deventant (0/192 dans les deux variantes), allée en L arrière sans propulseur (0/400), rafales/mouillage/homme à la mer (pas de plan). Ne pas les présenter comme couvertes.
 - SeaZen : feux avec leurs éclats relevés (cap Ferrat Fl 3 s, Saint-Jean Fl(4) 12 s, têtes de Beaulieu, Villefranche) ; seuls les feux verts de Beaulieu ont un rythme supposé.
+
+### 8.14 Étape 45 — SeaZen : choix du moteur et retouches du dessin
+
+- **Moteur** au menu : 4 kW (≈ 5 nd), 20 kW (≈ 8 nd, vitesse de coque), 50 kW (base du jeu, ≈ 20 nd) et 1 100 kW = 1 500 ch × 0,7355, la puissance du semi-rigide du mode manœuvre (≈ 75 nd, la batterie de 23 kWh dure une minute à fond, puis le système de gestion la bride). Puissance totale des deux hors-bord ; un classement par moteur ; le délai du défi énergie suit 80 % de la vitesse maxi du moteur (4 nd pour 4 kW). Physique inchangée, sauf la recherche de poussée (borne relevée de 20 kN à 600 kN) et une butée de barre réduite au-delà de 25 nd (à 75 nd, 30° de barre faisaient tourner le bateau à 35°/s). Le 1 100 kW est un bateau de record, pas une donnée constructeur.
+- **Dessin** : étrave inversée aussi sous l'eau (le brion descend en reculant depuis la pointe, plus d'avant-pied bombé) ; toit et montants reculés d'1 m ; mât de feu retiré, pavillon accroché au pied arrière bâbord ; table allongée d'1 m et reculée d'1 m ; sens du hors-bord corrigé (la partie arrière part vers tribord quand on vire à tribord) ; volant qui tourne (≈ 2/3 de tour de chaque côté, sens horaire à tribord) et manette des gaz animée sur la console ; coffre à batteries recouvert du même coussin que le banc avant ; banc derrière le poste de barre retiré ; dossier du pilote plat.
+

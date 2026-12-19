@@ -111,7 +111,7 @@ export function thrustFor(Ps, Va, p = SOLAR_BOAT) {
   if (Ps <= 0) return 0;
   const eb = etaB(Va, p);
   const A = p.nMot * Math.PI * (p.propD / 2) ** 2, need = T => T * (Va + 0.5 * (-Va + Math.sqrt(Va * Va + 2 * T / (RHO * A))));
-  let a = 0, b = 20000; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (need(m) < Ps * eb) a = m; else b = m; } return (a + b) / 2;
+  let a = 0, b = 600000; for (let i = 0; i < 50; i++) { const m = (a + b) / 2; if (need(m) < Ps * eb) a = m; else b = m; } return (a + b) / 2;
 }
 // puissance que les hélices peuvent absorber (limite de couple à basse vitesse)
 // puissance demandée par la manette (kW) et position de manette pour une puissance donnée
@@ -169,7 +169,8 @@ export function stepSolar(s, env, inp, dt, p = SOLAR_BOAT) {
   const arx = wx * cu + wy * su, ary = -wx * su + wy * cu, aw = Math.hypot(arx, ary);
   const Fwx = 0.5 * 1.2 * p.airX * aw * arx, Fwy = 0.5 * 1.2 * p.airY * aw * ary;
   // direction : les hors-bord pivotent (± 30°) ; l'effet vient surtout de la poussée orientée, un peu de la portance des embases
-  const dMax = 30 * D2R; s.rud += clamp(inp.steer * dMax - s.rud, -dt * 0.9, dt * 0.9);
+  const dMax = 30 * D2R * Math.min(1, Math.pow(12.9 / Math.max(12.9, Math.abs(u)), 1.5));   // butée réduite au-delà de 25 nd (un moteur braqué à fond à 75 nd n'est pas réaliste)
+  s.rud += clamp(inp.steer * dMax - s.rud, -dt * 0.9, dt * 0.9);
   const mx = p.m * p.mxk, my = p.m * p.myk, wP = Rr.wP;
   const Ydamp = (2400 + 2600 * Math.abs(u)) * (1 - 0.35 * wP) + 9000 * Math.abs(s.v);
   const xm = 3.4, Ylift = 0.5 * RHO * u * Math.abs(u) * 0.07 * s.rud;     // embases : 2 × 0,035 m² de surface latérale efficace
