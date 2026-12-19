@@ -144,7 +144,7 @@ export function speedFor(kW, trim = 0, from = 0, p = SOLAR_BOAT) {   // intégra
 
 export function createSolarState(x, y, h, soc0 = 6) {
   return { x, y, h, u: 0, v: 0, r: 0, thr: 0, thrCmd: 0, rud: 0, trim: 0, trimCmd: 0, soc: soc0, soc0, socFull: SOLAR_BOAT.battery,
-    pElec: 0, pSolar: 0, pBatt: 0, pShaft: 0, thrust: 0, R: null, speed: 0, dist: 0, tau: 0.4, rise: 0, wP: 0, fh: 0,
+    pElec: 0, pSolar: 0, pBatt: 0, pShaft: 0, thrust: 0, R: null, speed: 0, dist: 0, tau: 0.4, rise: 0, wP: 0, fh: 0, fv: 0, fp: 0, fq: 0, fflap: 0, fL: 0, fvent: 1, slam: 0,
     E: { prop: 0, solar: 0, hotel: 0, batt: 0, spilled: 0 }, limp: 0, t: 0, ax: 0, rollExt: 0 };
 }
 
@@ -182,10 +182,33 @@ export function stepSolar(s, env, inp, dt, p = SOLAR_BOAT) {
   const Ty = -T * Math.sin(s.rud) - Ylift;                                  // effort latéral à l'arrière (vers bâbord quand on vire à tribord)
   // traînée induite par le dérapage : la force latérale de la carène n'est pas gratuite, elle freine le bateau dans les virages serrés
   const Rind = Ydamp * s.v * s.v / Math.max(1.0, Math.hypot(u, s.v)), Rrud = Math.abs(T) * (1 - Math.cos(s.rud)) * 0.6;
-  // foils (option, p.foil) : au-delà de ≈ 16 nd la portance des ailes sous les coques soulève le bateau à 1 m ; la traînée devient celle des ailes
-  // (finesse ≈ 14) et des mâts, bien plus faible que celle des coques planantes. Au ralenti il redescend sur ses coques.
+  // foils (option, p.foil) : modèle dynamique de hauteur de vol. Portance des ailes (CL = 0,15 + 4,4·α, décrochage vers 12°) qui dépend du
+  // carré de la vitesse, de l'incidence (assiette + volet − vitesse verticale/u + orbitale des vagues), de la profondeur des ailes (effet de surface,
+  // ventilation si elles crèvent la surface) et de la charge en virage. L'assiette est instable (centre de gravité derrière le foyer) : un
+  // « pilote de vol » (volet arrière, retard 0,15 s, débattement limité) tient 0,9 m, mais avec des oscillations, des enfoncements en virage serré,
+  // des sorties d'eau et des retours brutaux sur les coques.
+  // incidence de base : réduite avec la vitesse (calage variable des ailes), sinon le vol à 70 nd exigerait une incidence négative impossible
   let Rtot = Rr.total;
-  if (p.foil) { s.fh += (sstep(8.2, 9.5, Math.abs(u)) - s.fh) * Math.min(1, dt / 0.9); Rtot = Rr.total * (1 - s.fh) + (p.m * G0 / 14 + 0.5 * RHO * u * u * 0.012) * s.fh; } else s.fh = 0;
+  if (p.foil) {
+    const uu = Math.abs(u), q = 0.5 * RHO * uu * uu, ratio = Math.max(0.3, uu / 9.3), Wt = p.m * G0, nT = Math.sqrt(1 + Math.pow(uu * s.r / G0, 2)), Wr = Wt * nT;
+    const rc = Math.min(ratio, 2.2), wA = Math.max(0.04, env.waveA || 0), we = 1.6 + 0.25 * uu, wdot = wA * (we * Math.cos(we * s.t) + 0.6 * 0.77 * we * Math.cos(0.77 * we * s.t + 1.3));
+    const depth = 1.3 - s.fh, vent = sstep(0.1, 0.45, depth) * (1 - 0.75 * sstep(1.15, 1.7, nT) * sstep(0.2, 0.7, s.fh)), surf = 0.7 + 0.3 * sstep(0.15, 0.8, depth);
+    const alpha = clamp(Math.min(0.026, (0.34 / (ratio * ratio) - 0.15) / 4.4) + (s.fp + 0.8 * s.fflap) * Math.pow(rc / ratio, 2) - (s.fv - 0.5 * wdot) / Math.max(uu, 4), -0.26, 0.26), aa = Math.abs(alpha);
+    const CL = (0.15 + 4.4 * alpha) * (1 - 0.45 * sstep(0.2, 0.26, aa)), L = q * 1.25 * CL * vent * surf;
+    const eH = 0.9 - s.fh, grounded = s.fh <= 0 && L < Wr;
+    const cmd = uu < 6 ? 0 : clamp((0.2 * eH - 0.1 * s.fv) / (rc * rc) - 0.5 * s.fp - 0.12 * s.fq, -0.14, grounded || s.fh < 0.05 ? 0.05 : 0.14);
+    s.fflap += clamp((cmd - s.fflap) * Math.min(1, dt / 0.15), -0.7 * dt, 0.7 * dt);
+    s.fq += (rc * rc * (2.2 * s.fp + 9 * s.fflap) - 1.4 * s.fq + 0.25 * wdot / Math.max(uu, 4)) * dt; s.fp = clamp(s.fp + s.fq * dt, -0.2, 0.2);
+    if (grounded) { s.fh = 0; s.fv = 0; }
+    else {
+      s.fv += ((L - Wr) / p.m - 0.5 * s.fv) * dt; s.fh += s.fv * dt;
+      if (s.fh < 0) { const hit = -s.fv; if (hit > 0.5) { s.u *= 1 - 0.02 * Math.min(hit, 3); s.fq -= 0.6 * Math.min(hit, 3); s.slam = hit; } s.fh = 0; s.fv = 0; }
+      if (s.fh > 1.4) { s.fh = 1.4; s.fv = Math.min(s.fv, 0); }
+    }
+    const hullFrac = s.fh <= 0 ? Math.max(0, 1 - L / Wr) : Math.max(0, 1 - s.fh / 0.2);
+    Rtot = Rr.total * hullFrac + q * 1.25 * (0.012 + CL * CL / 17.6) + q * 0.012;
+    s.fL = L / Wr; s.fvent = vent;
+  } else { s.fh = 0; s.fv = 0; s.fp = 0; s.fq = 0; s.fflap = 0; }
   const du = (T * Math.cos(s.rud) - Math.sign(u || 1) * (Rtot + Rind) - Math.sign(T || 1) * Rrud + Fwx + p.m * s.v * s.r) / mx;
   const dv = (-Ydamp * s.v + Fwy + Ty - p.m * u * s.r) / my;
   // stabilité de route : la force latérale de la carène s'applique 0,15 m (déplacement) à 0,6 m (planant) derrière le centre de gravité, elle ramène l'étrave dans le sens de la route
@@ -197,7 +220,7 @@ export function stepSolar(s, env, inp, dt, p = SOLAR_BOAT) {
   s.tau += (Rr.tau - s.tau) * Math.min(1, dt / 0.6);
   const squat = -0.10 * sstep(0.3, 0.6, Rr.Fn) * (1 - wP), lift = 0.16 * wP; s.rise += (squat + lift - s.rise) * Math.min(1, dt / 0.6);
   // gîte : un catamaran à ombrière haute se couche vers l'extérieur du virage (accélération centripète u·r), avec un temps de réponse de ≈ 0,5 s
-  s.rollExt += (-clamp(0.42 * u * s.r / G0, -0.22, 0.22) - s.rollExt) * Math.min(1, dt / 0.5);
+  s.rollExt += (-clamp(0.42 * u * s.r / G0, -0.22, 0.22) * (1 - 2 * sstep(0.1, 0.5, s.fh)) - s.rollExt) * Math.min(1, dt / 0.5);   // sur foils, il gîte vers l'intérieur du virage
   // bilan batterie
   s.pSolar = pSol; let pB = pElec + p.hotel - pSol;   // kW > 0 : décharge
   const dE = pB * dt / 3600;

@@ -17,7 +17,7 @@ function gateAt(x, y, tx, ty, w = GATE_W) {
   return { c: { x, y }, dir: { x: dx, y: dy }, p: { x: x + nx * w / 2, y: y + ny * w / 2 }, q: { x: x - nx * w / 2, y: y - ny * w / 2 }, w };
 }
 
-const SEGS = [{ k: 'str', len: 100, step: 50 }, { k: 'sla', len: 390, lam: 260, amp: 35 }, { k: 'str', len: 60, step: 60 }, { k: 'sla', len: 220, lam: 220, amp: 30 }, { k: 'str', len: 80, step: 40 }];
+const SEGS = [{ k: 'str', len: 70, step: 35 }, { k: 'sla', len: 225, lam: 180, amp: 42 }, { k: 'str', len: 35, step: 35 }, { k: 'sla', len: 160, lam: 160, amp: 32 }, { k: 'str', len: 35, step: 35 }, { k: 'sla', len: 180, lam: 240, amp: 50 }, { k: 'str', len: 50, step: 50 }];
 // k : échelle du parcours (1 pour le moteur de base, 3 avec les 1 100 kW qui vont trois fois plus vite)
 export function sinuous(x0 = 300, y0 = -300, k = 1) {
   const SG = SEGS.map(g => ({ ...g, len: g.len * k, step: g.step && g.step * k, lam: g.lam && g.lam * k, amp: g.amp && g.amp * k })), w = GATE_W * (1 + (k - 1) / 2);

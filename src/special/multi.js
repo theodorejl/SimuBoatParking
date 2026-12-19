@@ -120,28 +120,30 @@ export function createMulti(ctx) {
       if (mode === 'magali') pl.magali = createMagali(model.userData);
       players.push(pl);
     }
-    M = { mode, cfg, world, ENV, course, gm, ws, wind, players, t: 0, T: 0, acc: 0, phase: 'count', count: 3.6, done: false, paused: false, cap: cfg.cap, hudT: 0 };
+    M = { mode, cfg, world, ENV, course, gm, ws, wind, players, t: 0, T: 0, acc: 0, phase: 'count', count: 3.6, done: false, paused: false, cap: cfg.cap * (K > 1 ? 1.3 : 1), hudT: 0 };
     active = true; root.hidden = false; layout(); buildHud(); players.forEach(pl => toPad(pl.i, { phase: 'count', mode, nbr, nom: MODES[mode].nom }));
     if (ctx.onStart) ctx.onStart();
   }
   function buildGates(course) {
     const grp = new THREE.Group(), list = [], mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 });
-    const bgeo = new THREE.CylinderGeometry(0.6, 0.95, 2.2, 10), tgeo = new THREE.ConeGeometry(0.6, 2.2, 10), egeo = new THREE.CylinderGeometry(0.9, 0.9, 70, 10, 1, true);
+    const bgeo = new THREE.CylinderGeometry(0.6, 0.95, 2.2, 10), tgeo = new THREE.ConeGeometry(0.6, 2.2, 10), egeo = new THREE.CylinderGeometry(0.8, 1.3, 140, 14, 1, true), cgeo = new THREE.CylinderGeometry(0.1, 0.14, 140, 8, 1, true);
     course.gates.forEach((g, i) => {
       const sides = [[g.p, 0xd9442b], [g.q, 0x2f9d7e]].map(([pt, col]) => {
         const b = new THREE.Group(), body = new THREE.Mesh(bgeo, mat(col)); body.position.y = 0.8; b.add(body);
         const top = new THREE.Mesh(tgeo, mat(0xf2f2ee)); top.position.y = 3; b.add(top);
-        const beam = new THREE.Mesh(egeo, new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, fog: false })); beam.position.y = 35; b.add(beam);
-        b.position.set(pt.x, 0, pt.y); grp.add(b); return { b, body, beam, col };
+        const lm = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending });
+        const beam = new THREE.Mesh(egeo, lm(col === 0xd9442b ? 0xff5a3c : 0x3cff9a, 0.3)); beam.position.y = 70; b.add(beam);   // faisceau lumineux : halo large + cœur fin, rouge à bâbord, vert à tribord
+        const core = new THREE.Mesh(cgeo, lm(0xffffff, 0.9)); core.position.y = 70; b.add(core);
+        b.position.set(pt.x, 0, pt.y); grp.add(b); return { b, body, beam, core, col };
       });
       list.push({ g, sides, i });
     });
-    scene.add(grp); return { grp, list, bgeo, tgeo, egeo };
+    scene.add(grp); return { grp, list, bgeo, tgeo, egeo, cgeo };
   }
   function stop(keepLobby) {
     if (!M) { active = false; return; }
     for (const pl of M.players) { scene.remove(pl.boat); scene.remove(pl.cam); pl.model.traverse(o => { o.geometry && o.geometry.dispose(); }); }
-    scene.remove(M.gm.grp); M.gm.grp.traverse(o => { o.material && o.material.dispose && o.material.dispose(); }); M.gm.bgeo.dispose(); M.gm.tgeo.dispose(); M.gm.egeo.dispose();
+    scene.remove(M.gm.grp); M.gm.grp.traverse(o => { o.material && o.material.dispose && o.material.dispose(); }); M.gm.bgeo.dispose(); M.gm.tgeo.dispose(); M.gm.egeo.dispose(); M.gm.cgeo.dispose();
     M = null; active = false; stage.resize(); root.hidden = true; root.innerHTML = ''; for (const k of Object.keys(kb)) kb[k] = typeof kb[k] === 'boolean' ? false : 0;
   }
   function exit() { const had = !!M; stop(); if (had) ctx.onExit(); }
@@ -178,7 +180,7 @@ export function createMulti(ctx) {
     for (const pl of m.players) {
       const s = pl.s, kn = s.speed / KN, pos = place(pl), k = m.course.gates.length;
       pl.eTop.innerHTML = `<span class="chip">${pl.fin != null ? 'Arrivée' : `${cm ? 'Porte' : 'Bouée'} <b>${Math.min(pl.cnt + 1, k)}</b> / ${k}`}</span><span class="chip big">${pl.fin != null ? fmtT(pl.fin) : fmtT(Math.max(0, m.t))}</span>`;
-      pl.eMid.innerHTML = m.phase === 'count' ? `<div class="cd">${m.count > 0.6 ? Math.ceil(m.count - 0.6) : 'Partez !'}</div>` : pl.fin != null ? `<div class="fin">Arrivée · ${ord(pos)}<small>${fmtT(pl.fin)}</small></div>` : '';
+      pl.eMid.innerHTML = m.phase === 'count' ? `<div class="cd">${m.count > 0.6 ? Math.ceil(m.count - 0.6) : 'Partez !'}</div>` : pl.fin != null ? `<div class="fin">Arrivée · ${ord(pos)}<small>${fmtT(pl.fin)}</small></div>` : pl.miss ? `<div class="miss"><b>${cm ? 'Porte' : 'Bouée'} ${pl.miss.i + 1} ${pl.miss.back ? 'à contresens' : 'manquée'}</b><small>${pl.miss.back ? 'Fais demi-tour et passe-la dans le bon sens' : 'Reviens la passer entre les deux bouées'}</small></div>` : '';
       pl.eBot.innerHTML = `<span class="spd"><b>${Math.round(kn)}</b> nd</span>` + (cm ? `<span class="chip">${ord(pos)} / ${m.players.length}</span>` : `<span class="mood ${pl.vom ? 'bad' : ''}"><em>Magali</em><u><i style="width:${Math.min(100, pl.nau * 100)}%"></i></u><span><b>${pl.vom}</b> vomi${pl.vom > 1 ? 's' : ''}</span></span>`);
       pl.hud.classList.toggle('flash', pl.flashT > 0);
     }
@@ -197,12 +199,14 @@ export function createMulti(ctx) {
     if (pl.cut) { pl.thrSet = 0; pl.cut = false; }
     const steer = fin ? 0 : clamp(inp.st, -1, 1), dThr = fin ? 0 : ((inp.a ? 1 : 0) - (inp.r ? 1 : 0)) * 0.5, wv = windVector(windAt(m.wind, s.x, s.y)), kn = s.speed / KN;
     const px0 = s.x, py0 = s.y;
-    stepSolar(s, { elev: TOD.midi.elev, cloudK: 1, wind: wv }, { steer, dThr, thrSet: fin ? 0 : pl.thrSet, dTrim: 0, trimSet: kn > 3 ? bestTrim(s.u).best : null }, DT, pl.pp); pl.thrSet = null;
+    stepSolar(s, { elev: TOD.midi.elev, cloudK: 1, wind: wv, waveA: m.cfg.wave / 200 }, { steer, dThr, thrSet: fin ? 0 : pl.thrSet, dTrim: 0, trimSet: kn > 3 ? bestTrim(s.u).best : null }, DT, pl.pp); pl.thrSet = null;
     s.soc = P.battery;   // pas de panne de batterie en multijoueur : la partie se joue sur la conduite
     if (grounded(s, px0, py0)) { s.x = px0; s.y = py0; s.u = s.v = s.r = 0; s.speed = 0; }
     if (!run || fin) return;
     const g = m.course.gates[pl.next % tot], d = crossing(px0, py0, s.x, s.y, g);
-    if (d > 0) { pl.next++; pl.cnt++; pl.times.push(m.t); if (pl.cnt >= tot) { pl.fin = m.t; toPad(pl.i, { phase: 'fin', pos: place(pl) }); } }
+    if (d <= 0) { const gc = g.c, dp = (px0 - gc.x) * g.dir.x + (py0 - gc.y) * g.dir.y, dn = (s.x - gc.x) * g.dir.x + (s.y - gc.y) * g.dir.y, lat = Math.abs(-(s.x - gc.x) * g.dir.y + (s.y - gc.y) * g.dir.x);
+      if (d < 0) pl.miss = { i: pl.next % tot, back: true }; else if (dp < 0 && dn >= 0 && lat < g.w * 4) pl.miss = { i: pl.next % tot, back: false }; }   // passé à côté de la porte (ou à contresens) : message jusqu'à ce qu'elle soit franchie
+    if (d > 0) { pl.miss = null; pl.next++; pl.cnt++; pl.times.push(m.t); if (pl.cnt >= tot) { pl.fin = m.t; toPad(pl.i, { phase: 'fin', pos: place(pl) }); } }
   }
   function frame(dt) {
     if (!M) return; const m = M;
@@ -220,7 +224,7 @@ export function createMulti(ctx) {
     for (const pl of m.players) {
       const s = pl.s, wP = s.wP || 0, f = pl.float.update(dt, m.ws, m.T, s.x, s.y, s.h, s.rollExt, 0);
       pl.boat.position.set(s.x, f.z * (1 - 0.5 * wP) * (1 - 0.85 * s.fh) + s.rise + s.fh, s.y); pl.boat.rotation.y = -s.h;
-      pl.tilt.rotation.set(f.r * (1 - 0.5 * wP) * (1 - 0.7 * s.fh), 0, f.p * (1 - 0.5 * wP) * (1 - 0.7 * s.fh) + s.tau * D2R + clamp(s.ax * 0.004, -0.02, 0.03));
+      pl.tilt.rotation.set(f.r * (1 - 0.5 * wP) * (1 - 0.7 * s.fh), 0, f.p * (1 - 0.5 * wP) * (1 - 0.7 * s.fh) + s.tau * D2R + s.fp + clamp(s.ax * 0.004, -0.02, 0.03));
       pl.model.userData.animate(s.rud, s.trim, s.thr, m.paused ? 0 : dt, s.speed);
       if (pl.viewNext) { pl.viewNext = false; pl.view = (pl.view + 1) % (m.mode === 'magali' ? 5 : 4); }
       if (pl.magali) { nausea(pl, f, dt, run); pl.magali.update(dt, pl.vom, pl.nau); }
@@ -274,7 +278,7 @@ export function createMulti(ctx) {
       E.water.position.set(Math.round(cam.position.x), 0, Math.round(cam.position.z));
       E.sky.update(cam.position, V2.set(s.x, 0, s.y), U.uWindT.value, w.kn * KN, m.T);
       m.world.update(m.T, cam.position, m.players.length > 4 ? 900 : 2600);   // à 5 vues et plus, bâtiments et arbres seulement à moins de 900 m
-      for (const g of m.gm.list) { const cur = g.i === pl.next % m.gm.list.length, done = m.mode === 'course' && g.i < pl.next; for (const sd of g.sides) { sd.beam.visible = cur && pl.fin == null; sd.body.material.color.setHex(done ? 0x35c27a : sd.col); } }
+      for (const g of m.gm.list) { const cur = g.i === pl.next % m.gm.list.length, done = m.mode === 'course' && g.i < pl.next; for (const sd of g.sides) { { const dd = (g.i - pl.next + m.gm.list.length * 4) % m.gm.list.length, k = pl.fin != null || done ? 0 : dd === 0 ? 1 : dd === 1 ? 0.5 : dd === 2 ? 0.28 : 0.12, pu = 0.85 + 0.15 * Math.sin(m.T * 5); sd.beam.visible = sd.core.visible = k > 0; sd.beam.material.opacity = 0.4 * k * pu; sd.core.material.opacity = 0.85 * Math.min(1, 1.2 * k) * pu; } sd.body.material.color.setHex(done ? 0x35c27a : sd.col); } }
       renderer.render(scene, cam);
     });
     renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, H);

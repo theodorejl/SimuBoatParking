@@ -315,7 +315,7 @@ Fabrication : `node tools/bay/bake.mjs <données brutes> [sortie]` (données Ope
 
 ## Tests
 
-`npm test` lance 969 vérifications. Elles portent sur :
+`npm test` lance 972 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - baie de SeaZen : fichiers, trait de côte, amers, bâtiments, parcours à plus de 150 m de la côte ;
 - multijoueur SeaZen : salon de 4 manettes (places, reconnexion), portes (franchissement dans le bon sens), parcours en eau libre, +30 % de puissance ;

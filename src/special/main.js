@@ -238,7 +238,7 @@ function frame() {
       updateWind(g.wind, DT); const wv = windVector(windAt(g.wind, s.x, s.y));
       g.clouds.update(DT, s.x, s.y); g.shadowK = g.clouds.shadowK(s.x, s.y);
       const px0 = s.x, py0 = s.y;
-      stepSolar(s, { elev: g.elev, cloudK: g.shadowK, wind: wv }, { steer, dThr, thrSet: g.thrSet, dTrim, trimSet: g.trimSet }, DT); g.thrSet = null; g.trimSet = null;
+      stepSolar(s, { elev: g.elev, cloudK: g.shadowK, wind: wv, waveA: cfg.wave / 200 }, { steer, dThr, thrSet: g.thrSet, dTrim, trimSet: g.trimSet }, DT); g.thrSet = null; g.trimSet = null;
       g.acc -= DT;
       if (grounded(g, s, px0, py0)) { s.x = px0; s.y = py0; s.u = s.v = s.r = 0; s.speed = 0; if (g.t - (g.groundT || -9) > 2.5) { g.groundT = g.t; toast('Contact avec la côte ou la digue : le bateau est arrêté. Reculez (<kbd>↓</kbd>) et changez de cap.', 'bad', 'ground', 3.5); } }
       if (g.mode === 'race') { if (!g.rtOn && Math.abs(s.thrCmd) > 1e-3) { g.rtOn = true; toast('Top chrono !', 'good', 'chrono', 1.6); } if (g.rtOn) g.rt += DT; }
@@ -257,7 +257,7 @@ function frame() {
   // attitude : la coque suit la houle ; déjaugée, elle s'en affranchit en partie, se soulève et prend son assiette de planing
   const wP = s.wP || 0, f = g.float.update(dt, g.ws, T, s.x, s.y, s.h, s.rollExt, 0);
   g.boat.position.set(s.x, f.z * (1 - 0.5 * wP) * (1 - 0.85 * s.fh) + s.rise + s.fh * 1.0, s.y); g.boat.rotation.y = -s.h;
-  g.tilt.rotation.set(f.r * (1 - 0.5 * wP) * (1 - 0.7 * s.fh), 0, f.p * (1 - 0.5 * wP) * (1 - 0.7 * s.fh) + s.tau * D2R + clamp(s.ax * 0.004, -0.02, 0.03));
+  g.tilt.rotation.set(f.r * (1 - 0.5 * wP) * (1 - 0.7 * s.fh), 0, f.p * (1 - 0.5 * wP) * (1 - 0.7 * s.fh) + s.tau * D2R + s.fp + clamp(s.ax * 0.004, -0.02, 0.03));
   g.model.userData.animate(s.rud, s.trim, s.thr, run ? dt * warp : 0, s.speed);
   g.world.update(T, camera.position);
   g.course.meshes.forEach(m => { m.b.position.y = waveHeight(g.ws, m.b.position.x, m.b.position.z, T) * 0.6; m.beam.material.opacity = 0.16 + 0.08 * Math.sin(T * 3); });

@@ -11,7 +11,7 @@ const bay = makeBay({ json, height: new Int16Array(buf('height.bin')), cls: new 
 const G = json.grid, lands = []; for (let j = 0; j < G.ny; j += 3) for (let i = 0; i < G.nx; i += 3) if (bay.fine(i, j) >= 0) lands.push(G.x0 + i * G.c, G.y0 + j * G.c);
 const far = (x, y) => { let b = 1e18; for (let k = 0; k < lands.length; k += 2) { const d = (lands[k] - x) ** 2 + (lands[k + 1] - y) ** 2; if (d < b) b = d; } return Math.sqrt(b); };
 const C = sinuous(), M = loop();
-ok('course : 14 portes ou plus, longueur 0,8 à 1,0 km (2 à 2 min 30)', C.gates.length >= 14 && C.length > 800 && C.length < 1000, `${C.gates.length} portes, ${Math.round(C.length)} m`);
+ok('course : 14 portes ou plus, longueur 0,8 à 1,15 km (2 à 3 min)', C.gates.length >= 14 && C.length > 800 && C.length < 1150, `${C.gates.length} portes, ${Math.round(C.length)} m`);
 ok('course : toutes les portes à plus de 150 m de la terre', C.gates.every(g => far(g.c.x, g.c.y) > 150) && bay.hAt(C.gates[0].c.x, C.gates[0].c.y) < 0, `${Math.round(Math.min(...C.gates.map(g => far(g.c.x, g.c.y))))} m`);
 ok('course : départ et tracé en eau libre', C.starts(4).every(p => far(p.x, p.y) > 150));
 ok('tour de Magali : 6 portes + arrivée, cercle de 130 m (≈ 800 m), à plus de 150 m de la terre', M.gates.length === 7 && Math.abs(M.length - 817) < 5 && M.gates.every(g => far(g.c.x, g.c.y) > 150) && Math.min(...Array.from({ length: 72 }, (_, k) => far(M.centre.x + (M.R + 40) * Math.cos(k * Math.PI / 36), M.centre.y + (M.R + 40) * Math.sin(k * Math.PI / 36)))) > 150);

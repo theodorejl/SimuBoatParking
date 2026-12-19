@@ -248,8 +248,8 @@ export function createSolarCatModel(opts = {}) {
   if (opts.foils) {   // foils : deux mâts et deux ailes sous chaque coque (carbone sombre), qui sortent de l'eau quand le bateau vole
     const carbon = M(0x20262d, 0.35, 0.4);
     for (const sg of [-1, 1]) for (const [fx, ch] of [[1.3, 0.3], [-2.5, 0.4]]) {
-      add(tilt, box(0.07, 1.25, 0.24), carbon, fx, -0.5, sg * zc);                        // mât
-      add(tilt, box(ch, 0.045, 1.5), carbon, fx - 0.02, -1.12, sg * zc);                  // aile
+      add(tilt, box(0.07, 1.75, 0.24), carbon, fx, -0.75, sg * zc);                        // mât
+      add(tilt, box(ch, 0.045, 1.5), carbon, fx - 0.02, -1.62, sg * zc);                  // aile
     }
   }
   g.userData = {
