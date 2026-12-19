@@ -85,10 +85,14 @@ export function resistanceRaw(u, trim = 0, p = SOLAR_BOAT) {
 // table précalculée (vitesse × trim) : la simulation à 120 Hz l'interpole
 const TV = 0.1 * KN, NV = 361, TRIMS = []; for (let t = SOLAR_BOAT.trimMin; t <= SOLAR_BOAT.trimMax; t++) TRIMS.push(t);
 let TAB = null, TAB_P = null;
+// la table ne dépend pas de la puissance : une variante de puissance (withPower) partage la table de la coque d'origine
 function table(p) {
-  if (TAB && TAB_P === p) return TAB;
-  TAB = TRIMS.map(tr => { const rows = []; for (let i = 0; i < NV; i++) rows.push(resistanceRaw(i * TV, tr, p)); return rows; }); TAB_P = p; return TAB;
+  const key = p.hull || p;
+  if (TAB && TAB_P === key) return TAB;
+  TAB = TRIMS.map(tr => { const rows = []; for (let i = 0; i < NV; i++) rows.push(resistanceRaw(i * TV, tr, p)); return rows; }); TAB_P = key; return TAB;
 }
+// même bateau avec une puissance multipliée (moteur plus puissant d'un joueur) ; la coque et sa table de résistance sont inchangées
+export const withPower = (p, mul) => ({ ...p, pMax: p.pMax * mul, hull: p.hull || p });
 const KEYS = ['fric', 'wave', 'press', 'app', 'total', 'tau', 'Sw', 'lam', 'wP', 'Fn', 'Fv'];
 export function resistance(u, trim = 0, p = SOLAR_BOAT) {
   const T = table(p), a = Math.abs(u), x = Math.min(NV - 1.001, a / TV), i = Math.floor(x), f = x - i;

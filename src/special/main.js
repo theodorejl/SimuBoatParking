@@ -19,6 +19,7 @@ import { buildBayWorld } from './bay/bayWorld.js';
 import { createClouds } from './clouds.js';
 import { createStage } from './stage.js';
 import { createBoard, fmtT10, cleanName, LB_MAX } from './leaderboard.js';
+import { createMulti } from './multi.js';
 
 const $ = id => document.getElementById(id), D2R = Math.PI / 180, DT = 1 / 120;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
@@ -220,9 +221,14 @@ function grounded(g, s, px0, py0) {
 
 // ---------- boucle ----------
 const clock = new THREE.Clock();
+// multijoueur : un seul rendu partagé ; en partie multijoueur, la boucle solo s'efface et le clavier va au joueur 1
+const multi = createMulti({ stage, ensureWorld: async () => { if (!BAY) BAY = await loadBay(); if (!WORLD) WORLD = buildBayWorld(scene, BAY); return WORLD; },
+  beginMulti() { disposeRun(); R = null; paused = true; inMenu = true; keys.clear(); $('pmenu').hidden = true; $('hud').hidden = true; $('sresume').hidden = true; $('result').hidden = true; $('pausePop').hidden = true; },
+  onExit() { inMenu = true; paused = true; $('pmenu').hidden = false; refreshMenu(); } });
+window.__multi = () => multi;
 function frame() {
   requestAnimationFrame(frame);
-  const dt = Math.min(clock.getDelta(), 0.1); if (!R || !ENV) return;
+  const dt = Math.min(clock.getDelta(), 0.1); if (multi.active) return multi.frame(dt); if (!R || !ENV) return;
   const run = !paused && !inMenu && !R.done, g = R, s = g.s, warp = WARPS[warpI];
   if (run) {
     T += dt; const wdt = dt * warp; g.t += wdt; g.acc += wdt;
@@ -550,6 +556,7 @@ function refreshMenu() {
 }
 [['skn', 'wkn'], ['swave', 'wave'], ['ssoc', 'soc'], ['sdir', 'wdir']].forEach(([id, k]) => { $(id).oninput = e => { cfg[k] = +e.target.value; refreshMenu(); }; });
 $('sgo').onclick = () => requestStart();
+$('smulti').hidden = !multi.available; $('smulti').onclick = () => { $('pmenu').hidden = true; multi.open(); };
 $('sresume').onclick = () => { if (!R) return; inMenu = false; paused = R.done; $('pmenu').hidden = true; $('hud').hidden = false; };
 refreshMenu();
 frame();

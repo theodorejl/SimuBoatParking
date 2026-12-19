@@ -2,18 +2,33 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#cfe2ef">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Manette SeaZen</title>
-<style>
-  html, body { margin: 0; height: 100%; font: 16px/1.4 system-ui, sans-serif; background: #cfe3f1; color: #17304a; touch-action: none; -webkit-user-select: none; user-select: none; }
-  main { height: 100%; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
-  .card { background: rgba(255,255,255,.7); backdrop-filter: blur(12px); border-radius: 18px; padding: 22px 26px; text-align: center; box-shadow: 0 6px 30px rgba(20,50,90,.15); min-width: 240px; }
-  #slot { width: 72px; height: 72px; border-radius: 50%; margin: 0 auto 12px; background: #9fb3c4; display: grid; place-items: center; font-size: 34px; font-weight: 800; color: #fff; }
-  #etat { font-weight: 700; } #rtt { color: #5a7389; margin-top: 6px; font-variant-numeric: tabular-nums; }
-</style>
 </head>
 <body>
-<main><div class="card"><div id="slot">–</div><div id="etat">Connexion au jeu…</div><div id="rtt"></div></div></main>
+<div id="pad" class="off">
+  <i class="corner"></i>
+  <header>
+    <div class="who"><b id="who">Connexion…</b><span id="link" class="dot" title="Liaison avec le jeu"></span><small id="rtt"></small></div>
+    <nav id="views" aria-label="Vue"></nav>
+    <div class="spd"><b id="kn">0</b> nd</div>
+  </header>
+  <section class="gaz" aria-label="Gaz">
+    <button data-k="a" class="avancer"><svg viewBox="0 0 24 24"><path d="M12 5l7 8h-4.5v6h-5v-6H5z"/></svg><span>Avancer</span></button>
+    <button data-k="cut" class="couper"><span>Couper les gaz</span></button>
+    <button data-k="r" class="reculer"><svg viewBox="0 0 24 24"><path d="M12 19l-7-8h4.5V5h5v6H19z"/></svg><span>Reculer</span></button>
+    <div class="gauge" aria-hidden="true"><i id="thr"></i><u></u></div>
+  </section>
+  <section class="barre" aria-label="Barre">
+    <button data-k="l" class="fleche"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8" /></svg></button>
+    <button data-k="s" class="fleche"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" /></svg></button>
+  </section>
+  <svg id="rocket" viewBox="0 0 24 24" hidden aria-hidden="true"><path d="M12 2c3 2.5 4.5 6 4 11l-2 2h-4l-2-2c-.5-5 1-8.5 4-11z"/><circle cx="12" cy="9" r="1.7" fill="#fff"/><path d="M8 14l-3 3 1 3 3-2zM16 14l3 3-1 3-3-2z"/></svg>
+  <div id="msg" class="glass" hidden></div>
+  <div id="turn" class="glass">Tournez le téléphone à l'horizontale</div>
+</div>
 <script type="module" src="/src/multi/pad.js"></script>
 </body>
 </html>

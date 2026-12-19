@@ -29,7 +29,9 @@ export function createLobby(now = () => Date.now()) {
   }
   const touch = id => { const p = pads.get(id); if (p) p.last = now(); return p; };
   const roster = () => [...pads.entries()].map(([id, p]) => ({ id, slot: p.slot, name: p.name, online: now() - p.last < PAD_ONLINE_MS })).sort((a, b) => a.slot - b.slot);
-  return { join, touch, roster, slotOf };
+  // nouvelle séance : on oublie les manettes qui ne répondent plus (les téléphones encore en ligne gardent leur place)
+  const prune = () => { for (const [k, q] of pads) if (now() - q.last >= PAD_ONLINE_MS) pads.delete(k); };
+  return { join, touch, roster, slotOf, prune };
 }
 
 export function lanControl() {
@@ -42,12 +44,13 @@ export function lanControl() {
       const pushRoster = (force = false) => { const r = lobby.roster(), sig = JSON.stringify(r); if (force || sig !== lastSig) { lastSig = sig; sendGames({ t: 'roster', pads: r }); } };
       server.hot.on('lan', (m, client) => {
         if (!m || typeof m !== 'object') return;
-        if (m.t === 'hello' && m.role === 'game') { games.add(client); client.send('lan', { t: 'roster', pads: lobby.roster() }); return; }
+        if (m.t === 'hello' && m.role === 'game') { games.add(client); lobby.prune(); client.send('lan', { t: 'roster', pads: lobby.roster() }); return; }
         if (m.t === 'hello' && m.role === 'pad' && typeof m.id === 'string' && m.id.length < 64) {
           const p = lobby.join(m.id, String(m.name || '').slice(0, 20));
           if (!p) { client.send('lan', { t: 'full' }); return; }
           padClient.set(m.id, client); client.send('lan', { t: 'assigned', slot: p.slot }); pushRoster(true); return;
         }
+        if (m.t === 'prune' && games.has(client)) { lobby.prune(); pushRoster(true); return; }
         if (m.t === 'ping') { client.send('lan', { t: 'pong', n: m.n, ts: m.ts }); return; }
         if (m.t === 'in' && typeof m.id === 'string') { const p = lobby.touch(m.id); if (!p) return; padClient.set(m.id, client); sendGames({ ...m, id: undefined, slot: p.slot }); return; }
         if (m.t === 'hb' && typeof m.id === 'string') { if (lobby.touch(m.id)) padClient.set(m.id, client); return; }

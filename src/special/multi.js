@@ -1,0 +1,304 @@
+// SeaZen en multijoueur : 1 à 4 bateaux dans la même partie, écran partagé, une manette (téléphone) par joueur.
+// Le Mac garde toute la physique ; les téléphones n'envoient que leurs boutons (voir src/multi/link.js et tools/lan-plugin.mjs).
+// Deux parties : « Course » (une vingtaine de portes, slaloms et lignes droites, ≈ 2 min) et « Ne pas faire vomir Magali »
+// (deux minutes de boucle dans une grosse houle ; celui dont Magali vomit le moins gagne).
+import * as THREE from 'three';
+import qrcode from 'qrcode-generator';
+import { createWind, updateWind, windAt, windVector } from '../physics/wind.js';
+import { waveSet, waveHeight } from '../physics/wave.js';
+import { SOLAR_BOAT as P, createSolarState, stepSolar, withPower, KN, bestTrim } from '../physics/solar.js';
+import { TOD } from '../render/sky.js';
+import { setWaves } from '../render/water.js';
+import { FloatMotion } from '../render/float.js';
+import { createSolarCatModel } from '../render/solarCat.js';
+import { connect, SLOTS } from '../multi/link.js';
+import { sinuous, loop, crossing } from '../multi/courses.js';
+import { createMagali } from './magali.js';
+import { vomitSound, unlockAudio } from './vomitSound.js';
+import './multi.css';
+
+const D2R = Math.PI / 180, DT = 1 / 120, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
+const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+const fr = (x, d = 1) => (Math.round(x * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',');
+const fmtT = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+const mulberry32 = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const MODES = {
+  course: { nom: 'Course', d: 'Une vingtaine de portes à franchir dans l\'ordre : slaloms serrés, lignes droites à fond. Le plus rapide gagne.', wkn: 8, wave: 20, wdir: 200, cap: 240 },
+  magali: { nom: 'Ne pas faire vomir Magali', d: 'Deux minutes de boucle dans une grosse houle, avec Magali à l\'étrave. Celui dont Magali vomit le moins gagne.', wkn: 16, wave: 110, wdir: 200, cap: 120 },
+};
+const BOOST = 1.3, LOCAL = { st: 0, a: false, r: false };
+
+export function createMulti(ctx) {
+  const { stage } = ctx, { renderer, scene, foam } = stage, $ = id => document.getElementById(id);
+  const link = connect('game');
+  let M = null, roster = [], active = false, lobbyOpen = false, nbr = 2, mode = 'course', url = '';
+  const pads = new Map();            // place → dernier état reçu de la manette
+  const kb = { st: 0, a: false, r: false, cut: 0, view: 0 };
+  const root = document.createElement('div'); root.id = 'mroot'; root.hidden = true; document.body.appendChild(root);
+  const lobby = document.createElement('div'); lobby.id = 'mlobby'; lobby.hidden = true; document.body.appendChild(lobby);
+
+  // ---------- messages des manettes ----------
+  if (link) link.on(m => {
+    if (m.t === 'roster') { roster = m.pads || []; if (lobbyOpen) drawLobby(); }
+    else if (m.t === 'in' && m.slot != null) {   // les places du serveur partent de 0
+      const p = pads.get(m.slot) || { cut: m.cut | 0, v: m.v | 0, boost: m.boost | 0 };
+      p.st = m.st | 0; p.a = !!m.a; p.r = !!m.r; p.at = performance.now(); pads.set(m.slot, p);
+      if (M) { const pl = M.players[m.slot]; if (pl) padEvents(pl, p, m); }
+      p.cut = m.cut | 0; p.v = m.v | 0; p.boost = m.boost | 0;
+    }
+  });
+  function padEvents(pl, p, m) {
+    if ((m.cut | 0) !== p.cut) pl.cut = true;
+    if ((m.v | 0) !== p.v) pl.view = clamp(m.v | 0, 0, M.mode === 'magali' ? 4 : 3);
+    if ((m.boost | 0) !== p.boost && !pl.boosted) { pl.boosted = true; pl.pp = withPower(P, BOOST); }   // code secret : +30 % de puissance jusqu'à la fin, sans message
+  }
+  const input = pl => {
+    const p = pads.get(pl.i), fresh = p && performance.now() - p.at < 700;
+    if (fresh) return p;
+    return pl.i === 0 ? { st: kb.st, a: kb.a, r: kb.r } : LOCAL;
+  };
+  const toPad = (slot, o) => link && link.send({ t: 'toPad', slot, ...o });
+
+  // ---------- clavier : joueur 1 (flèches, 1 à 4, Espace) ----------
+  const kd = e => {
+    if (!active || !M) return; const k = e.key.toLowerCase(), c = e.code;
+    if (k === 'arrowleft') kb.st = -1; else if (k === 'arrowright') kb.st = 1; else if (k === 'arrowup') kb.a = true; else if (k === 'arrowdown') kb.r = true;
+    else if (k === ' ') { kb.cut = 1; M.players[0].cut = true; } else if (/^Digit[1-4]$|^Numpad[1-4]$/.test(c)) M.players[0].view = +c.slice(-1) - 1;
+    else if (k === 'v') M.players[0].viewNext = true; else if (k === 'p') M.paused = !M.paused; else if (k === 'escape' || k === 'm') exit();
+    if (/^arrow| /.test(k)) e.preventDefault();
+  };
+  const ku = e => { const k = e.key.toLowerCase(); if (k === 'arrowleft' && kb.st < 0) kb.st = 0; else if (k === 'arrowright' && kb.st > 0) kb.st = 0; else if (k === 'arrowup') kb.a = false; else if (k === 'arrowdown') kb.r = false; };
+  addEventListener('keydown', kd); addEventListener('keyup', ku);
+
+  // ---------- salon : choix du nombre de joueurs et de la partie, QR code, manettes connectées ----------
+  async function openLobby() {
+    if (!link) return; lobbyOpen = true; lobby.hidden = false; link.send({ t: 'prune' }); drawLobby();
+    try { const r = await (await fetch('/__lan')).json(); const ip = (r.ips && r.ips[0]) || location.hostname; url = `http://${ip}:${r.port || location.port}/manette.html`; } catch { url = `${location.origin}/manette.html`; }
+    drawLobby();
+  }
+  function closeLobby() { lobbyOpen = false; lobby.hidden = true; }
+  function drawLobby() {
+    let qr = ''; if (url) { const q = qrcode(0, 'M'); q.addData(url); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
+    const on = n => roster.some(p => p.slot === n - 1 && p.online);
+    lobby.innerHTML = `<div class="card glass"><a class="back" href="#" id="mBack">← Retour au menu</a><h1>Multijoueur</h1>
+      <div class="mcols"><div>
+        <h2>Joueurs</h2><div class="opts four" id="mN">${[1, 2, 3, 4].map(n => `<button class="opt${nbr === n ? ' on' : ''}" data-n="${n}"><b>${n}</b><span>${n === 1 ? 'seul' : 'écran partagé'}</span></button>`).join('')}</div>
+        <h2>Partie</h2><div class="opts" id="mM">${Object.entries(MODES).map(([k, o]) => `<button class="opt${mode === k ? ' on' : ''}" data-m="${k}"><b>${o.nom}</b><span>${o.d}</span></button>`).join('')}</div>
+        <h2>Manettes</h2><ul class="mslots">${SLOTS.slice(0, nbr).map(s => `<li><i style="background:${s.c}"></i><b>Joueur ${s.n} · ${s.nom}</b><span class="${on(s.n) ? 'ok' : ''}">${on(s.n) ? 'manette connectée' : s.n === 1 ? 'clavier (flèches, 1 à 4, Espace) ou manette' : 'en attente de la manette'}</span></li>`).join('')}</ul>
+      </div><div class="mqr"><h2>Sur chaque téléphone</h2><div class="qr">${qr}</div><p class="mini">Téléphone et Mac sur le même Wi-Fi. Scannez le code, ou ouvrez<br><b>${url ? url.replace('http://', '') : '…'}</b></p></div></div>
+      <div class="actions"><button class="btn go" id="mGo">Appareiller à ${nbr} joueur${nbr > 1 ? 's' : ''}</button></div>
+      <p class="mini">Aucune application à installer. Les téléphones se branchent par le Wi-Fi local, rien ne sort de la maison. Chaque joueur garde la couleur de sa manette.</p></div>`;
+    lobby.querySelectorAll('#mN .opt').forEach(b => b.onclick = () => { nbr = +b.dataset.n; drawLobby(); });
+    lobby.querySelectorAll('#mM .opt').forEach(b => b.onclick = () => { mode = b.dataset.m; drawLobby(); });
+    $('mBack').onclick = e => { e.preventDefault(); closeLobby(); ctx.onExit(); };
+    $('mGo').onclick = () => { unlockAudio(); start(); };
+  }
+
+  // ---------- partie ----------
+  const SHARE = { h: 0.6 };
+  async function start() {
+    const world = await ctx.ensureWorld(); closeLobby(); ctx.beginMulti(); stop(true);
+    const cfg = MODES[mode], ENV = stage.ensureEnv('midi'); stage.resize();
+    const U = ENV.water.material.uniforms; U.uShore.value = world.shore.tex; U.uShoreRect.value.copy(world.shore.rect);
+    P.pMax = 50;
+    const course = mode === 'course' ? sinuous() : loop(), ws = waveSet(cfg.wdir, cfg.wkn, cfg.wave); setWaves(ENV.water, ws);
+    const wind = createWind({ fromDeg: cfg.wdir, kn: cfg.wkn, gustPct: 20, shiftDeg: 6 }, mulberry32(20261216)); updateWind(wind, 0.01);
+    const gm = buildGates(course), starts = course.starts(nbr), players = [];
+    for (let i = 0; i < nbr; i++) {
+      const sl = SLOTS[i], model = createSolarCatModel({ bulwark: new THREE.Color(sl.c).getHex() }), boat = new THREE.Group(); boat.add(model); scene.add(boat);
+      const st = starts[i], pl = { i, slot: sl, model, boat, tilt: model.userData.tilt, float: new FloatMotion(P.L, P.B, { Th: 1.6, Tr: 1.8, Tp: 1.7, zeta: 0.45 }), s: createSolarState(st.x, st.y, st.h, P.battery), pp: P,
+        next: 0, cnt: 0, times: [], fin: null, view: 0, chaseYaw: st.h, cam: new THREE.PerspectiveCamera(50, 1, 0.1, 7000), thrSet: null, cut: false, viewNext: false, boosted: false, emitT: 0,
+        vom: 0, nau: 0, q: 0, vz0: 0, azF: 0, rotF: 0, latF: 0, nauSum: 0, cool: 0, gap: 0 };
+      pl.cam.layers.enable(1); scene.add(pl.cam);
+      if (mode === 'magali') pl.magali = createMagali(model.userData);
+      players.push(pl);
+    }
+    M = { mode, cfg, world, ENV, course, gm, ws, wind, players, t: 0, T: 0, acc: 0, phase: 'count', count: 3.6, done: false, paused: false, cap: cfg.cap, hudT: 0 };
+    active = true; root.hidden = false; layout(); buildHud(); players.forEach(pl => toPad(pl.i, { phase: 'count', mode, nbr, nom: MODES[mode].nom }));
+    if (ctx.onStart) ctx.onStart();
+  }
+  function buildGates(course) {
+    const grp = new THREE.Group(), list = [], mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 });
+    const bgeo = new THREE.CylinderGeometry(0.6, 0.95, 2.2, 10), tgeo = new THREE.ConeGeometry(0.6, 2.2, 10), egeo = new THREE.CylinderGeometry(0.9, 0.9, 70, 10, 1, true);
+    course.gates.forEach((g, i) => {
+      const sides = [[g.p, 0xd9442b], [g.q, 0x2f9d7e]].map(([pt, col]) => {
+        const b = new THREE.Group(), body = new THREE.Mesh(bgeo, mat(col)); body.position.y = 0.8; b.add(body);
+        const top = new THREE.Mesh(tgeo, mat(0xf2f2ee)); top.position.y = 3; b.add(top);
+        const beam = new THREE.Mesh(egeo, new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, fog: false })); beam.position.y = 35; b.add(beam);
+        b.position.set(pt.x, 0, pt.y); grp.add(b); return { b, body, beam, col };
+      });
+      list.push({ g, sides, i });
+    });
+    scene.add(grp); return { grp, list, bgeo, tgeo, egeo };
+  }
+  function stop(keepLobby) {
+    if (!M) { active = false; return; }
+    for (const pl of M.players) { scene.remove(pl.boat); scene.remove(pl.cam); pl.model.traverse(o => { o.geometry && o.geometry.dispose(); }); }
+    scene.remove(M.gm.grp); M.gm.grp.traverse(o => { o.material && o.material.dispose && o.material.dispose(); }); M.gm.bgeo.dispose(); M.gm.tgeo.dispose(); M.gm.egeo.dispose();
+    M = null; active = false; root.hidden = true; root.innerHTML = ''; for (const k of Object.keys(kb)) kb[k] = typeof kb[k] === 'boolean' ? false : 0;
+  }
+  function exit() { const had = !!M; stop(); if (had) ctx.onExit(); }
+
+  // ---------- disposition de l'écran ----------
+  function rects(n) {
+    const W = innerWidth, H = innerHeight, g = 4, h2 = (H - g) / 2, w2 = (W - g) / 2;
+    if (n === 1) return [{ x: 0, y: 0, w: W, h: H }];
+    if (n === 2) return [{ x: 0, y: 0, w: w2, h: H }, { x: w2 + g, y: 0, w: w2, h: H }];
+    return [{ x: 0, y: 0, w: w2, h: h2 }, { x: w2 + g, y: 0, w: w2, h: h2 }, { x: 0, y: h2 + g, w: w2, h: h2 }, { x: w2 + g, y: h2 + g, w: w2, h: h2 }];
+  }
+  function layout() { if (!M) return; M.rects = rects(M.players.length); M.players.forEach((pl, i) => { const r = M.rects[i], el = pl.hud; if (el) Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); }); if (M.rank) { const r = M.rects[3]; if (r) Object.assign(M.rank.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); } }
+  addEventListener('resize', layout);
+  function buildHud() {
+    root.innerHTML = ''; const n = M.players.length;
+    for (const pl of M.players) { const el = document.createElement('div'); el.className = 'mv'; el.style.setProperty('--pc', pl.slot.c); el.innerHTML = '<i class="tag"></i><div class="mtop"></div><div class="mmid"></div><div class="mbot"></div>'; root.appendChild(el); pl.hud = el; pl.eTop = el.children[1]; pl.eMid = el.children[2]; pl.eBot = el.children[3]; }
+    M.rank = null; if (n === 3) { const el = document.createElement('div'); el.className = 'mrank glass'; root.appendChild(el); M.rank = el; }
+    M.banner = document.createElement('div'); M.banner.className = 'mbanner'; root.appendChild(M.banner);
+    layout();
+  }
+  const place = pl => M.players.slice().sort((a, b) => order(a, b)).indexOf(pl) + 1;
+  function order(a, b) {   // classement : course = arrivée puis portes puis distance à la prochaine ; Magali = moins de vomis, puis plus de portes
+    if (M.mode === 'course') { if (a.fin != null || b.fin != null) return a.fin == null ? 1 : b.fin == null ? -1 : a.fin - b.fin; if (b.cnt !== a.cnt) return b.cnt - a.cnt; return dNext(a) - dNext(b); }
+    return a.vom - b.vom || b.cnt - a.cnt || a.nauSum - b.nauSum;
+  }
+  const dNext = pl => { const g = M.course.gates[pl.next % M.course.gates.length]; return Math.hypot(g.c.x - pl.s.x, g.c.y - pl.s.y); };
+  const ord = n => n === 1 ? '1er' : n + 'e';
+
+  function drawHud() {
+    const m = M, cm = m.mode === 'course', left = Math.max(0, m.cap - m.t);
+    for (const pl of m.players) {
+      const s = pl.s, kn = s.speed / KN, pos = place(pl), k = m.course.gates.length;
+      pl.eTop.innerHTML = cm ? `<span class="chip">Porte <b>${Math.min(pl.cnt + 1, k)}</b> / ${k}</span><span class="chip big">${pl.fin != null ? fmtT(pl.fin) : fmtT(Math.max(0, m.t))}</span>` : `<span class="chip">Tour <b>${Math.floor(pl.cnt / k) + 1}</b></span><span class="chip big">${Math.floor(left / 60)}:${String(Math.ceil(left % 60) % 60).padStart(2, '0')}</span>`;
+      pl.eMid.innerHTML = m.phase === 'count' ? `<div class="cd">${m.count > 0.6 ? Math.ceil(m.count - 0.6) : 'Partez !'}</div>` : cm && pl.fin != null ? `<div class="fin">Arrivée · ${ord(pos)}<small>${fmtT(pl.fin)}</small></div>` : '';
+      pl.eBot.innerHTML = `<span class="spd"><b>${Math.round(kn)}</b> nd</span>` + (cm ? `<span class="chip">${ord(pos)} / ${m.players.length}</span>` : `<span class="mood ${pl.vom ? 'bad' : ''}"><em>Magali</em><u><i style="width:${Math.min(100, pl.nau * 100)}%"></i></u><span><b>${pl.vom}</b> vomi${pl.vom > 1 ? 's' : ''}</span></span>`);
+      pl.hud.classList.toggle('flash', pl.flashT > 0);
+    }
+    if (m.rank) m.rank.innerHTML = '<h3>Classement</h3>' + m.players.slice().sort(order).map((pl, i) => `<div class="rk"><i style="background:${pl.slot.c}"></i><span>${i + 1}. ${pl.slot.nom}</span><b>${cm ? (pl.fin != null ? fmtT(pl.fin) : pl.cnt + ' / ' + m.course.gates.length) : pl.vom + ' vomi' + (pl.vom > 1 ? 's' : '')}</b></div>`).join('');
+  }
+
+  // ---------- boucle de jeu ----------
+  function grounded(s, px0, py0) {
+    const bay = M.world.bay, c = Math.cos(s.h), sn = Math.sin(s.h), half = P.L / 2;
+    if (Math.hypot(s.x - 500, s.y + 500) > 4200) return Math.hypot(s.x - 500, s.y + 500) > Math.hypot(px0 - 500, py0 + 500);
+    for (const k of [-1, -0.5, 0, 0.5, 1]) { const x = s.x + c * half * k, y = s.y + sn * half * k; if (bay.clearance(x, y) < 1.5 && bay.clearance(x, y) < bay.clearance(px0 + c * half * k, py0 + sn * half * k) + 1e-9) return true; }
+    return false;
+  }
+  function stepPlayer(pl, run) {
+    const s = pl.s, m = M, inp = input(pl), tot = m.course.gates.length, fin = pl.fin != null;
+    if (pl.cut) { pl.thrSet = 0; pl.cut = false; }
+    const steer = fin ? 0 : clamp(inp.st, -1, 1), dThr = fin ? 0 : ((inp.a ? 1 : 0) - (inp.r ? 1 : 0)) * 0.5, wv = windVector(windAt(m.wind, s.x, s.y)), kn = s.speed / KN;
+    const px0 = s.x, py0 = s.y;
+    stepSolar(s, { elev: TOD.midi.elev, cloudK: 1, wind: wv }, { steer, dThr, thrSet: fin ? 0 : pl.thrSet, dTrim: 0, trimSet: kn > 3 ? bestTrim(s.u).best : null }, DT, pl.pp); pl.thrSet = null;
+    s.soc = P.battery;   // pas de panne de batterie en multijoueur : la partie se joue sur la conduite
+    if (grounded(s, px0, py0)) { s.x = px0; s.y = py0; s.u = s.v = s.r = 0; s.speed = 0; }
+    if (!run || fin) return;
+    const g = m.course.gates[pl.next % tot], d = crossing(px0, py0, s.x, s.y, g);
+    if (d > 0) { pl.next++; pl.cnt++; pl.times.push(m.t); if (m.mode === 'course' && pl.cnt >= tot) { pl.fin = m.t; toPad(pl.i, { phase: 'fin', pos: place(pl) }); } }
+  }
+  function frame(dt) {
+    if (!M) return; const m = M;
+    if (!m.paused) {
+      m.T += dt;
+      if (m.phase === 'count') { m.count -= dt; if (m.count <= 0) { m.phase = 'run'; m.t = 0; m.players.forEach(pl => toPad(pl.i, { phase: 'run' })); } }
+      else if (!m.done) m.t += dt;
+      m.acc += dt;
+      while (m.acc >= DT) { updateWind(m.wind, DT); for (const pl of m.players) stepPlayer(pl, m.phase === 'run' && !m.done); m.acc -= DT; }
+      if (m.phase === 'run' && !m.done) {
+        if (m.mode === 'course' && (m.players.every(p => p.fin != null) || m.t >= m.cap)) end();
+        else if (m.mode === 'magali' && m.t >= m.cap) end();
+      }
+    }
+    const run = !m.paused && m.phase === 'run' && !m.done;
+    for (const pl of m.players) {
+      const s = pl.s, wP = s.wP || 0, f = pl.float.update(dt, m.ws, m.T, s.x, s.y, s.h, s.rollExt, 0);
+      pl.boat.position.set(s.x, f.z * (1 - 0.5 * wP) + s.rise, s.y); pl.boat.rotation.y = -s.h;
+      pl.tilt.rotation.set(f.r * (1 - 0.5 * wP), 0, f.p * (1 - 0.5 * wP) + s.tau * D2R + clamp(s.ax * 0.004, -0.02, 0.03));
+      pl.model.userData.animate(s.rud, s.trim, s.thr, m.paused ? 0 : dt, s.speed);
+      if (pl.viewNext) { pl.viewNext = false; pl.view = (pl.view + 1) % (m.mode === 'magali' ? 5 : 4); }
+      if (pl.magali) { nausea(pl, f, dt, run); pl.magali.update(dt, pl.vom, pl.nau); }
+      if (pl.flashT > 0) pl.flashT -= dt;
+      emitFoam(pl, run, dt);
+    }
+    for (const g of m.gm.list) for (const sd of g.sides) sd.b.position.y = waveHeight(m.ws, sd.b.position.x, sd.b.position.z, m.T) * 0.6;
+    foam.update(m.T, m.ENV.light);
+    m.hudT -= dt; if (m.hudT <= 0) { m.hudT = 0.1; drawHud(); }
+    m.padT = (m.padT || 0) - dt; if (m.padT <= 0) { m.padT = 0.2; for (const pl of m.players) toPad(pl.i, { thr: +pl.s.thrCmd.toFixed(2), kn: Math.round(pl.s.speed / KN) }); }
+    render(dt);
+  }
+
+  // ---------- Magali : l'inconfort vient des mouvements du bateau (pilonnement, roulis, tangage, virages) ----------
+  const NAU = { q0: 0.2, gain: 0.5, recov: 0.02 };
+  function nausea(pl, f, dt, run) {
+    const az = (f.vz - pl.vz0) / Math.max(dt, 1e-3); pl.vz0 = f.vz; const a = Math.min(1, dt * 2.5), s = pl.s;
+    pl.azF += (Math.min(25, Math.abs(az)) - pl.azF) * a; pl.rotF += (Math.abs(f.vr) + Math.abs(f.vp) - pl.rotF) * a; pl.latF += (Math.abs(s.r * s.u) - pl.latF) * Math.min(1, dt * 2);
+    pl.q = (0.16 * pl.azF + 0.9 * pl.rotF + 0.07 * pl.latF) * (0.7 + 0.03 * s.speed / KN);   // plus on tape vite sur la houle, plus c'est dur
+    if (!run) { pl.nau = Math.max(0, pl.nau - 0.05 * dt); return; }
+    pl.nau = clamp(pl.nau + (Math.max(0, Math.min(pl.q, 0.65) - NAU.q0) * NAU.gain - NAU.recov) * dt, 0, 1.2); pl.nauSum += pl.q * dt; pl.cool -= dt;
+    const thr = Math.max(0.6, 1 - 0.06 * pl.vom);   // de plus en plus fragile
+    if (pl.nau >= thr && pl.cool <= 0) { pl.vom++; pl.nau = 0.35; pl.cool = Math.max(3.5, 6 - 0.3 * pl.vom);   // au moins quelques secondes entre deux vomissements
+      pl.magali.vomit(pl.vom); pl.flashT = 0.9; vomitSound(clamp((M.rects[pl.i].x + M.rects[pl.i].w / 2) / innerWidth * 2 - 1, -1, 1), pl.vom); toPad(pl.i, { ev: 'vomit', n: pl.vom }); }
+  }
+
+  // ---------- caméras ----------
+  const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), Q1 = new THREE.Quaternion(), E1 = new THREE.Euler(), M4 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
+  function placeCam(pl, dt) {
+    const cam = pl.cam, s = pl.s, ud = pl.model.userData; let fov = 50; pl.tilt.updateWorldMatrix(true, false);
+    const orbit = (ang, el, d) => { const ch = Math.cos(el); V1.set(s.x, 1.5, s.y); cam.position.set(V1.x + Math.cos(ang) * ch * d, V1.y + Math.sin(el) * d, V1.z + Math.sin(ang) * ch * d); cam.lookAt(V1); };
+    pl.chaseYaw += wrap(s.h - pl.chaseYaw) * Math.min(1, dt * 1.6);
+    if (pl.view === 1) { cam.position.copy(ud.anchors.helm).applyMatrix4(pl.tilt.matrixWorld); pl.tilt.getWorldQuaternion(Q1); cam.quaternion.copy(Q1).multiply(new THREE.Quaternion().setFromEuler(E1.set(-0.1, -Math.PI / 2, 0, 'YXZ'))); fov = 72; }
+    else if (pl.view === 2) orbit(s.h + Math.PI / 2, 0.07, 25);
+    else if (pl.view === 3) { cam.position.set(s.x, 75, s.y + 0.01); M4.lookAt(cam.position, V2.set(s.x, 0, s.y), UP); cam.quaternion.setFromRotationMatrix(M4); fov = 55; }
+    else if (pl.view === 4) { cam.position.set(4.9, 2.9, 3.4).applyMatrix4(pl.tilt.matrixWorld); V2.set(2.4, 1.6, 0).applyMatrix4(pl.tilt.matrixWorld); cam.lookAt(V2); fov = 55; }
+    else orbit(pl.chaseYaw + Math.PI + 0.42, 0.2, 23);
+    if (cam.fov !== fov) cam.fov = fov;
+    const wy = waveHeight(M.ws, cam.position.x, cam.position.z, M.T) + 0.3; if (cam.position.y < wy) cam.position.y = wy;
+  }
+
+  // ---------- rendu : une vue par joueur, dans la même scène ----------
+  function render(dt) {
+    const m = M, E = m.ENV, U = E.water.material.uniforms, w = m.wind, th = w.cfg.fromDeg * D2R, H = innerHeight;
+    U.uT.value = m.T; U.uWindT.value.set(-Math.sin(th), Math.cos(th)); U.uAdv.value = w.t * w.cfg.kn * KN * 0.7; U.uGustAmp.value = w.cfg.gustPct / 100; U.uRough.value = 0.3 + Math.min(1.7, w.kn / 13); U.uLight.value = 1; U.uBoatDim.value.set(0.01, 0.01, 0); U.uTwin.value = 0;
+    renderer.setScissorTest(true); renderer.autoClear = true;
+    m.players.forEach((pl, i) => {
+      const r = m.rects[i], cam = pl.cam, s = pl.s; placeCam(pl, dt); cam.aspect = r.w / r.h; cam.updateProjectionMatrix();
+      renderer.setViewport(r.x, H - r.y - r.h, r.w, r.h); renderer.setScissor(r.x, H - r.y - r.h, r.w, r.h);
+      U.uBoat.value.set(s.x, s.y, Math.cos(s.h), Math.sin(s.h));
+      E.water.position.set(Math.round(cam.position.x), 0, Math.round(cam.position.z));
+      E.sky.update(cam.position, V2.set(s.x, 0, s.y), U.uWindT.value, w.kn * KN, m.T);
+      m.world.update(m.T, cam.position);
+      for (const g of m.gm.list) { const cur = g.i === pl.next % m.gm.list.length, done = m.mode === 'course' && g.i < pl.next; for (const sd of g.sides) { sd.beam.visible = cur && pl.fin == null; sd.body.material.color.setHex(done ? 0x35c27a : sd.col); } }
+      renderer.render(scene, cam);
+    });
+    renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, H);
+  }
+
+  // écume : mêmes vagues d'étrave et sillage que le mode solo
+  function emitFoam(pl, run, dt) {
+    const s = pl.s; pl.emitT -= dt; if (!run || pl.emitT > 0 || s.speed < 0.4) return;
+    pl.emitT = 0.06; const T = M.T, c = Math.cos(s.h), sn = Math.sin(s.h), kn = s.speed / KN, Rr = s.R, wP = s.wP || 0, ud = pl.model.userData, zc = ud.zc;
+    const W2 = (xb, zb) => [s.x + c * xb - sn * zb, s.y + sn * xb + c * zb];
+    const hump = Rr ? clamp(Rr.wave / (P.m * 9.81) * 9, 0, 1) : 0, xs = -P.L / 2 + Math.min(P.Lwl, (Rr ? Rr.lam : 8) * P.b * 0.8);
+    for (const sg of [-1, 1]) {
+      const xb = lerp(P.L * 0.42, xs, wP), [bx, by] = W2(xb, sg * (zc + 0.3)), vo = Math.min(kn, 20) * (0.1 + 0.08 * wP);
+      foam.emit(T, bx, by, -sn * sg * vo, c * sg * vo, 0.5 + kn * 0.04, 1.3, 1.4 + kn * 0.1, Math.min(0.5, 0.06 + kn * 0.025));
+      const [tx, ty] = W2(-ud.L / 2 - 0.3, sg * zc); foam.emit(T, tx, ty, c * s.u * 0.05, sn * s.u * 0.05, 0.8 + 0.8 * hump, 1.6, 3.5 + kn * 0.25, Math.min(0.6, 0.12 + kn * 0.018 + 0.25 * hump));
+    }
+    const [mx, my] = W2(-ud.L / 2 - 0.7, 0), th = Math.abs(s.thr || 0); foam.emit(T, mx, my, c * s.u * 0.1, sn * s.u * 0.1, 0.35 + 0.5 * th, 1.4, 2.2 + kn * 0.12, Math.min(0.5, 0.06 + 0.3 * th + kn * 0.01));
+  }
+
+  // ---------- fin de partie ----------
+  function end() {
+    const m = M; m.done = true; const rk = m.players.slice().sort(order), cm = m.mode === 'course';
+    const rows = rk.map((pl, i) => `<tr><td>${i + 1}</td><td><i style="background:${pl.slot.c}"></i>Joueur ${pl.slot.n} · ${pl.slot.nom}</td><td>${cm ? (pl.fin != null ? fmtT(pl.fin) : `${pl.cnt} / ${m.course.gates.length} portes`) : `${pl.vom} vomi${pl.vom > 1 ? 's' : ''}`}</td><td>${cm ? '' : `${pl.cnt} portes`}</td></tr>`).join('');
+    const tie = !cm && rk.length > 1 && rk[0].vom === rk[1].vom;
+    m.banner.innerHTML = `<div class="card glass"><h2>${cm ? 'Arrivée' : 'Magali est descendue'}</h2><p class="lead">${cm ? `Victoire : <b>Joueur ${rk[0].slot.n} · ${rk[0].slot.nom}</b>` : `Magali a le moins souffert avec <b>Joueur ${rk[0].slot.n} · ${rk[0].slot.nom}</b>${tie ? ' (à égalité de vomis, départagé par le nombre de portes)' : ''}`}.</p>
+      <table class="lb"><thead><tr><th>#</th><th>Joueur</th><th>${cm ? 'Temps' : 'Vomis'}</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="actions"><button class="btn go" id="mAgain">Rejouer</button><button class="btn" id="mMenu">Salon</button></div></div>`;
+    m.banner.classList.add('on'); $('mAgain').onclick = () => start(); $('mMenu').onclick = () => { stop(); openLobby(); };
+    m.players.forEach(pl => toPad(pl.i, { phase: 'end', pos: rk.indexOf(pl) + 1 }));
+  }
+
+  return {
+    get available() { return !!link; }, get active() { return active; }, open: openLobby, frame, exit,
+    state: () => M, send: m => link && link.send(m), on: f => link && link.on(f), _pads: pads,
+  };
+}

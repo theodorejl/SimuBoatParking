@@ -11,5 +11,6 @@ ok('sans signe de vie depuis 2,5 s : hors ligne, numéro gardé', L.roster().eve
 L.touch('b'); ok('un message le remet en ligne', L.roster().find(r => r.id === 'b').online && !L.roster().find(r => r.id === 'a').online);
 t += SLOT_KEEP_MS; L.touch('b');
 ok('après 90 s sans nouvelles, la place est libérée pour un nouvel arrivant', L.join('f').slot === 0);
+{ const t0 = t; const L3 = createLobby(() => t); L3.join('x'); L3.join('y'); t += 20000; L3.touch('y'); L3.prune(); ok('nouvelle séance : la manette muette est oubliée, la manette en ligne garde sa place', L3.slotOf('x') === undefined && L3.slotOf('y') === 1 && L3.join('z').slot === 0); }
 ok('constantes', MAX_PLAYERS === 4 && SLOT_KEEP_MS === 90000);
 console.log(fail ? `\n${fail} ÉCHEC(S)` : '\nTout est bon'); process.exit(fail ? 1 : 0);
