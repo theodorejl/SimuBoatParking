@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Manette SeaZen</title>
+<style>
+  html, body { margin: 0; height: 100%; font: 16px/1.4 system-ui, sans-serif; background: #cfe3f1; color: #17304a; touch-action: none; -webkit-user-select: none; user-select: none; }
+  main { height: 100%; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
+  .card { background: rgba(255,255,255,.7); backdrop-filter: blur(12px); border-radius: 18px; padding: 22px 26px; text-align: center; box-shadow: 0 6px 30px rgba(20,50,90,.15); min-width: 240px; }
+  #slot { width: 72px; height: 72px; border-radius: 50%; margin: 0 auto 12px; background: #9fb3c4; display: grid; place-items: center; font-size: 34px; font-weight: 800; color: #fff; }
+  #etat { font-weight: 700; } #rtt { color: #5a7389; margin-top: 6px; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main><div class="card"><div id="slot">–</div><div id="etat">Connexion au jeu…</div><div id="rtt"></div></div></main>
+<script type="module" src="/src/multi/pad.js"></script>
+</body>
+</html>
