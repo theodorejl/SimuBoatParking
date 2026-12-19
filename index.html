@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Simu Parking Bateau</title>
+<title>SBS · Manœuvres de port</title>
+<script>if (!location.hash) location.replace("sbs.html");</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ctext y=%2726%27 font-size=%2726%27%3E⚓%3C/text%3E%3C/svg%3E" />
 <style>
 :root{--ink:#16324a;--sand:#f6ecd8;--coral:#e8573a;--sea:#2b7a8c;--glass:rgba(16,34,52,.72);--tx:#f4f1ea}
@@ -216,7 +217,7 @@ body.onland #menu{visibility:hidden}
   <div id="helpov" class="hidden"><div id="help" class="glass"></div></div>
 </div>
 <div id="landing">
-  <h1>⚓ <b>Simu</b> Voilier</h1>
+  <h1>⚓ <b>SBS</b> · Seazen Boat Simulator</h1>
   <div class="lsub">Des simulateurs réalistes : manœuvrer au port sous moteur, comprendre les réglages d'un voilier de 50 pieds, ou relever le défi de bateaux hors du commun.</div>
   <div class="lcards">
     <button class="lc" id="lgPort" type="button"><svg viewBox="0 0 320 180"><rect width="320" height="180" fill="#2a6f8f"/><rect x="0" y="0" width="320" height="42" fill="#b9b2a4"/><g fill="#eef1f3" stroke="#6d7780"><rect x="20" y="42" width="44" height="82" rx="20"/><rect x="74" y="42" width="44" height="82" rx="20"/><rect x="218" y="42" width="44" height="82" rx="20"/><rect x="272" y="42" width="44" height="82" rx="20"/></g><g fill="#f4f6f8" stroke="#1d3a52" stroke-width="2"><path d="M146 160 L146 92 Q146 74 164 74 Q182 74 182 92 L182 160Z" transform="translate(-4 -10)"/></g><path d="M156 150 Q150 118 150 96" stroke="#ffdd66" stroke-width="3" fill="none" stroke-dasharray="6 5"/><path d="M160 54 L160 74" stroke="#ffdd66" stroke-width="3"/><path d="M0 172 Q80 165 160 172 T320 172" stroke="#9fd8e6" stroke-width="2" fill="none" opacity=".6"/></svg><div class="lt"><h3>Manœuvres de port</h3><p>Créneau, amarrage, vent et vagues, pare-battage, mouillage, homme à la mer. Inertie, effet d'hélice, propulseur d'étrave.</p><span class="lgo">Entrer au port →</span></div></button>
@@ -229,7 +230,7 @@ body.onland #menu{visibility:hidden}
 </div>
 <div id="menu">
   <div id="card" class="glass">
-    <h1>⚓ Simu Parking Bateau <a href="" style="float:right;font-size:13px;font-weight:400;color:#5fd0c4;text-decoration:none">← Accueil</a></h1>
+    <h1>⚓ SBS · Manœuvres de port <a href="sbs.html" style="float:right;font-size:13px;font-weight:400;color:#5fd0c4;text-decoration:none">← Accueil</a></h1>
     <div class="sub">Entraînement à la manœuvre de port sous moteur. Physique réaliste : inertie, effet d'hélice, flux sur le safran, propulseur d'étrave, vent et rafales.</div>
     <h2>Bateau</h2><div class="row" id="boats"></div>
     <h2>Catamaran <span style="text-transform:none;letter-spacing:0;opacity:.8">— deux moteurs, pas de propulseur : <kbd>A</kbd>/<kbd>Q</kbd> moteur bâbord, <kbd>E</kbd>/<kbd>D</kbd> moteur tribord</span></h2><div class="row" id="cats"></div>

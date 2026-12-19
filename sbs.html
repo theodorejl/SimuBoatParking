@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>SBS · Seazen Boat Simulator</title>
+<meta name="description" content="SBS, Seazen Boat Simulator : le catamaran solaire SeaZen dans la baie de Villefranche. Course, défi énergie, multijoueur à 8 avec les téléphones en manettes." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23f0467f%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-size=%2714%27 font-weight=%27900%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Arial%27%3ESBS%3C/text%3E%3C/svg%3E" />
+<style>html{background:#120d26}body{margin:0}</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div id="dip" aria-hidden="true"></div>
+<div id="veil" aria-hidden="true"></div>
+
+<header class="top">
+  <a class="brand" href="#haut" aria-label="SBS, Seazen Boat Simulator"><b>SBS</b><span>Seazen Boat Simulator</span></a>
+  <nav aria-label="Sections">
+    <a href="#modes">Modes de jeu</a><a href="#multi">Multijoueur</a><a href="#autres">Autres simulateurs</a>
+  </nav>
+  <a class="cta small" href="./seazen.html">Jouer</a>
+</header>
+
+<main id="haut">
+  <section class="hero">
+    <div class="titleblock">
+      <p class="kicker">Baie de Villefranche · coucher de soleil</p>
+      <h1><span class="sbs">SBS</span><span class="sub">Seazen Boat Simulator</span></h1>
+      <p class="lead">Le catamaran solaire SeaZen, ses 1 100 kW et ses foils, dans une baie de la Côte d'Azur : une physique de bateau réelle, de la course chronométrée au multijoueur à 8 avec les téléphones en manettes.</p>
+      <div class="cta-row">
+        <a class="cta" href="./seazen.html">Jouer en solo</a>
+        <a class="cta glass" href="./seazen.html#multi">Multijoueur · 1 à 8</a>
+      </div>
+    </div>
+    <div class="strip" aria-label="Aperçu des modes de jeu">
+      <a href="#m-course" style="--i:0"><img src="/src/home/img/course.jpg" alt="" loading="lazy"><b>Course</b></a>
+      <a href="#m-energie" style="--i:1"><img src="/src/home/img/energie.jpg" alt="" loading="lazy"><b>Défi énergie</b></a>
+      <a href="#m-multi" style="--i:2"><img src="/src/home/img/multi.jpg" alt="" loading="lazy"><b>Multijoueur</b></a>
+      <a href="#m-vomi" style="--i:3"><img src="/src/home/img/vomitomag.jpg" alt="" loading="lazy"><b>Vomitomag</b></a>
+      <a href="#autres" style="--i:4"><img src="/src/home/img/port.jpg" alt="" loading="lazy"><b>Manœuvres</b></a>
+      <a href="#autres" style="--i:5"><img src="/src/home/img/speciaux.jpg" alt="" loading="lazy"><b>Bateaux spéciaux</b></a>
+    </div>
+    <a class="scroll" href="#modes" aria-label="Voir les modes de jeu"><i></i></a>
+  </section>
+
+  <section id="modes" class="sec">
+    <h2>Les modes de jeu SeaZen</h2>
+    <p class="sec-lead">Un seul bateau, quatre façons de le piloter. Chaque partie se règle avec le moteur (4, 20, 50 ou 1 100 kW), l'heure de la journée, la météo et, en option, les foils.</p>
+    <div class="modes">
+      <article id="m-course" class="mode">
+        <img src="/src/home/img/course.jpg" alt="Course chronométrée : le catamaran SeaZen vire autour d'une bouée" loading="lazy">
+        <div><h3>Course chronométrée</h3><p>Six bouées autour d'un hexagone, le plus vite possible. Votre nom au départ, un classement par parcours : Beaulieu, grand tour ou rade de Villefranche.</p><a class="link" href="./seazen.html">Prendre le départ</a></div>
+      </article>
+      <article id="m-energie" class="mode">
+        <img src="/src/home/img/energie.jpg" alt="Défi énergie : tableau de bord de la batterie et des panneaux solaires" loading="lazy">
+        <div><h3>Défi énergie</h3><p>Les six bouées dans le délai, en tirant le moins possible sur la batterie. Vitesse de coque, bosse, planing : chaque nœud se paie en kilowattheures.</p><a class="link" href="./seazen.html">Relever le défi</a></div>
+      </article>
+      <article id="m-multi" class="mode">
+        <img src="/src/home/img/multi.jpg" alt="Course multijoueur en écran partagé" loading="lazy">
+        <div><h3>Course multijoueur</h3><p>Jusqu'à 8 pilotes en écran partagé, chacun avec son téléphone pour manette. Dix-sept portes en slalom, des faisceaux lumineux pour suivre la route et une minicarte par joueur.</p><a class="link" href="./seazen.html#multi">Ouvrir le salon</a></div>
+      </article>
+      <article id="m-vomi" class="mode">
+        <img src="/src/home/img/vomitomag.jpg" alt="Vomitomag : Magali assise à l'étrave" loading="lazy">
+        <div><h3>Vomitomag</h3><p>Un tour dans une grosse houle avec Magali à l'étrave. Celui dont elle vomit le moins gagne. Roulis, tangage et virages la rendent malade : conduisez en douceur.</p><a class="link" href="./seazen.html#multi">Embarquer Magali</a></div>
+      </article>
+    </div>
+    <ul class="chips" aria-label="Options">
+      <li>Moteurs 4 · 20 · 50 · 1 100 kW</li><li>Foils en option</li><li>Matin, midi, soir, coucher de soleil, nuit</li><li>Vent, rafales, houle réglables</li><li>Beaulieu · Saint-Jean-Cap-Ferrat · Villefranche</li>
+    </ul>
+  </section>
+
+  <section id="multi" class="sec split">
+    <div>
+      <h2>Le téléphone devient la manette</h2>
+      <p class="sec-lead">Lancez le jeu sur le Mac, scannez le QR code avec chaque téléphone sur le même Wi-Fi : gaz, barre, vues et codes secrets sous les doigts. Rien à installer, rien ne sort de la maison.</p>
+      <ul class="facts"><li><b>8</b><span>joueurs en écran partagé, un liseret de couleur chacun</span></li><li><b>6</b><span>vues : poursuite, barre, travers, dessus, Magali, face</span></li><li><b>5 Hz</b><span>direction et distance de la prochaine porte sur la manette</span></li></ul>
+    </div>
+    <div class="phone" aria-hidden="true"><div class="pad"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="a1"></i><i class="a2"></i><em></em></div></div>
+  </section>
+
+  <section id="autres" class="sec">
+    <h2>Aussi dans SBS</h2>
+    <p class="sec-lead">Les autres simulateurs du même moteur physique.</p>
+    <div class="others">
+      <a class="mini" href="./index.html#port"><img src="/src/home/img/port.jpg" alt="" loading="lazy"><b>Manœuvres de port</b><span>Entrer dans une place, accoster, mouiller, homme à la mer, avec vent, vagues et trafic.</span></a>
+      <a class="mini" href="./index.html#acad"><img src="/src/home/img/academie.jpg" alt="" loading="lazy"><b>Académie</b><span>Vingt-deux exercices, avec démonstration commentée.</span></a>
+      <a class="mini" href="./voile.html"><img src="/src/home/img/voile.jpg" alt="" loading="lazy"><b>Réglage des voiles</b><span>Un croiseur de 50 pieds, chaque réglage a sa touche.</span></a>
+      <a class="mini" href="./speciaux.html"><img src="/src/home/img/speciaux.jpg" alt="" loading="lazy"><b>Bateaux spéciaux</b><span>Kiteboat SP80, trimaran volant Ultim, IMOCA à foils.</span></a>
+    </div>
+  </section>
+</main>
+<footer>SBS · Seazen Boat Simulator — clavier AZERTY, souris, plein écran conseillé. <a href="./pochette.html">Pochette du jeu</a></footer>
+<script type="module" src="/src/home/main.js"></script>
+</body>
+</html>

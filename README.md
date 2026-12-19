@@ -1,11 +1,21 @@
-# Simu Parking Bateau
+# SBS · Seazen Boat Simulator
+
+(anciennement « Simu Parking Bateau ». Le dépôt GitHub garde son nom.)
 
 Entraînement aux manœuvres de port sous moteur (5 voiliers, 5 catamarans, un semi-rigide et un yacht de 30 m), dans le navigateur, avec une zone de navigation au large du port.
 La physique de manœuvre est réaliste. Le monde autour est vivant et réagit, dans l'esprit de bruno-simon.com.
 
-## Accueil
+## Accueil SBS (`sbs.html`)
 
-L'accueil propose quatre cartes : **Manœuvres de port** (ce simulateur), **Réglage des voiles** (`voile.html`), **Catamaran solaire SeaZen** (`seazen.html`, voir plus bas) et **Bateaux spéciaux** (`speciaux.html`). Le mode voile : océan sans fin, panneau « Réglages » au clavier (touches 1 à 9 et 0, ↑ ↓ par crans, plage verte de bon réglage calculée par la physique, winches attribués d'office), écoulement de l'air, gîte, virement/empannage, spi, leçons guidées et mode libre dans le port. Code du mode voile : `src/physics/sails.js`, `src/physics/sailsim.js`, `src/sail/`, `src/render/sailRig.js`. Détails et hypothèses : `JOURNAL.md`.
+C'est la page d'entrée (`index.html` sans ancre y renvoie). Fond animé 3D : un semi-rigide file au coucher du soleil dans la baie (même décor, même eau, même ciel que le jeu), filmé par sept plans de caméra qui s'enchaînent (drone, contre-jour, rasant, orbite, proue basse, grand plan, sillage). Dessous : aperçu des quatre modes SeaZen (course chronométrée, défi énergie, multijoueur, Vomitomag), du multijoueur à téléphones-manettes, et des autres simulateurs (manœuvres de port, académie, voile, bateaux spéciaux). Les liens `index.html#port`, `index.html#acad` et `seazen.html#multi` ouvrent directement le port, l'académie et le salon multijoueur. Code : `src/home/`. Sans WebGL, la page reste lisible (fond dégradé). Les aperçus sont des captures du jeu dans `src/home/img/`.
+
+## Jaquette (`pochette.html`)
+
+Jaquette de boîtier A4 paysage (297 × 210 mm) : arrière à gauche (138 mm, aperçus des quatre modes SeaZen), tranche au milieu (21 mm, titre vertical), avant à droite (138 mm, le SeaZen sur foils au coucher du soleil). Imprimer en taille réelle, sans marges, fond graphique activé ; `docs/pochette-sbs.pdf` est une version déjà exportée. Le visuel avant est un rendu du jeu (`tools/still/still.html`, paramètres d'URL : angle, cap, foils, vitesse). Style inspiré des affiches de jeux de grande production, sans logo ni marque tiers.
+
+## Accueil historique
+
+L'accueil des simulateurs de manœuvres propose quatre cartes : **Manœuvres de port** (ce simulateur), **Réglage des voiles** (`voile.html`), **Catamaran solaire SeaZen** (`seazen.html`, voir plus bas) et **Bateaux spéciaux** (`speciaux.html`). Le mode voile : océan sans fin, panneau « Réglages » au clavier (touches 1 à 9 et 0, ↑ ↓ par crans, plage verte de bon réglage calculée par la physique, winches attribués d'office), écoulement de l'air, gîte, virement/empannage, spi, leçons guidées et mode libre dans le port. Code du mode voile : `src/physics/sails.js`, `src/physics/sailsim.js`, `src/sail/`, `src/render/sailRig.js`. Détails et hypothèses : `JOURNAL.md`.
 
 ## Catamaran solaire SeaZen (`seazen.html`)
 
@@ -315,7 +325,7 @@ Fabrication : `node tools/bay/bake.mjs <données brutes> [sortie]` (données Ope
 
 ## Tests
 
-`npm test` lance 974 vérifications. Elles portent sur :
+`npm test` lance 1008 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - baie de SeaZen : fichiers, trait de côte, amers, bâtiments, parcours à plus de 150 m de la côte ;
 - multijoueur SeaZen : salon de 4 manettes (places, reconnexion), portes (franchissement dans le bon sens), parcours en eau libre, +30 % de puissance ;

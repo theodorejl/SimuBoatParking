@@ -558,6 +558,7 @@ function refreshMenu() {
 [['skn', 'wkn'], ['swave', 'wave'], ['ssoc', 'soc'], ['sdir', 'wdir']].forEach(([id, k]) => { $(id).oninput = e => { cfg[k] = +e.target.value; refreshMenu(); }; });
 $('sgo').onclick = () => requestStart();
 $('smulti').hidden = !multi.available; $('smulti').onclick = () => { $('pmenu').hidden = true; multi.open(); };
+if (location.hash === '#multi' && multi.available) setTimeout(() => $('smulti').click(), 300);   // lien « Multijoueur » de l'accueil
 $('sresume').onclick = () => { if (!R) return; inMenu = false; paused = R.done; $('pmenu').hidden = true; $('hud').hidden = false; };
 refreshMenu();
 frame();

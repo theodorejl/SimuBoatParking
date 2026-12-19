@@ -1,5 +1,5 @@
 #!/bin/bash
-# Arrête Simu Parking Bateau.
+# Arrête SBS (Seazen Boat Simulator).
 cd "$(dirname "$0")" || exit 1
 if [ -f .server.pid ]; then
   PID=$(cat .server.pid)

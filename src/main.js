@@ -881,8 +881,7 @@ function lessonDone(r) {
 }
 function stopLesson() { cfg.lesson = null; cfg.noBow = false; cfg.demoChoice = null; ACAD.hideHud(); paused = true; $('hud').classList.add('hidden'); newGame(true); }
 function leaveAcademy() {
-  stopLesson(); cfg.boat = Math.max(0, BOATS.findIndex(b => b.id === 'c50')); newGame(true);
-  $('landing').classList.remove('hidden'); document.body.classList.add('onland');
+  stopLesson(); location.href = 'sbs.html';   // retour à l'accueil SBS
 }
 { const L = $('landing'), dflt = 2;
   $('lgAcad').onclick = () => { L.classList.add('hidden'); document.body.classList.add('onland'); ACAD.show(); };
@@ -890,6 +889,7 @@ function leaveAcademy() {
   $('lgSail').onclick = () => { location.href = 'voile.html'; };
   $('lgSea').onclick = () => { location.href = 'seazen.html'; };
   $('lgSpec').onclick = () => { location.href = 'speciaux.html'; };
+  if (location.hash === "#acad") { L.classList.add("hidden"); document.body.classList.add("onland"); ACAD.show(); }
   if (location.hash === "#port") { cfg.boat = dflt; L.classList.add("hidden"); document.body.classList.remove("onland"); newGame(true); refreshMenu(); } }
 frame();
 fillThumbs();
