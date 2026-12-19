@@ -108,7 +108,7 @@ export function createMulti(ctx) {
     const cfg = MODES[mode], ENV = stage.ensureEnv('midi'); stage.resize();
     const U = ENV.water.material.uniforms; U.uShore.value = world.shore.tex; U.uShoreRect.value.copy(world.shore.rect);
     P.pMax = motor; P.foil = foils; ENV.sky.sun.castShadow = nbr < 3;   // à 3 et 4 vues, pas d'ombres portées : sinon moins de 30 images/s
-    const K = motor >= 500 ? 3 : 1, course = mode === 'course' ? sinuous(300, -300, K) : loop(900, -300, 130 * K), ws = waveSet(cfg.wdir, cfg.wkn, cfg.wave); setWaves(ENV.water, ws);
+    const K = motor >= 500 && mode === 'course' ? 3 : 1, course = mode === 'course' ? sinuous(300, -300, K) : loop(900, -300, 130), ws = waveSet(cfg.wdir, cfg.wkn, cfg.wave); setWaves(ENV.water, ws);
     const wind = createWind({ fromDeg: cfg.wdir, kn: cfg.wkn, gustPct: 20, shiftDeg: 6 }, mulberry32(20261216)); updateWind(wind, 0.01);
     const gm = buildGates(course), starts = course.starts(nbr), players = [];
     for (let i = 0; i < nbr; i++) {
