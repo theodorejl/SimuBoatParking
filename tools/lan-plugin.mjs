@@ -7,9 +7,11 @@ import os from 'node:os';
 export const MAX_PLAYERS = 4, SLOT_KEEP_MS = 90000, PAD_ONLINE_MS = 2500;
 
 export function lanAddresses() {
+  // le Wi-Fi (en0) d'abord, comme dans « Lancer multijoueur.command » ; ponts de partage de connexion et VPN ensuite
   const out = [];
-  for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push(a.address);
-  return out;
+  for (const [name, list] of Object.entries(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push({ name, address: a.address });
+  const rank = n => (n === 'en0' ? 0 : /^en\d+$/.test(n) ? 1 : 2);
+  return out.sort((x, y) => rank(x.name) - rank(y.name)).map(o => o.address);
 }
 
 // logique pure du salon (testée sans serveur) : attribution et conservation des numéros, état en ligne / hors ligne

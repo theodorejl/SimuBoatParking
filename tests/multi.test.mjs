@@ -11,13 +11,13 @@ const bay = makeBay({ json, height: new Int16Array(buf('height.bin')), cls: new 
 const G = json.grid, lands = []; for (let j = 0; j < G.ny; j += 3) for (let i = 0; i < G.nx; i += 3) if (bay.fine(i, j) >= 0) lands.push(G.x0 + i * G.c, G.y0 + j * G.c);
 const far = (x, y) => { let b = 1e18; for (let k = 0; k < lands.length; k += 2) { const d = (lands[k] - x) ** 2 + (lands[k + 1] - y) ** 2; if (d < b) b = d; } return Math.sqrt(b); };
 const C = sinuous(), M = loop();
-ok('course : 20 portes ou plus, longueur 1,2 à 1,7 km (≈ 2 min)', C.gates.length >= 20 && C.length > 1200 && C.length < 1700, `${C.gates.length} portes, ${Math.round(C.length)} m`);
+ok('course : 14 portes ou plus, longueur 0,8 à 1,0 km (2 à 2 min 30)', C.gates.length >= 14 && C.length > 800 && C.length < 1000, `${C.gates.length} portes, ${Math.round(C.length)} m`);
 ok('course : toutes les portes à plus de 150 m de la terre', C.gates.every(g => far(g.c.x, g.c.y) > 150) && bay.hAt(C.gates[0].c.x, C.gates[0].c.y) < 0, `${Math.round(Math.min(...C.gates.map(g => far(g.c.x, g.c.y))))} m`);
 ok('course : départ et tracé en eau libre', C.starts(4).every(p => far(p.x, p.y) > 150));
-ok('boucle Magali : 8 portes, cercle de 260 m, à plus de 150 m de la terre', M.gates.length === 8 && M.gates.every(g => far(g.c.x, g.c.y) > 150) && Math.min(...Array.from({ length: 72 }, (_, k) => far(M.centre.x + (M.R + 40) * Math.cos(k * Math.PI / 36), M.centre.y + (M.R + 40) * Math.sin(k * Math.PI / 36)))) > 150);
+ok('tour de Magali : 6 portes + arrivée, cercle de 130 m (≈ 800 m), à plus de 150 m de la terre', M.gates.length === 7 && Math.abs(M.length - 817) < 5 && M.gates.every(g => far(g.c.x, g.c.y) > 150) && Math.min(...Array.from({ length: 72 }, (_, k) => far(M.centre.x + (M.R + 40) * Math.cos(k * Math.PI / 36), M.centre.y + (M.R + 40) * Math.sin(k * Math.PI / 36)))) > 150);
 const g0 = C.gates[0];
 ok('franchissement dans le bon sens = +1, à contresens = −1, à côté = 0', crossing(g0.c.x - 5, g0.c.y, g0.c.x + 5, g0.c.y, g0) === 1 && crossing(g0.c.x + 5, g0.c.y, g0.c.x - 5, g0.c.y, g0) === -1 && crossing(g0.c.x - 5, g0.c.y + 40, g0.c.x + 5, g0.c.y + 40, g0) === 0);
-ok('porte large de 28 m : on passe à 13 m du centre, pas à 15 m', crossing(g0.c.x - 5, g0.c.y + 13, g0.c.x + 5, g0.c.y + 13, g0) === 1 && crossing(g0.c.x - 5, g0.c.y + 15, g0.c.x + 5, g0.c.y + 15, g0) === 0);
+ok('porte large de 36 m : on passe à 17 m du centre, pas à 19 m', crossing(g0.c.x - 5, g0.c.y + 17, g0.c.x + 5, g0.c.y + 17, g0) === 1 && crossing(g0.c.x - 5, g0.c.y + 19, g0.c.x + 5, g0.c.y + 19, g0) === 0);
 ok('chaque porte suit la précédente de moins de 130 m (aucun saut)', C.gates.every((g, i) => i === 0 || Math.hypot(g.c.x - C.gates[i - 1].c.x, g.c.y - C.gates[i - 1].c.y) < 130));
 ok('4 places de départ distinctes, derrière la première porte', (() => { const s = C.starts(4); return s.length === 4 && new Set(s.map(p => p.y)).size === 4 && s.every(p => p.x < g0.c.x); })());
 // code secret : +30 % de puissance → vitesse maxi plus haute (la table de résistance est partagée avec la coque d'origine)

@@ -24,14 +24,14 @@ const fmtT = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}
 const mulberry32 = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const MODES = {
   course: { nom: 'Course', d: 'Une vingtaine de portes à franchir dans l\'ordre : slaloms serrés, lignes droites à fond. Le plus rapide gagne.', wkn: 8, wave: 20, wdir: 200, cap: 240 },
-  magali: { nom: 'Ne pas faire vomir Magali', d: 'Deux minutes de boucle dans une grosse houle, avec Magali à l\'étrave. Celui dont Magali vomit le moins gagne.', wkn: 16, wave: 110, wdir: 200, cap: 120 },
+  magali: { nom: 'Ne pas faire vomir Magali', d: 'Un petit tour de 800 m (≈ 2 min) dans une grosse houle, avec Magali à l\'étrave. Celui dont Magali vomit le moins gagne ; à égalité, le plus rapide.', wkn: 16, wave: 110, wdir: 200, cap: 240 },
 };
 const BOOST = 1.3, LOCAL = { st: 0, a: false, r: false };
 
 export function createMulti(ctx) {
   const { stage } = ctx, { renderer, scene, foam } = stage, $ = id => document.getElementById(id);
   const link = connect('game');
-  let M = null, roster = [], active = false, lobbyOpen = false, nbr = 2, mode = 'course', url = '';
+  let M = null, roster = [], active = false, lobbyOpen = false, nbr = 2, mode = 'course', url = '', alts = [];
   const pads = new Map();            // place → dernier état reçu de la manette
   const kb = { st: 0, a: false, r: false, cut: 0, view: 0 };
   const root = document.createElement('div'); root.id = 'mroot'; root.hidden = true; document.body.appendChild(root);
@@ -52,9 +52,12 @@ export function createMulti(ctx) {
     if ((m.v | 0) !== p.v) pl.view = clamp(m.v | 0, 0, M.mode === 'magali' ? 4 : 3);
     if ((m.boost | 0) !== p.boost && !pl.boosted) { pl.boosted = true; pl.pp = withPower(P, BOOST); }   // code secret : +30 % de puissance jusqu'à la fin, sans message
   }
+  // une manette qui tient un bouton parle 10 fois par seconde, une manette au repos une fois par seconde :
+  // boutons relâchés après 0,7 s de silence, gaz coupés (une seule fois) après 2,5 s ; elle les retrouve en revenant
   const input = pl => {
-    const p = pads.get(pl.i), fresh = p && performance.now() - p.at < 700;
-    if (fresh) return p;
+    const p = pads.get(pl.i), age = p ? performance.now() - p.at : 1e9;
+    if (age < 2500) { pl.stale = false; return age < 700 ? p : LOCAL; }
+    if (p && !pl.stale) { pl.stale = true; pl.cut = true; }
     return pl.i === 0 ? { st: kb.st, a: kb.a, r: kb.r } : LOCAL;
   };
   const toPad = (slot, o) => link && link.send({ t: 'toPad', slot, ...o });
@@ -73,7 +76,7 @@ export function createMulti(ctx) {
   // ---------- salon : choix du nombre de joueurs et de la partie, QR code, manettes connectées ----------
   async function openLobby() {
     if (!link) return; lobbyOpen = true; lobby.hidden = false; link.send({ t: 'prune' }); drawLobby();
-    try { const r = await (await fetch('/__lan')).json(); const ip = (r.ips && r.ips[0]) || location.hostname; url = `http://${ip}:${r.port || location.port}/manette.html`; } catch { url = `${location.origin}/manette.html`; }
+    try { const r = await (await fetch('/__lan')).json(); const ip = (r.ips && r.ips[0]) || location.hostname; alts = (r.ips || []).slice(1); url = `http://${ip}:${r.port || location.port}/manette.html`; } catch { url = `${location.origin}/manette.html`; }
     drawLobby();
   }
   function closeLobby() { lobbyOpen = false; lobby.hidden = true; }
@@ -85,7 +88,7 @@ export function createMulti(ctx) {
         <h2>Joueurs</h2><div class="opts four" id="mN">${[1, 2, 3, 4].map(n => `<button class="opt${nbr === n ? ' on' : ''}" data-n="${n}"><b>${n}</b><span>${n === 1 ? 'seul' : 'écran partagé'}</span></button>`).join('')}</div>
         <h2>Partie</h2><div class="opts" id="mM">${Object.entries(MODES).map(([k, o]) => `<button class="opt${mode === k ? ' on' : ''}" data-m="${k}"><b>${o.nom}</b><span>${o.d}</span></button>`).join('')}</div>
         <h2>Manettes</h2><ul class="mslots">${SLOTS.slice(0, nbr).map(s => `<li><i style="background:${s.c}"></i><b>Joueur ${s.n} · ${s.nom}</b><span class="${on(s.n) ? 'ok' : ''}">${on(s.n) ? 'manette connectée' : s.n === 1 ? 'clavier (flèches, 1 à 4, Espace) ou manette' : 'en attente de la manette'}</span></li>`).join('')}</ul>
-      </div><div class="mqr"><h2>Sur chaque téléphone</h2><div class="qr">${qr}</div><p class="mini">Téléphone et Mac sur le même Wi-Fi. Scannez le code, ou ouvrez<br><b>${url ? url.replace('http://', '') : '…'}</b></p></div></div>
+      </div><div class="mqr"><h2>Sur chaque téléphone</h2><div class="qr">${qr}</div><p class="mini">Téléphone et Mac sur le même Wi-Fi. Scannez le code, ou ouvrez<br><b>${url ? url.replace('http://', '') : '…'}</b>${alts.length ? `<br>Si la page ne s'ouvre pas, essayez ${alts.map(a => a + ':' + (url.split(':')[2] || '').split('/')[0]).join(' ou ')}.` : ''}</p></div></div>
       <div class="actions"><button class="btn go" id="mGo">Appareiller à ${nbr} joueur${nbr > 1 ? 's' : ''}</button></div>
       <p class="mini">Aucune application à installer. Les téléphones se branchent par le Wi-Fi local, rien ne sort de la maison. Chaque joueur garde la couleur de sa manette.</p></div>`;
     lobby.querySelectorAll('#mN .opt').forEach(b => b.onclick = () => { nbr = +b.dataset.n; drawLobby(); });
@@ -100,7 +103,7 @@ export function createMulti(ctx) {
     const world = await ctx.ensureWorld(); closeLobby(); ctx.beginMulti(); stop(true);
     const cfg = MODES[mode], ENV = stage.ensureEnv('midi'); stage.resize();
     const U = ENV.water.material.uniforms; U.uShore.value = world.shore.tex; U.uShoreRect.value.copy(world.shore.rect);
-    P.pMax = 50;
+    P.pMax = 50; ENV.sky.sun.castShadow = nbr < 3;   // à 3 et 4 vues, pas d'ombres portées : sinon moins de 30 images/s
     const course = mode === 'course' ? sinuous() : loop(), ws = waveSet(cfg.wdir, cfg.wkn, cfg.wave); setWaves(ENV.water, ws);
     const wind = createWind({ fromDeg: cfg.wdir, kn: cfg.wkn, gustPct: 20, shiftDeg: 6 }, mulberry32(20261216)); updateWind(wind, 0.01);
     const gm = buildGates(course), starts = course.starts(nbr), players = [];
@@ -156,23 +159,26 @@ export function createMulti(ctx) {
     layout();
   }
   const place = pl => M.players.slice().sort((a, b) => order(a, b)).indexOf(pl) + 1;
-  function order(a, b) {   // classement : course = arrivée puis portes puis distance à la prochaine ; Magali = moins de vomis, puis plus de portes
-    if (M.mode === 'course') { if (a.fin != null || b.fin != null) return a.fin == null ? 1 : b.fin == null ? -1 : a.fin - b.fin; if (b.cnt !== a.cnt) return b.cnt - a.cnt; return dNext(a) - dNext(b); }
-    return a.vom - b.vom || b.cnt - a.cnt || a.nauSum - b.nauSum;
+  function order(a, b) {   // classement : arrivée d'abord ; course = temps ; Magali = moins de vomis puis temps ; les autres, par portes franchies
+    const fa = a.fin != null, fb = b.fin != null;
+    if (M.mode === 'course') { if (fa || fb) return !fa ? 1 : !fb ? -1 : a.fin - b.fin; if (b.cnt !== a.cnt) return b.cnt - a.cnt; return dNext(a) - dNext(b); }
+    if (fa !== fb) return fa ? -1 : 1;
+    if (fa) return a.vom - b.vom || a.fin - b.fin;
+    return b.cnt - a.cnt || a.vom - b.vom || dNext(a) - dNext(b);
   }
   const dNext = pl => { const g = M.course.gates[pl.next % M.course.gates.length]; return Math.hypot(g.c.x - pl.s.x, g.c.y - pl.s.y); };
   const ord = n => n === 1 ? '1er' : n + 'e';
 
   function drawHud() {
-    const m = M, cm = m.mode === 'course', left = Math.max(0, m.cap - m.t);
+    const m = M, cm = m.mode === 'course';
     for (const pl of m.players) {
       const s = pl.s, kn = s.speed / KN, pos = place(pl), k = m.course.gates.length;
-      pl.eTop.innerHTML = cm ? `<span class="chip">Porte <b>${Math.min(pl.cnt + 1, k)}</b> / ${k}</span><span class="chip big">${pl.fin != null ? fmtT(pl.fin) : fmtT(Math.max(0, m.t))}</span>` : `<span class="chip">Tour <b>${Math.floor(pl.cnt / k) + 1}</b></span><span class="chip big">${Math.floor(left / 60)}:${String(Math.ceil(left % 60) % 60).padStart(2, '0')}</span>`;
-      pl.eMid.innerHTML = m.phase === 'count' ? `<div class="cd">${m.count > 0.6 ? Math.ceil(m.count - 0.6) : 'Partez !'}</div>` : cm && pl.fin != null ? `<div class="fin">Arrivée · ${ord(pos)}<small>${fmtT(pl.fin)}</small></div>` : '';
+      pl.eTop.innerHTML = `<span class="chip">${pl.fin != null ? 'Arrivée' : `${cm ? 'Porte' : 'Bouée'} <b>${Math.min(pl.cnt + 1, k)}</b> / ${k}`}</span><span class="chip big">${pl.fin != null ? fmtT(pl.fin) : fmtT(Math.max(0, m.t))}</span>`;
+      pl.eMid.innerHTML = m.phase === 'count' ? `<div class="cd">${m.count > 0.6 ? Math.ceil(m.count - 0.6) : 'Partez !'}</div>` : pl.fin != null ? `<div class="fin">Arrivée · ${ord(pos)}<small>${fmtT(pl.fin)}</small></div>` : '';
       pl.eBot.innerHTML = `<span class="spd"><b>${Math.round(kn)}</b> nd</span>` + (cm ? `<span class="chip">${ord(pos)} / ${m.players.length}</span>` : `<span class="mood ${pl.vom ? 'bad' : ''}"><em>Magali</em><u><i style="width:${Math.min(100, pl.nau * 100)}%"></i></u><span><b>${pl.vom}</b> vomi${pl.vom > 1 ? 's' : ''}</span></span>`);
       pl.hud.classList.toggle('flash', pl.flashT > 0);
     }
-    if (m.rank) m.rank.innerHTML = '<h3>Classement</h3>' + m.players.slice().sort(order).map((pl, i) => `<div class="rk"><i style="background:${pl.slot.c}"></i><span>${i + 1}. ${pl.slot.nom}</span><b>${cm ? (pl.fin != null ? fmtT(pl.fin) : pl.cnt + ' / ' + m.course.gates.length) : pl.vom + ' vomi' + (pl.vom > 1 ? 's' : '')}</b></div>`).join('');
+    if (m.rank) m.rank.innerHTML = '<h3>Classement</h3>' + m.players.slice().sort(order).map((pl, i) => `<div class="rk"><i style="background:${pl.slot.c}"></i><span>${i + 1}. ${pl.slot.nom}</span><b>${cm ? (pl.fin != null ? fmtT(pl.fin) : pl.cnt + ' / ' + m.course.gates.length) : (pl.fin == null ? pl.cnt + ' / ' + m.course.gates.length + ' · ' : '') + pl.vom + ' vomi' + (pl.vom > 1 ? 's' : '')}</b></div>`).join('');
   }
 
   // ---------- boucle de jeu ----------
@@ -192,7 +198,7 @@ export function createMulti(ctx) {
     if (grounded(s, px0, py0)) { s.x = px0; s.y = py0; s.u = s.v = s.r = 0; s.speed = 0; }
     if (!run || fin) return;
     const g = m.course.gates[pl.next % tot], d = crossing(px0, py0, s.x, s.y, g);
-    if (d > 0) { pl.next++; pl.cnt++; pl.times.push(m.t); if (m.mode === 'course' && pl.cnt >= tot) { pl.fin = m.t; toPad(pl.i, { phase: 'fin', pos: place(pl) }); } }
+    if (d > 0) { pl.next++; pl.cnt++; pl.times.push(m.t); if (pl.cnt >= tot) { pl.fin = m.t; toPad(pl.i, { phase: 'fin', pos: place(pl) }); } }
   }
   function frame(dt) {
     if (!M) return; const m = M;
@@ -203,8 +209,7 @@ export function createMulti(ctx) {
       m.acc += dt;
       while (m.acc >= DT) { updateWind(m.wind, DT); for (const pl of m.players) stepPlayer(pl, m.phase === 'run' && !m.done); m.acc -= DT; }
       if (m.phase === 'run' && !m.done) {
-        if (m.mode === 'course' && (m.players.every(p => p.fin != null) || m.t >= m.cap)) end();
-        else if (m.mode === 'magali' && m.t >= m.cap) end();
+        if (m.players.every(p => p.fin != null) || m.t >= m.cap) end();
       }
     }
     const run = !m.paused && m.phase === 'run' && !m.done;
@@ -226,15 +231,15 @@ export function createMulti(ctx) {
   }
 
   // ---------- Magali : l'inconfort vient des mouvements du bateau (pilonnement, roulis, tangage, virages) ----------
-  const NAU = { q0: 0.2, gain: 0.5, recov: 0.02 };
+  const NAU = { q0: 0.28, gain: 0.2, recov: 0.02 };
   function nausea(pl, f, dt, run) {
     const az = (f.vz - pl.vz0) / Math.max(dt, 1e-3); pl.vz0 = f.vz; const a = Math.min(1, dt * 2.5), s = pl.s;
     pl.azF += (Math.min(25, Math.abs(az)) - pl.azF) * a; pl.rotF += (Math.abs(f.vr) + Math.abs(f.vp) - pl.rotF) * a; pl.latF += (Math.abs(s.r * s.u) - pl.latF) * Math.min(1, dt * 2);
     pl.q = (0.16 * pl.azF + 0.9 * pl.rotF + 0.07 * pl.latF) * (0.7 + 0.03 * s.speed / KN);   // plus on tape vite sur la houle, plus c'est dur
-    if (!run) { pl.nau = Math.max(0, pl.nau - 0.05 * dt); return; }
+    if (!run || pl.fin != null) { pl.nau = Math.max(0, pl.nau - 0.05 * dt); return; }
     pl.nau = clamp(pl.nau + (Math.max(0, Math.min(pl.q, 0.65) - NAU.q0) * NAU.gain - NAU.recov) * dt, 0, 1.2); pl.nauSum += pl.q * dt; pl.cool -= dt;
     const thr = Math.max(0.6, 1 - 0.06 * pl.vom);   // de plus en plus fragile
-    if (pl.nau >= thr && pl.cool <= 0) { pl.vom++; pl.nau = 0.35; pl.cool = Math.max(3.5, 6 - 0.3 * pl.vom);   // au moins quelques secondes entre deux vomissements
+    if (pl.nau >= thr && pl.cool <= 0) { pl.vom++; pl.nau = 0.35; pl.cool = Math.max(4, 7 - 0.3 * pl.vom);   // au moins quelques secondes entre deux vomissements
       pl.magali.vomit(pl.vom); pl.flashT = 0.9; vomitSound(clamp((M.rects[pl.i].x + M.rects[pl.i].w / 2) / innerWidth * 2 - 1, -1, 1), pl.vom); toPad(pl.i, { ev: 'vomit', n: pl.vom }); }
   }
 
@@ -288,10 +293,10 @@ export function createMulti(ctx) {
   // ---------- fin de partie ----------
   function end() {
     const m = M; m.done = true; const rk = m.players.slice().sort(order), cm = m.mode === 'course';
-    const rows = rk.map((pl, i) => `<tr><td>${i + 1}</td><td><i style="background:${pl.slot.c}"></i>Joueur ${pl.slot.n} · ${pl.slot.nom}</td><td>${cm ? (pl.fin != null ? fmtT(pl.fin) : `${pl.cnt} / ${m.course.gates.length} portes`) : `${pl.vom} vomi${pl.vom > 1 ? 's' : ''}`}</td><td>${cm ? '' : `${pl.cnt} portes`}</td></tr>`).join('');
-    const tie = !cm && rk.length > 1 && rk[0].vom === rk[1].vom;
-    m.banner.innerHTML = `<div class="card glass"><h2>${cm ? 'Arrivée' : 'Magali est descendue'}</h2><p class="lead">${cm ? `Victoire : <b>Joueur ${rk[0].slot.n} · ${rk[0].slot.nom}</b>` : `Magali a le moins souffert avec <b>Joueur ${rk[0].slot.n} · ${rk[0].slot.nom}</b>${tie ? ' (à égalité de vomis, départagé par le nombre de portes)' : ''}`}.</p>
-      <table class="lb"><thead><tr><th>#</th><th>Joueur</th><th>${cm ? 'Temps' : 'Vomis'}</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+    const rows = rk.map((pl, i) => `<tr><td>${i + 1}</td><td><i style="background:${pl.slot.c}"></i>Joueur ${pl.slot.n} · ${pl.slot.nom}</td><td>${cm ? (pl.fin != null ? fmtT(pl.fin) : `${pl.cnt} / ${m.course.gates.length} portes`) : `${pl.vom} vomi${pl.vom > 1 ? 's' : ''}`}</td><td>${!cm ? (pl.fin != null ? fmtT(pl.fin) : `${pl.cnt} / ${m.course.gates.length} portes`) : ''}</td></tr>`).join('');
+    const tie = !cm && rk.length > 1 && rk[0].fin != null && rk[1].fin != null && rk[0].vom === rk[1].vom;
+    m.banner.innerHTML = `<div class="card glass"><h2>${cm ? 'Arrivée' : 'Magali est descendue'}</h2><p class="lead">${cm ? `Victoire : <b>Joueur ${rk[0].slot.n} · ${rk[0].slot.nom}</b>` : `Magali a le moins souffert avec <b>Joueur ${rk[0].slot.n} · ${rk[0].slot.nom}</b>${rk[0].fin == null ? ' (personne n\'a fini le tour)' : ''}${tie ? ' (à égalité de vomis, départagé par le temps)' : ''}`}.</p>
+      <table class="lb"><thead><tr><th>#</th><th>Joueur</th><th>${cm ? 'Temps' : 'Vomis'}</th><th>${cm ? '' : 'Temps'}</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="actions"><button class="btn go" id="mAgain">Rejouer</button><button class="btn" id="mMenu">Salon</button></div></div>`;
     m.banner.classList.add('on'); $('mAgain').onclick = () => start(); $('mMenu').onclick = () => { stop(); openLobby(); };
     m.players.forEach(pl => toPad(pl.i, { phase: 'end', pos: rk.indexOf(pl) + 1 }));
