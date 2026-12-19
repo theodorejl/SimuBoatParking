@@ -7,7 +7,7 @@ import os from 'node:os';
 export const MAX_PLAYERS = 8, SLOT_KEEP_MS = 90000, PAD_ONLINE_MS = 2500;
 
 export function lanAddresses() {
-  // le Wi-Fi (en0) d'abord, comme dans « Lancer multijoueur.command » ; ponts de partage de connexion et VPN ensuite
+  // le Wi-Fi (en0) d'abord, comme dans « Lancer.command » ; ponts de partage de connexion et VPN ensuite
   const out = [];
   for (const [name, list] of Object.entries(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push({ name, address: a.address });
   const rank = n => (n === 'en0' ? 0 : /^en\d+$/.test(n) ? 1 : 2);
