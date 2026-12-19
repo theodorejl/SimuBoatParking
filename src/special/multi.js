@@ -104,7 +104,8 @@ export function createMulti(ctx) {
   // ---------- partie ----------
   const SHARE = { h: 0.6 };
   async function start() {
-    const world = await ctx.ensureWorld(); closeLobby(); ctx.beginMulti(); stop(true);
+    { const go = $('mGo'); if (go) { go.disabled = true; go.textContent = 'Préparation…'; } }   // le salon reste affiché jusqu'à la première image du jeu : plus de flash de menu ou de HUD sans décor
+    const world = await ctx.ensureWorld(); ctx.beginMulti(); stop(true);
     const cfg = MODES[mode], ENV = stage.ensureEnv('midi'); stage.resize();
     const U = ENV.water.material.uniforms; U.uShore.value = world.shore.tex; U.uShoreRect.value.copy(world.shore.rect);
     P.pMax = motor; P.foil = foils; ENV.sky.sun.castShadow = nbr < 3;   // à 3 et 4 vues, pas d'ombres portées : sinon moins de 30 images/s
@@ -121,7 +122,7 @@ export function createMulti(ctx) {
       players.push(pl);
     }
     M = { mode, cfg, world, ENV, course, gm, ws, wind, players, t: 0, T: 0, acc: 0, phase: 'count', count: 3.6, done: false, paused: false, cap: cfg.cap * (K > 1 ? 1.3 : 1), hudT: 0 };
-    active = true; root.hidden = false; layout(); buildHud(); players.forEach(pl => toPad(pl.i, { phase: 'count', mode, nbr, nom: MODES[mode].nom }));
+    active = true; root.hidden = true; M.first = true; layout(); buildHud(); players.forEach(pl => toPad(pl.i, { phase: 'count', mode, nbr, nom: MODES[mode].nom }));
     if (ctx.onStart) ctx.onStart();
   }
   function buildGates(course) {
@@ -288,6 +289,7 @@ export function createMulti(ctx) {
     m.hudT -= dt; if (m.hudT <= 0) { m.hudT = 0.1; drawHud(); }
     m.padT = (m.padT || 0) - dt; if (m.padT <= 0) { m.padT = 0.2; for (const pl of m.players) toPad(pl.i, { thr: +pl.s.thrCmd.toFixed(2), kn: Math.round(pl.s.speed / KN), nav: navOf(pl) }); }
     render(dt);
+    if (m.first) { m.first = false; m.count = 3.6; root.hidden = false; closeLobby(); }   // première image rendue (shaders compilés) : on peut montrer l'écran de jeu
   }
 
   // ---------- Magali : l'inconfort vient des mouvements du bateau (pilonnement, roulis, tangage, virages) ----------
