@@ -102,7 +102,7 @@ ok('dessin : un seul hors-bord, au centre du tableau', (model.match(/motors\.pus
   P.pMax = 1100; const big = run(1, 40, calm, 23, { steer: 1 }); P.pMax = keep;
   ok('moteurs : 4 kW ≈ 5 nd, 20 kW ≈ 8 nd (vitesse de coque), 50 kW déjauge ≈ 20 nd', v[4] > 4.5 && v[4] < 6 && v[20] > 7 && v[20] < 9 && v[50] > 19 && v[50] < 22, JSON.stringify(v));
   ok('moteurs : 1 100 kW (1 500 ch) beaucoup plus vite que 50 kW, nombres finis même braqué à fond', v[1100] > 60 && Number.isFinite(big.x) && Number.isFinite(big.h) && Math.abs(big.r) < 1.2, `${v[1100].toFixed(1)} nd, r ${big.r.toFixed(2)}`);
-  ok('moteurs : le menu propose 4, 20, 50 et 1 100 kW, un classement par moteur', /v: 4,/.test(main) && /v: 20,/.test(main) && /v: 50,/.test(main) && /v: 1100,/.test(main) && /seazen\.race\.v1\.\$\{cfg\.motor\}kw/.test(main) && /id="motors"/.test(html));
+  ok('moteurs : le menu propose 4, 20, 50 et 1 100 kW, un classement par moteur', /v: 4,/.test(main) && /v: 20,/.test(main) && /v: 50,/.test(main) && /v: 1100,/.test(main) && /seazen\.race\.v2\.\$\{cfg\.motor\}kw/.test(main) && /id="motors"/.test(html));
   const MODEL = readFileSync(new URL('../src/render/solarCat.js', import.meta.url), 'utf8');
   ok('dessin : plus de mât de feu ni de banc derrière le poste, dossier plat, volant et manette animés', !/mât de feu blanc/.test(MODEL) && !/-2\.05/.test(MODEL) && /const back = add\(tilt, rbox/.test(MODEL) && /spin\.rotation\.z/.test(MODEL) && /lever\.rotation\.z/.test(MODEL) && /m\.steer\.rotation\.y = rud;/.test(MODEL));
 }
@@ -120,6 +120,6 @@ ok('dessin : un seul hors-bord, au centre du tableau', (model.match(/motors\.pus
   const mainSrc = readFileSync(new URL('../src/special/main.js', import.meta.url), 'utf8'), mod = readFileSync(new URL('../src/render/solarCat.js', import.meta.url), 'utf8');
   ok('touches : chiffres lus par la position de la touche (& é " \' sur AZERTY), Espace coupe le moteur', /Digit\|Numpad/.test(mainSrc) && /k === 'x' \|\| k === ' '\) R\.thrSet = 0/.test(mainSrc) && !/k === 'p' \|\| k === ' '/.test(mainSrc));
   ok('drapeau : amplitude et fréquence dépendent de la vitesse, pas de trappe, étrave à pointe basse', /speed \/ 12/.test(mod) && /animate\(rud, trimDeg, thr, dt, speed/.test(mod) && !/trappe du pont/.test(mod) && /yTip = -0\.14/.test(mod));
-  ok('parcours de la rade de Villefranche et limite de plan d\'eau jusqu\'à Nice', /Rade de Villefranche/.test(mainSrc) && /> 4200/.test(mainSrc));
+  ok('parcours de la rade de Villefranche, limite de plan d\'eau de 4,2 km conservée', /Rade de Villefranche/.test(mainSrc) && /> 4200/.test(mainSrc));
 }
 console.log(fail ? `\n${fail} ÉCHEC(S)` : '\nTout est bon'); process.exit(fail ? 1 : 0);
