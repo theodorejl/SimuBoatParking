@@ -1,18 +1,41 @@
-import { line, followLeg, spinLeg, stopLeg } from './pilot.js';
-// Entrée par l'étrave par demi-tour sur place : on s'arrête en face de la place, on pivote, on entre tout droit.
+import { line, arc, joinPaths, followLeg, spinLeg, stopLeg } from './pilot.js';
+// Allée en L (D) : le coude est trop serré pour être pris en roulant (rayon de giration du voilier ≈ sa longueur) : on remonte l'allée jusqu'au
+// milieu du coude, on pivote sur place de 90° à droite, on longe le bras jusqu'en face de la place, puis on fait comme dans une allée droite.
+// Renvoie les étapes qui précèdent le pivot final.
+function legsL(ctx, opt) {
+  const { berth: b, fairway: f } = ctx, yA = (f.arm.y0 + f.arm.y1) / 2 + (opt.yc ?? 0), xs = b.cx + (opt.xs ?? 0), vLane = opt.vLane ?? 1.3;
+  const north = line({ x: f.xc, y: b.cy + 80 }, { x: f.xc, y: yA - 3 }), east = line({ x: f.xc, y: yA }, { x: xs + 3, y: yA }, 0.5);
+  const remN = s => s.y - yA, remE = s => xs - s.x;
+  return [
+    followLeg({ id: 'lane', title: 'Remonter l’allée', text: 'On remonte l’allée au milieu, lentement : le coude à droite est trop serré pour être pris en roulant.', path: north, dir: 1, v: vLane, end: (P, s) => remN(s) < 16 }),
+    followLeg({ id: 'approach', title: 'Ralentir au coude', text: 'On ralentit pour s’arrêter au milieu du coude, en face du bras.', path: north, dir: 1, vAt: (P, s) => Math.max(0.25, Math.min(vLane, Math.sqrt(Math.max(0, remN(s))) * 0.32)), end: (P, s) => remN(s) < 0.4 || P.legT > 80 }),
+    stopLeg({ id: 'stop', title: 'S’arrêter dans le coude', text: 'On casse l’erre d’un coup de marche arrière, puis point mort.' }),
+    spinLeg({ id: 'spinC', title: 'Pivoter dans le coude', text: 'On tourne sur place de 90° à droite : coup d’avant barre à fond, puis coup d’arrière barre inversée.', target: 0, kick: opt.kick ?? 0.5 }),
+    stopLeg({ id: 'stopC', title: 'Se stabiliser', text: 'On laisse le bateau se calmer, face au bras de l’allée.', vEnd: 0.3 }),
+    followLeg({ id: 'arm', title: 'Longer le bras', text: 'On avance au milieu du bras, puis on ralentit en face de la place.', path: east, dir: 1, kct: opt.kct ?? 0.12, bowAssist: true,
+      vAt: (P, s) => Math.max(0.25, Math.min(vLane, Math.sqrt(Math.max(0, remE(s))) * 0.32)), end: (P, s) => remE(s) < 0.5 || P.legT > 90 }),
+    stopLeg({ id: 'stopP', title: 'S’arrêter en face de la place', text: 'On s’arrête juste en face de la place, avant de pivoter vers elle.' }),
+  ];
+}
+// chemin d'entrée : de s à un point g situé blend mètres plus loin dans le sens d d'entrée mais aligné sur l'axe de la place, puis jusqu'à tail
+function alignPath(s, tail, dx, dy, blend) {
+  const a = (s.x - tail.x) * dx + (s.y - tail.y) * dy, k = a + blend, g = { x: tail.x + dx * k, y: tail.y + dy * k };
+  return [...line({ x: s.x, y: s.y }, g, 0.5), ...line(g, tail, 0.5).slice(1)];
+}
 export function planBowSpin(ctx, opt = {}) {
   const { berth: b, fairway: f, p } = ctx, side = Math.sign(b.cx - f.xc) || 1;
-  const xl = opt.xl ?? f.xc, yStop = b.cy + (opt.yAhead ?? 0), hIn = Math.atan2(-b.uy, -b.ux);
-  const tail = { x: b.cx + b.ux * (opt.pull ?? 0.6), y: b.cy };
-  const lane = line({ x: xl, y: b.cy + 45 }, { x: xl, y: yStop - 3 });
+  const xl = (opt.xl ?? f.xc) + (opt.xo ?? 0), yStop = b.cy + (opt.yAhead ?? 0), hIn = Math.atan2(-b.uy, -b.ux);
+  const tail = { x: b.cx + b.ux * (opt.pull ?? 0.6), y: b.cy + b.uy * (opt.pull ?? 0.6) };
+  const lane = line({ x: xl, y: b.cy + 45 }, { x: xl, y: yStop - 3 }), LL = f.L ? legsL(ctx, opt) : null;
     return [
-    followLeg({ id: 'lane', title: 'Remonter l’allée', text: 'On remonte au milieu de l’allée, lentement.', path: lane, dir: 1, v: 1.3, end: (P, s) => s.y < yStop + 14 }),
+    ...(LL || []),
+    ...(LL ? [] : [followLeg({ id: 'lane', title: 'Remonter l’allée', text: 'On remonte au milieu de l’allée, lentement.', path: lane, dir: 1, v: opt.vLane ?? 1.3, end: (P, s) => s.y < yStop + 14 }),
     followLeg({ id: 'approach', title: 'Ralentir en face de la place', text: 'On ralentit pour s’arrêter juste en face de la place.', path: lane, dir: 1,
       vAt: (P, s) => Math.max(0.25, Math.min(1.3, Math.sqrt(Math.max(0, s.y - yStop)) * 0.32)), end: (P, s) => s.y < yStop + 0.4 || P.legT > 80 }),
-    stopLeg({ id: 'stop', title: 'S’arrêter', text: 'On casse l’erre d’un coup de marche arrière, puis point mort.' }),
+    stopLeg({ id: 'stop', title: 'S’arrêter', text: 'On casse l’erre d’un coup de marche arrière, puis point mort.' })]),
     spinLeg({ id: 'spin', title: 'Pivoter vers la place', text: 'On tourne sur place : coup d’avant barre à fond, puis coup d’arrière barre inversée.', target: hIn, kick: opt.kick ?? 0.5 }),
     stopLeg({ id: 'stop2', title: 'Se stabiliser', text: 'On laisse le bateau se calmer, face à la place.', vEnd: 0.3 }),
-    followLeg({ id: 'enter', title: 'Entrer tout droit', text: 'Dans l’axe de la place, on avance à petits coups, sans toucher aux catways.', pathFn: (P, s) => { const gx = s.x + (tail.x - s.x) * 0.0 + b.ux * 0; const g = { x: s.x + (opt.blend ?? 10) * Math.sign(-b.ux), y: b.cy }; return [...line({ x: s.x, y: s.y }, g, 0.5), ...line(g, tail, 0.5).slice(1)]; }, dir: 1, bowAssist: true, kct: opt.kct ?? 0.12,
+    followLeg({ id: 'enter', title: 'Entrer tout droit', text: 'Dans l’axe de la place, on avance à petits coups, sans toucher aux catways.', pathFn: (P, s) => alignPath(s, tail, -b.ux, -b.uy, opt.blend ?? 10), dir: 1, bowAssist: true, kct: opt.kct ?? 0.12,
       vAt: (P, s) => { const rem = Math.hypot(tail.x - s.x, tail.y - s.y); return Math.max(0.15, Math.min(0.9, 0.1 + rem * 0.2)); },
       end: (P, s) => Math.hypot(tail.x - s.x, tail.y - s.y) < 0.6 && Math.hypot(s.u, s.v) < 0.2 }),
   ];
@@ -21,18 +44,19 @@ export function planBowSpin(ctx, opt = {}) {
 // Entrée par la poupe (marche arrière), comme on le fait en Méditerranée : on s'arrête en face de la place, on pivote pour présenter
 // la poupe, puis on recule droit dans la place. opt : { yAhead, blend, kct, kick, vBack }
 export function planSternSpin(ctx, opt = {}) {
-  const { berth: b, fairway: f } = ctx, xl = opt.xl ?? f.xc, yStop = b.cy + (opt.yAhead ?? 0), hOut = Math.atan2(b.uy, b.ux);   // étrave vers l'allée
-  const tail = { x: b.cx + b.ux * (opt.pull ?? 0.8), y: b.cy };
-  const lane = line({ x: xl, y: b.cy + 45 }, { x: xl, y: yStop - 3 });
+  const { berth: b, fairway: f } = ctx, xl = (opt.xl ?? f.xc) + (opt.xo ?? 0), yStop = b.cy + (opt.yAhead ?? 0), hOut = Math.atan2(b.uy, b.ux);   // étrave vers l'allée
+  const tail = { x: b.cx + b.ux * (opt.pull ?? 0.8), y: b.cy + b.uy * (opt.pull ?? 0.8) };
+  const lane = line({ x: xl, y: b.cy + 45 }, { x: xl, y: yStop - 3 }), LL = f.L ? legsL(ctx, opt) : null;
   return [
-    followLeg({ id: 'lane', title: 'Remonter l’allée', text: 'On remonte au milieu de l’allée, lentement.', path: lane, dir: 1, v: 1.3, end: (P, s) => s.y < yStop + 14 }),
+    ...(LL || []),
+    ...(LL ? [] : [followLeg({ id: 'lane', title: 'Remonter l’allée', text: 'On remonte au milieu de l’allée, lentement.', path: lane, dir: 1, v: opt.vLane ?? 1.3, end: (P, s) => s.y < yStop + 14 }),
     followLeg({ id: 'approach', title: 'Ralentir en face de la place', text: 'On ralentit pour s’arrêter juste en face de la place.', path: lane, dir: 1,
       vAt: (P, s) => Math.max(0.25, Math.min(1.3, Math.sqrt(Math.max(0, s.y - yStop)) * 0.32)), end: (P, s) => s.y < yStop + 0.4 || P.legT > 80 }),
-    stopLeg({ id: 'stop', title: 'S’arrêter', text: 'On casse l’erre d’un coup de marche arrière, puis point mort.' }),
+    stopLeg({ id: 'stop', title: 'S’arrêter', text: 'On casse l’erre d’un coup de marche arrière, puis point mort.' })]),
     spinLeg({ id: 'spin', title: 'Présenter la poupe', text: 'On pivote sur place pour mettre la poupe face à la place.', target: hOut, kick: opt.kick ?? 0.5 }),
     stopLeg({ id: 'stop2', title: 'Se stabiliser', text: 'On laisse le bateau se calmer, la poupe face à la place.', vEnd: 0.3 }),
     followLeg({ id: 'back', title: 'Reculer dans la place', text: 'On recule droit, lentement : en marche arrière, la barre répond mal sous 1 nœud, il faut garder un peu d’erre.', dir: -1, bowAssist: true, kct: opt.kct ?? 0.12,
-      pathFn: (P, s) => { const sgn = Math.sign(-b.ux) || 1; const g = { x: s.x - sgn * (opt.blend ?? 12) * -1 * 0 + (-b.ux) * (opt.blend ?? 12), y: b.cy }; return [...line({ x: s.x, y: s.y }, g, 0.5), ...line(g, tail, 0.5).slice(1)]; },
+      pathFn: (P, s) => alignPath(s, tail, -b.ux, -b.uy, opt.blend ?? 12),
       vAt: (P, s) => { const rem = Math.hypot(tail.x - s.x, tail.y - s.y); return Math.max(0.15, Math.min(opt.vBack ?? 0.8, 0.1 + rem * 0.2)); },
       end: (P, s) => Math.hypot(tail.x - s.x, tail.y - s.y) < 0.7 && Math.hypot(s.u, s.v) < 0.2 }),
   ];

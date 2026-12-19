@@ -281,9 +281,9 @@ Code : `src/tour/tour.js` (moteur), `src/tour/content.js` (textes, une entrée p
 
 ## Académie de manœuvres
 
-Carte « Académie de manœuvres » sur l'accueil : 22 exercices en 5 niveaux (premiers pas, vent, marche arrière, allées en L et rafales, autres bateaux et mouillage / homme à la mer). Chaque exercice donne le but, des conseils et, pour 14 d'entre eux, une **démonstration commentée** : un pilote automatique conduit le vrai bateau avec les mêmes commandes que le clavier (barre, manette, propulseur) et annonce chaque phase (remonter l'allée, s'arrêter, pivoter, entrer…). « À moi de jouer » reprend la main à tout instant. Interrupteur **avec / sans propulseur d'étrave** : sans, le bouton d'étrave est caché et la touche Q/D n'a aucun effet. Les étoiles sont gardées dans le navigateur.
+Carte « Académie de manœuvres » sur l'accueil : 22 exercices en 5 niveaux (premiers pas, vent, marche arrière, allées en L et rafales, autres bateaux et mouillage / homme à la mer). Chaque exercice donne le but, des conseils et, pour 18 d'entre eux, une **démonstration commentée** : un pilote automatique conduit le vrai bateau avec les mêmes commandes que le clavier (barre, manette, propulseur) et annonce chaque phase (remonter l'allée, s'arrêter, pivoter, entrer…). « À moi de jouer » reprend la main à tout instant. Interrupteur **avec / sans propulseur d'étrave** : sans, le bouton d'étrave est caché et la touche Q/D n'a aucun effet. Les étoiles sont gardées dans le navigateur.
 
-Le pilote (`src/academy/pilot.js`, `plans2.js`) suit un tracé sur la physique réelle ; ses réglages par exercice sont trouvés par recherche (`node tools/academy-tune.mjs <id>`) et rangés dans `src/academy/tuned/`. Un exercice sans fichier de réglage utilisable (allée étroite C, vent de bâbord sans propulseur, quai avec vent déventant, allées en L, rafales, mouillage, homme à la mer) n'a pas de démonstration.
+Le pilote (`src/academy/pilot.js`, `plans2.js`) suit un tracé sur la physique réelle ; ses réglages par exercice sont trouvés par recherche (`node tools/academy-tune.mjs <id>`) et rangés dans `src/academy/tuned/`. Un exercice ou une variante sans réglage fiable n'a pas de démonstration, et l'écran le dit : quai avec vent déventant (ni l'une ni l'autre variante), allée en L en marche arrière sans propulseur, rafales, mouillage et homme à la mer (pas de plan de pilote écrit). Les 18 exercices démontrables ont les deux variantes, sauf l'allée en L en marche arrière (avec propulseur seulement).
 
 ## SeaZen : la baie de Beaulieu / Saint-Jean-Cap-Ferrat
 
@@ -295,7 +295,7 @@ Le plan d'eau de SeaZen n'est plus un océan vide : c'est la baie réelle, à l'
 | 5 375 bâtiments (emprise, orientation, hauteur si renseignée) | OpenStreetMap | emprises réelles ; **façades, toits, couleurs et hauteurs non renseignées : trois types répétés** (villa à toit à quatre pans, immeuble à deux pans, grand bloc à toit plat) |
 | 700 piscines, routes | OpenStreetMap | positions réelles |
 | Relief | tuiles Terrarium zoom 14 (≈ 9 m) autour du plan d'eau, zoom 12 au loin | altitudes réelles, lissées |
-| 7 feux de port, phare du cap Ferrat, cardinale Ouest « Le Voet » | OpenStreetMap (`seamark:*`) | position et couleur relevées ; **la caractéristique lumineuse (éclats) est inventée** |
+| 7 feux de port, phare du cap Ferrat, cardinale Ouest « Le Voet » | OpenStreetMap (`seamark:*`) | position et couleur relevées ; éclats relevés sur la liste des feux de France ([ibiblio](https://www.ibiblio.org/lighthouse/)) ; **seuls les deux feux verts de Beaulieu ont un rythme inventé** (non documenté) |
 | Arbres, bateaux au mouillage le long des pontons, couleurs du sol | générés (graine fixe) | **non réels** : l'occupation du sol n'est tracée que pour 851 zones, le reste est de la pinède et du maquis par défaut |
 | Bouées du parcours | hexagones choisis à plus de 200 m de toute côte | **pas un balisage réel** |
 

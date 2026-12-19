@@ -215,24 +215,28 @@ export function buildBayWorld(scene, bay) {
   // ===== feux et balises relevés dans OpenStreetMap =====
   const lamps = [], mk = new THREE.Group(); grp.add(mk);
   const lampMat = col => track(new THREE.MeshBasicMaterial({ color: col }));
+  // Caractéristiques relevées sur la liste des feux de France (ibiblio.org/lighthouse/fralp.htm) : cap Ferrat Fl W 3 s, tour octogonale de 32 m,
+  // lanterne verte, toit blanc ; Saint-Jean Fl(4) W 12 s, tour blanche de 9 m, lanterne rouge ; tête NE de la digue de Beaulieu : éclats rapides
+  // rouges, tour blanche de 5 m à bande rouge ; tête SW : tour blanche à bande verte ; Villefranche : éclats rapides, lanterne rouge.
+  const PAT = { Q: t => (t % 1) < 0.5, F3: t => (t % 3) < 0.4, F4: t => { const u = t % 12; return u < 5.4 && (u % 1.5) < 0.3; }, G4: t => (t % 4) < 0.6 };
+  const mat = c => track(new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })), WHITE = mat(0xf3f1ea);
   for (const m of J.marks) {
-    const g = new THREE.Group(), y0 = Math.max(bay.hAt(m.x, m.y), 0);
-    if (m.type === 'light_major') {   // phare du cap Ferrat : tour blanche de 38 m, lanterne et galerie
-      const tw = new THREE.Mesh(track(new THREE.CylinderGeometry(2.6, 3.6, 34, 14)), track(new THREE.MeshStandardMaterial({ color: 0xf3f1ea }))); tw.position.y = 17; g.add(tw);
-      const gal = new THREE.Mesh(track(new THREE.CylinderGeometry(3.6, 3.6, 0.5, 14)), track(new THREE.MeshStandardMaterial({ color: 0x35373b }))); gal.position.y = 34.2; g.add(gal);
-      const lan = new THREE.Mesh(track(new THREE.CylinderGeometry(1.5, 1.5, 3.2, 10)), lampMat(0xfff1b0)); lan.position.y = 36; g.add(lan); lamps.push({ m: lan, per: 5, on: 0.5, col: 0xfff1b0 });
-      const cap = new THREE.Mesh(track(new THREE.ConeGeometry(2, 1.6, 10)), track(new THREE.MeshStandardMaterial({ color: 0x2c2e33 }))); cap.position.y = 38.4; g.add(cap);
+    const g = new THREE.Group(), y0 = Math.max(bay.hAt(m.x, m.y), 0), cyl = (r0, r1, h, y, mt, seg = 12) => { const c = new THREE.Mesh(track(new THREE.CylinderGeometry(r0, r1, h, seg)), mt); c.position.y = y; g.add(c); return c; };
+    const lamp = (y, col, pat, r = 0.7) => { const l = new THREE.Mesh(track(new THREE.SphereGeometry(r, 10, 8)), lampMat(col)); l.position.y = y; g.add(l); lamps.push({ m: l, pat: PAT[pat], col }); };
+    if (m.type === 'light_major') {   // phare du cap Ferrat (1952) : tour octogonale de pierre blanche de 32 m, galerie, lanterne verte à toit blanc
+      cyl(2.9, 3.6, 32, 16, mat(0xe9e3d3), 8); cyl(3.8, 3.8, 0.5, 32.2, mat(0x6e6a62), 8); cyl(1.6, 1.6, 3, 34, mat(0x3f6b4a), 8); lamp(34, 0xfff1b0, 'F3', 1.1); cyl(0.2, 2.2, 1.6, 36.3, WHITE, 8);
     } else if (m.type === 'beacon_cardinal') {   // Le Voet : cardinale ouest, jaune-noir-jaune, deux cônes pointes réunies
-      const yel = track(new THREE.MeshStandardMaterial({ color: 0xe8c21e })), blk = track(new THREE.MeshStandardMaterial({ color: 0x151515 }));
-      const seg = [[0, 2.2, yel], [2.2, 4.4, blk], [4.4, 6.6, yel]]; for (const [a, b, mat] of seg) { const c = new THREE.Mesh(track(new THREE.CylinderGeometry(0.38, 0.5, b - a, 10)), mat); c.position.y = (a + b) / 2; g.add(c); }
+      const yel = mat(0xe8c21e), blk = mat(0x151515);
+      for (const [a, b, mt] of [[0, 2.2, yel], [2.2, 4.4, blk], [4.4, 6.6, yel]]) cyl(0.38, 0.5, b - a, (a + b) / 2, mt, 10);
       for (const [yy, flip] of [[7.0, false], [8.1, true]]) { const c = new THREE.Mesh(track(new THREE.ConeGeometry(0.55, 1, 10)), blk); c.position.y = yy; c.rotation.z = flip ? Math.PI : 0; g.add(c); }
-      // base de l'amer : massif rocheux posé sur le haut-fond (non relevé dans les données : simple socle)
-    } else {   // feux de port : tourelle de 7 m, lanterne rouge (à gauche en entrant) ou verte
-      const red = m.colour === 'red', body = new THREE.Mesh(track(new THREE.CylinderGeometry(0.9, 1.1, 6, 10)), track(new THREE.MeshStandardMaterial({ color: red ? 0xc9302c : 0x2f9e55 }))); body.position.y = 3; g.add(body);
-      const top = new THREE.Mesh(track(new THREE.CylinderGeometry(0.9, 0.9, 0.5, 10)), track(new THREE.MeshStandardMaterial({ color: 0x333333 }))); top.position.y = 6.2; g.add(top);
-      const lamp = new THREE.Mesh(track(new THREE.SphereGeometry(0.7, 10, 8)), lampMat(red ? 0xff4a3a : 0x3dff88)); lamp.position.y = 7.1; g.add(lamp); lamps.push({ m: lamp, per: 4, on: 0.6, col: red ? 0xff4a3a : 0x3dff88 });
+    } else if (/Saint Jean/.test(m.name)) {   // tête du môle de Saint-Jean : tour blanche de 9 m, lanterne rouge, 4 éclats blancs / 12 s
+      cyl(1.7, 2.1, 7.5, 3.75, WHITE); cyl(1.4, 1.4, 1.8, 8.4, mat(0xb8312a)); lamp(8.4, 0xffffff, 'F4', 0.8); cyl(0.1, 1.5, 1, 9.8, mat(0xb8312a));
+    } else if (/Villefranche/.test(m.name)) {   // môle de Villefranche : lanterne rouge posée sur un bâtiment blanc, éclats rapides
+      cyl(1.8, 2.0, 7, 3.5, WHITE); cyl(1.3, 1.3, 1.8, 7.9, mat(0xb8312a)); lamp(7.9, 0xff6a5a, 'Q', 0.7);
+    } else {   // tourelles de la digue de Beaulieu : 5 m, tour blanche à bande rouge (éclats rapides) ou verte
+      const red = m.colour === 'red'; cyl(1.0, 1.25, 4, 2, WHITE); cyl(1.0, 1.0, 1.1, 4.5, mat(red ? 0xc9302c : 0x2f9e55)); lamp(5.5, red ? 0xff4a3a : 0x3dff88, red ? 'Q' : 'G4', 0.55);
     }
-    g.position.set(m.x, y0 + (m.type === 'beacon_cardinal' ? 0 : 0), m.y); mk.add(g);
+    g.position.set(m.x, y0, m.y); mk.add(g);
   }
 
   // ===== texture de distance à la côte (écume et couleur de l'eau près du bord), pixel de 3 m =====
@@ -244,7 +248,7 @@ export function buildBayWorld(scene, bay) {
   const api = {
     kind: 'bay', grp, bay, marks: [], mtn: { position: { set() {} } }, shore: { tex: shoreTex, rect: new THREE.Vector4(X0 - C / 2, Y0 - C / 2, sw * SR, sh * SR) },
     update(T, cam) {
-      for (const l of lamps) { const on = ((T % l.per) / l.per) < l.on; l.m.material.color.setHex(on ? l.col : 0x222222); }
+      for (const l of lamps) l.m.material.color.setHex(l.pat(T) ? l.col : 0x222222);
       for (const ck of chunks) { const d = Math.hypot(ck.cx - cam.x, ck.cy - cam.z), vis = d < 2600; for (let k = 1; k < ck.meshes.length; k++) ck.meshes[k].visible = vis; }
     },
     dispose() { scene.remove(grp); disposables.forEach(o => o.dispose && o.dispose()); shoreTex.dispose(); },

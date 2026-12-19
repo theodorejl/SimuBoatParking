@@ -13,8 +13,8 @@ export const DT = 1 / 120;
 export const PLANS = { bow: planBowSpin, stern: planSternSpin, quay: planQuay };
 // grilles de réglage explorées par l'outil (valeurs plausibles de chaque type de manœuvre)
 export const GRIDS = {
-  bow: { yAhead: [1, 2.5, 4], blend: [8, 12, 16], kct: [0.06, 0.12, 0.25], kick: [0.4, 0.6], pull: [0.6, 1.0] },
-  stern: { yAhead: [1, 2.5, 4], blend: [10, 14, 20], kct: [0.06, 0.12, 0.25], kick: [0.4, 0.6], pull: [0.8, 1.2], vBack: [0.5, 0.8] },
+  bow: { yAhead: [1, 2.5, 4], blend: [8, 12, 16], kct: [0.06, 0.12, 0.25], kick: [0.4, 0.6], pull: [0.6, 1.0], xo: [-2, -1, 0, 1, 2], vLane: [0.9, 1.3], xs: [-4, -3, -2, -1, 0], yc: [-2, 0, 2] },
+  stern: { yAhead: [1, 2.5, 4], blend: [10, 14, 20], kct: [0.06, 0.12, 0.25], kick: [0.4, 0.6], pull: [0.8, 1.2], vBack: [0.5, 0.8], xo: [-2, -1, 0, 1, 2], vLane: [0.9, 1.3], xs: [-4, -3, -2, -1, 0], yc: [-2, 0, 2] },
   quay: { yMid: [128, 130], xEnd: [52, 58], len: [12, 18, 24], slow: [8, 14], vk: [0.08, 0.12], kct: [0.08, 0.15], gap: [0.5, 0.7] },
 };
 

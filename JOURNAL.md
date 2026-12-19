@@ -1016,3 +1016,9 @@ La demande a trois parties. Cette étape livre la première : la visite du site.
 - **Mesuré** : construction 1,2 s ; 44 à 60 images/s dans Chrome sans tête à 1280×720. 920 vérifications (`tests/seazenbay.test.mjs`).
 - **Limites.** Les façades, couleurs et toits sont des types répétés, pas les vrais ; la plupart des bâtiments n'ont pas de hauteur dans OSM (estimée selon la surface) ; le sol non renseigné est de la pinède par défaut ; pas de bathymétrie ; les villes hors de la grille fine (Villefranche, Èze) n'ont pas de bâtiments. Le bateau s'arrête à 1,5 m de la côte sans dégât.
 - **Attribution** (ODbL) dans le menu de SeaZen.
+
+### 8.13 Académie : démonstrations des deux variantes et feux réels
+
+- Nouvelles dimensions de recherche du pilote (décalage de couloir `xo`, vitesse `vLane`, arrêt `xs`/`yc` dans l'allée en L) ; l'allée en L se fait par pivot dans le coin (un arc de rayon ≈ longueur du bateau heurte le mur). Recherches de 400 essais par variante manquante.
+- Résultat : 35 démonstrations rejouées sans choc ; aucune pour quai-deventant (0/192 dans les deux variantes), allée en L arrière sans propulseur (0/400), rafales/mouillage/homme à la mer (pas de plan). Ne pas les présenter comme couvertes.
+- SeaZen : feux avec leurs éclats relevés (cap Ferrat Fl 3 s, Saint-Jean Fl(4) 12 s, têtes de Beaulieu, Villefranche) ; seuls les feux verts de Beaulieu ont un rythme supposé.
