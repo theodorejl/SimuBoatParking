@@ -159,7 +159,7 @@ export function createMulti(ctx) {
   addEventListener('resize', layout);
   function buildHud() {
     root.innerHTML = ''; const n = M.players.length;
-    for (const pl of M.players) { const el = document.createElement('div'); el.className = 'mv'; el.style.setProperty('--pc', pl.slot.c); el.innerHTML = '<i class="tag"></i><div class="mtop"></div><div class="mmid"></div><div class="mbot"></div><div class="splats"></div>'; root.appendChild(el); pl.hud = el; pl.eTop = el.children[1]; pl.eMid = el.children[2]; pl.eBot = el.children[3]; }
+    for (const pl of M.players) { const el = document.createElement('div'); el.className = 'mv'; el.style.setProperty('--pc', pl.slot.c); el.innerHTML = '<i class="tag"></i><div class="mtop"></div><div class="mmid"></div><div class="mbot"></div><div class="splats"></div><div class="gmark"><i></i><b></b></div><canvas class="mmap"></canvas>'; root.appendChild(el); pl.hud = el; pl.eTop = el.children[1]; pl.eMid = el.children[2]; pl.eBot = el.children[3]; pl.eMark = el.querySelector('.gmark'); pl.cMap = el.querySelector('.mmap'); }
     M.rank = null; if (n >= 3 && n % 2 === 1) { const el = document.createElement('div'); el.className = 'mrank glass'; root.appendChild(el); M.rank = el; }
     M.banner = document.createElement('div'); M.banner.className = 'mbanner'; root.appendChild(M.banner);
     layout();
@@ -175,16 +175,57 @@ export function createMulti(ctx) {
   const dNext = pl => { const g = M.course.gates[pl.next % M.course.gates.length]; return Math.hypot(g.c.x - pl.s.x, g.c.y - pl.s.y); };
   const ord = n => n === 1 ? '1er' : n + 'e';
 
-  function splat(pl) {   // vomi sur l'objectif : des éclaboussures vertes sur la vue du joueur, qui coulent puis s'effacent
+  function splat(pl) {   // vomi sur l'objectif : une gerbe qui part du centre de la vue, éclabousse tout l'écran (flaques + gros morceaux), puis s'estompe en 5 s
     const box = pl.hud && pl.hud.querySelector('.splats'); if (!box) return;
-    const n = 8 + 3 * Math.min(pl.vom, 6);
-    for (let i = 0; i < n; i++) {
-      const e = document.createElement('div'), w = (i < 3 ? 9 + Math.random() * 9 : 2.5 + Math.random() * 6), d = Math.random() * 1.1;
-      e.className = 'sp'; e.style.cssText = `left:${4 + Math.random() * 90}%;top:${-2 + Math.random() * 72}%;width:${w}%;animation-delay:${d.toFixed(2)}s`;
-      e.innerHTML = `<i class="dr" style="left:${28 + Math.random() * 36}%;width:${8 + Math.random() * 8}%;height:${40 + Math.random() * 150}%;animation-delay:${(d + 0.5).toFixed(2)}s"></i><i class="bl" style="aspect-ratio:${(0.8 + Math.random() * 0.4).toFixed(2)};border-radius:${40 + Math.random() * 20}% ${40 + Math.random() * 20}% ${45 + Math.random() * 15}% ${40 + Math.random() * 20}%"></i>`;
-      e.addEventListener('animationend', ev => { if (ev.target === e) e.remove(); }); box.appendChild(e);
-    }
-    while (box.children.length > 70) box.firstChild.remove();
+    const W = box.clientWidth || 600, Hh = box.clientHeight || 400, n = 5 + Math.min(pl.vom, 6), R = Math.random, rr = (a, b) => a + R() * (b - a);
+    const CH = ['#d9c98c', '#e3a45f', '#b9c854', '#f1e7c4', '#c98a52'];
+    const add = (cls, x, y, w, inner, extra = '') => {
+      const e = document.createElement('div'), d = R() * 0.25;
+      e.className = 'sp ' + cls; e.style.cssText = `left:${x}%;top:${y}%;width:${w}%;--tx:${((50 - x) / 100 * W).toFixed(0)}px;--ty:${((55 - y) / 100 * Hh).toFixed(0)}px;--rot:${rr(-40, 40).toFixed(0)}deg;animation-delay:${d.toFixed(2)}s;${extra}`;
+      e.innerHTML = inner; e.addEventListener('animationend', ev => { if (ev.target === e) e.remove(); }); box.appendChild(e);
+    };
+    const bl = () => `border-radius:${rr(38, 62).toFixed(0)}% ${rr(38, 62).toFixed(0)}% ${rr(40, 60).toFixed(0)}% ${rr(38, 62).toFixed(0)}%;aspect-ratio:${rr(0.75, 1.25).toFixed(2)}`;
+    for (let i = 0; i < n; i++) add('big', rr(0, 85), rr(0, 70), rr(14, 30), `<i class="dr" style="left:${rr(25, 60).toFixed(0)}%;width:${rr(8, 14).toFixed(0)}%;height:${rr(40, 120).toFixed(0)}%"></i><i class="bl" style="${bl()}"></i>`);   // grandes flaques
+    for (let i = 0; i < 14 + 4 * n; i++) add('mid', rr(0, 94), rr(0, 88), rr(3, 9), `<i class="bl" style="${bl()}"></i>`);                                                              // éclaboussures moyennes et gouttes
+    for (let i = 0; i < 3 + n; i++) add('chunk', rr(3, 88), rr(3, 80), rr(5, 12), `<i class="ck" style="${bl()};background:radial-gradient(circle at 35% 30%, #fff8 0, transparent 40%), ${CH[(R() * CH.length) | 0]}"></i>`);   // gros morceaux
+    while (box.children.length > 140) box.firstChild.remove();
+  }
+  function navOf(pl) {   // [angle relatif de la prochaine porte en °, positif = à droite ; distance en m ; numéro] ; null une fois l'arrivée franchie
+    if (!M || pl.fin != null) return null;
+    const g = M.course.gates[pl.next % M.course.gates.length], dx = g.c.x - pl.s.x, dy = g.c.y - pl.s.y;
+    return [Math.round(wrap(Math.atan2(dy, dx) - pl.s.h) / D2R), Math.round(Math.hypot(dx, dy)), pl.next % M.course.gates.length + 1];
+  }
+  function drawMap(pl) {   // petite carte « cap en haut » : les portes proches, la prochaine en jaune, la route directe, les autres bateaux
+    const cv = pl.cMap; if (!cv) return; const sz = pl.hud.classList.contains('sm') ? 84 : 120, px = Math.round(sz * 2);
+    if (cv.width !== px) { cv.width = cv.height = px; cv.style.width = cv.style.height = sz + 'px'; }
+    const c = cv.getContext('2d'), m = M, s = pl.s, u = s.speed, Rm = clamp(14 * u + 70, 90, 700), k = px / 2 / Rm * 0.78, cx = px / 2, cy = px * 0.66, fx = Math.cos(s.h), fy = Math.sin(s.h), rx = -fy, ry = fx;
+    const P = (x, y) => { const dx = x - s.x, dy = y - s.y; return [cx + (dx * rx + dy * ry) * k, cy - (dx * fx + dy * fy) * k]; };
+    c.clearRect(0, 0, px, px); c.save(); c.beginPath(); c.arc(px / 2, px / 2, px / 2 - 2, 0, 7); c.clip();
+    c.fillStyle = 'rgba(214, 232, 245, .86)'; c.fillRect(0, 0, px, px);
+    c.strokeStyle = 'rgba(29, 42, 68, .15)'; c.lineWidth = 2; for (const f of [0.33, 0.66]) { c.beginPath(); c.arc(cx, cy, Rm * k * f * 1.28, 0, 7); c.stroke(); }
+    const gs = m.course.gates, n = gs.length, nx = pl.next % n, lap = m.course.kind === 'loop';
+    c.lineWidth = 3; c.strokeStyle = 'rgba(29, 42, 68, .28)'; c.beginPath(); gs.forEach((g, i) => { const [x, y] = P(g.c.x, g.c.y); i ? c.lineTo(x, y) : c.moveTo(x, y); }); if (lap) c.closePath(); c.stroke();
+    gs.forEach((g, i) => {
+      const done = !lap && i < pl.next, cur = i === nx && pl.fin == null, [x1, y1] = P(g.p.x, g.p.y), [x2, y2] = P(g.q.x, g.q.y);
+      c.strokeStyle = cur ? '#ffcf3f' : done ? 'rgba(53, 194, 122, .5)' : 'rgba(29, 42, 68, .5)'; c.lineWidth = cur ? 7 : 3; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+      c.fillStyle = '#e0452b'; c.beginPath(); c.arc(x1, y1, cur ? 6 : 3.5, 0, 7); c.fill(); c.fillStyle = '#2f9d7e'; c.beginPath(); c.arc(x2, y2, cur ? 6 : 3.5, 0, 7); c.fill();
+    });
+    if (pl.fin == null) { const g = gs[nx]; let [x, y] = P(g.c.x, g.c.y); const dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy), lim = px / 2 - 14;
+      c.setLineDash([8, 7]); c.strokeStyle = '#ffcf3f'; c.lineWidth = 3; c.beginPath(); c.moveTo(cx, cy); c.lineTo(l > lim ? cx + dx / l * lim : x, l > lim ? cy + dy / l * lim : y); c.stroke(); c.setLineDash([]);
+      if (l > lim) { const ax = cx + dx / l * lim, ay = cy + dy / l * lim, an = Math.atan2(dy, dx); c.fillStyle = '#ffcf3f'; c.beginPath(); c.moveTo(ax + Math.cos(an) * 9, ay + Math.sin(an) * 9); c.lineTo(ax + Math.cos(an + 2.5) * 9, ay + Math.sin(an + 2.5) * 9); c.lineTo(ax + Math.cos(an - 2.5) * 9, ay + Math.sin(an - 2.5) * 9); c.fill(); } }
+    for (const o of m.players) if (o !== pl) { const [x, y] = P(o.s.x, o.s.y); c.fillStyle = o.slot.c; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); c.stroke(); }
+    c.fillStyle = pl.slot.c; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(cx, cy - 12); c.lineTo(cx + 8, cy + 9); c.lineTo(cx - 8, cy + 9); c.closePath(); c.stroke(); c.fill();
+    c.restore(); c.strokeStyle = pl.slot.c; c.lineWidth = 4; c.beginPath(); c.arc(px / 2, px / 2, px / 2 - 2, 0, 7); c.stroke();
+  }
+  function placeMark(pl, r) {   // repère sur la prochaine porte : flèche + distance au-dessus d'elle, ou sur le bord de la vue si elle est hors champ
+    const el = pl.eMark; if (!el) return; const nv = pl.fin == null ? navOf(pl) : null;
+    if (!nv || M.phase === 'count') { el.style.display = 'none'; return; }
+    const g = M.course.gates[pl.next % M.course.gates.length], cam = pl.cam; V1.set(g.c.x, 9, g.c.y).applyMatrix4(cam.matrixWorldInverse); const front = V1.z < 0; V1.applyMatrix4(cam.projectionMatrix);
+    let nx = V1.x, ny = V1.y, edge = false; if (!front) { nx = nx > 0 ? -2 : 2; ny = 0; edge = true; } if (Math.abs(nx) > 0.9 || Math.abs(ny) > 0.88) { edge = true; nx = clamp(nx, -0.9, 0.9); ny = Math.abs(nx) >= 0.9 ? clamp(ny, -0.6, 0.5) : clamp(ny, -0.88, 0.88); }
+    const sd = nx < -0.5 ? -1 : nx > 0.5 ? 1 : 0;
+    el.style.display = 'flex'; el.className = 'gmark' + (edge ? ' edge' : '') + (sd < 0 ? ' L' : sd > 0 ? ' R' : '');
+    el.style.left = (edge && sd ? (sd < 0 ? 8 : r.w - 8) : (nx * 0.5 + 0.5) * r.w) + 'px'; el.style.top = (0.5 - ny * 0.5) * r.h + 'px';
+    el.firstChild.textContent = edge ? (sd < 0 ? '◀' : sd > 0 ? '▶' : '▲') : '▼'; el.lastChild.textContent = `${pl.next % M.course.gates.length + 1} · ${nv[1]} m`;
   }
   function drawHud() {
     const m = M, cm = m.mode === 'course';
@@ -193,7 +234,7 @@ export function createMulti(ctx) {
       pl.eTop.innerHTML = `<span class="chip">${pl.fin != null ? 'Arrivée' : `${cm ? 'Porte' : 'Bouée'} <b>${Math.min(pl.cnt + 1, k)}</b> / ${k}`}</span><span class="chip big">${pl.fin != null ? fmtT(pl.fin) : fmtT(Math.max(0, m.t))}</span>`;
       pl.eMid.innerHTML = m.phase === 'count' ? `<div class="cd">${m.count > 0.6 ? Math.ceil(m.count - 0.6) : 'Partez !'}</div>` : pl.fin != null ? `<div class="fin">Arrivée · ${ord(pos)}<small>${fmtT(pl.fin)}</small></div>` : pl.miss ? `<div class="miss"><b>${cm ? 'Porte' : 'Bouée'} ${pl.miss.i + 1} ${pl.miss.back ? 'à contresens' : 'manquée'}</b><small>${pl.miss.back ? 'Fais demi-tour et passe-la dans le bon sens' : 'Reviens la passer entre les deux bouées'}</small></div>` : '';
       pl.eBot.innerHTML = `<span class="spd"><b>${Math.round(kn)}</b> nd</span>` + (cm ? `<span class="chip">${ord(pos)} / ${m.players.length}</span>` : `<span class="mood ${pl.vom ? 'bad' : ''}"><em>Magali</em><u><i style="width:${Math.min(100, pl.nau * 100)}%"></i></u><span><b>${pl.vom}</b> vomi${pl.vom > 1 ? 's' : ''}</span></span>`);
-      pl.hud.classList.toggle('flash', pl.flashT > 0);
+      pl.hud.classList.toggle('flash', pl.flashT > 0); drawMap(pl);
     }
     if (m.rank) m.rank.innerHTML = '<h3>Classement</h3>' + m.players.slice().sort(order).map((pl, i) => `<div class="rk"><i style="background:${pl.slot.c}"></i><span>${i + 1}. ${pl.slot.nom}</span><b>${cm ? (pl.fin != null ? fmtT(pl.fin) : pl.cnt + ' / ' + m.course.gates.length) : (pl.fin == null ? pl.cnt + ' / ' + m.course.gates.length + ' · ' : '') + pl.vom + ' vomi' + (pl.vom > 1 ? 's' : '')}</b></div>`).join('');
   }
@@ -245,7 +286,7 @@ export function createMulti(ctx) {
     for (const g of m.gm.list) for (const sd of g.sides) sd.b.position.y = waveHeight(m.ws, sd.b.position.x, sd.b.position.z, m.T) * 0.6;
     foam.update(m.T, m.ENV.light);
     m.hudT -= dt; if (m.hudT <= 0) { m.hudT = 0.1; drawHud(); }
-    m.padT = (m.padT || 0) - dt; if (m.padT <= 0) { m.padT = 0.2; for (const pl of m.players) toPad(pl.i, { thr: +pl.s.thrCmd.toFixed(2), kn: Math.round(pl.s.speed / KN) }); }
+    m.padT = (m.padT || 0) - dt; if (m.padT <= 0) { m.padT = 0.2; for (const pl of m.players) toPad(pl.i, { thr: +pl.s.thrCmd.toFixed(2), kn: Math.round(pl.s.speed / KN), nav: navOf(pl) }); }
     render(dt);
   }
 
@@ -284,7 +325,7 @@ export function createMulti(ctx) {
     U.uT.value = m.T; U.uWindT.value.set(-Math.sin(th), Math.cos(th)); U.uAdv.value = w.t * w.cfg.kn * KN * 0.7; U.uGustAmp.value = w.cfg.gustPct / 100; U.uRough.value = 0.3 + Math.min(1.7, w.kn / 13); U.uLight.value = 1; U.uBoatDim.value.set(0.01, 0.01, 0); U.uTwin.value = 0;
     renderer.setScissorTest(true); renderer.autoClear = true;
     m.players.forEach((pl, i) => {
-      const r = m.rects[i], cam = pl.cam, s = pl.s; placeCam(pl, dt); cam.aspect = r.w / r.h; cam.updateProjectionMatrix();
+      const r = m.rects[i], cam = pl.cam, s = pl.s; placeCam(pl, dt); cam.aspect = r.w / r.h; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); placeMark(pl, r);
       renderer.setViewport(r.x, H - r.y - r.h, r.w, r.h); renderer.setScissor(r.x, H - r.y - r.h, r.w, r.h);
       U.uBoat.value.set(s.x, s.y, Math.cos(s.h), Math.sin(s.h));
       E.water.position.set(Math.round(cam.position.x), 0, Math.round(cam.position.z));

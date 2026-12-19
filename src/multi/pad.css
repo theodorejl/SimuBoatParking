@@ -31,7 +31,14 @@ button { font-family: var(--font); color: var(--ink); touch-action: none; }
 .gaz .avancer.p { background: var(--mint); border-color: var(--mint); }
 .gaz .reculer.p { background: var(--amber); border-color: var(--amber); }
 .gaz .couper.p { background: var(--red); color: #fff; border-color: var(--red); }
-.barre { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-height: 0; }
+.barre { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 12px; min-height: 0; }
+#nav { grid-column: 1 / -1; position: relative; height: 26px; border-radius: 13px; background: rgba(255, 255, 255, .7); border: 1px solid var(--line); overflow: hidden; }
+#nav[hidden] { display: block; visibility: hidden; }
+#nav u { position: absolute; left: 50%; top: 4px; bottom: 4px; width: 2px; margin-left: -1px; background: rgba(29, 42, 68, .35); }
+#navm { position: absolute; top: 3px; width: 8px; height: 18px; margin-left: -4px; border-radius: 4px; background: var(--red); transition: left .12s linear; }
+#navm.ok { background: var(--mint); } #navm.mid { background: var(--amber); }
+#navd { position: absolute; left: 10px; right: 10px; bottom: 5px; top: 5px; display: flex; align-items: center; justify-content: flex-end; font: 700 11px var(--font); color: var(--ink); font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 0 4px #fff, 0 0 4px #fff; }
+#nav.back { background: rgba(224, 53, 59, .18); }
 .fleche { display: grid; place-items: center; }
 .fleche svg { width: 46%; max-width: 90px; fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .fleche.p { background: var(--ink); } .fleche.p svg { stroke: #fff; }

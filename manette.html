@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#cfe2ef">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Manette SeaZen</title>
+<link rel="icon" href="data:,">
 <style>#rocket, #msg[hidden], #turn { display: none; } svg { width: 24px; height: 24px; } body { margin: 0; background: #cfe2ef; }</style>
 <link rel="stylesheet" href="/src/multi/pad.css">
 </head>
@@ -24,6 +25,7 @@
     <div class="gauge" aria-hidden="true"><i id="thr"></i><u></u></div>
   </section>
   <section class="barre" aria-label="Barre">
+    <div id="nav" aria-label="Direction de la prochaine porte" hidden><u></u><i id="navm"></i><b id="navd"></b></div>
     <button data-k="l" class="fleche"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8" /></svg></button>
     <button data-k="s" class="fleche"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" /></svg></button>
   </section>

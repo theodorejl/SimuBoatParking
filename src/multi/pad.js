@@ -50,6 +50,7 @@ else {
       else if (m.phase === 'end') msg(`Terminé${m.pos ? ' · ' + (m.pos === 1 ? '1er' : m.pos + 'e') : ''}`, 'Résultats sur l\'écran du Mac.');
       else if (m.phase === 'fin') msg(`Arrivée · ${m.pos === 1 ? '1er' : m.pos + 'e'}`, 'Bravo !');
       if (m.kn != null) $('kn').textContent = m.kn;
+      if ('nav' in m) { const nv = $('nav'); if (!m.nav) nv.hidden = true; else { const [rel, d, n] = m.nav, a = Math.abs(rel), mk = $('navm'); nv.hidden = false; mk.style.left = (50 + Math.max(-1, Math.min(1, rel / 90)) * 46) + '%'; mk.className = a < 12 ? 'ok' : a < 40 ? 'mid' : 'bad'; nv.classList.toggle('back', a > 90); $('navd').textContent = `${rel < -90 ? '◀◀ ' : ''}${n} · ${d} m${rel > 90 ? ' ▶▶' : ''}`; } }
       if (m.thr != null) { const t = m.thr, top = 62.5, g = $('thr'); if (t >= 0) { g.style.top = (top - t * top) + '%'; g.style.height = t * top + '%'; } else { g.style.top = top + '%'; g.style.height = -t / 0.6 * 37.5 + '%'; } }
       if (m.ev === 'vomit') { pad.classList.add('vom'); setTimeout(() => pad.classList.remove('vom'), 900); if (navigator.vibrate) navigator.vibrate([120, 60, 220]); }
     }
