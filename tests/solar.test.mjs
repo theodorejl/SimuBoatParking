@@ -142,4 +142,12 @@ ok('dessin : un seul hors-bord, au centre du tableau', (model.match(/motors\.pus
   ok('foils : la hauteur de vol varie avec la houle (écart-type ≥ 3 cm sur mer formée, plus que sur mer plate) sans retomber sur les coques', sea.sd > 0.03 && sea.sd > calm.sd && sea.hmin > 0.2, `calme ${calm.sd.toFixed(3)} m ; houle ${sea.sd.toFixed(3)} m, min ${sea.hmin.toFixed(2)} m`);
   ok('foils : à 1 100 kW on vole vers 60-70 nd', calm.kn > 55 && calm.kn < 80 && calm.fh > 0.6, `${calm.kn.toFixed(0)} nd`);
   ok('foils : un virage serré à grande vitesse fait s\'enfoncer (hauteur mini < 0,6 m)', tn.hmin < 0.6, `mini ${tn.hmin.toFixed(2)} m`); }
+// foils : le décollage ne pique pas du nez et ne reste pas bloqué sur les coques, même sur grosse houle
+{ const pm = P.pMax; P.foil = true; const res = [];
+  for (const kw of [50, 1100]) for (const A of [0.04, 0.25, 0.55]) { P.pMax = kw; const st = createSolarState(0, 0, 0, 23); let tk = null, minp = 9, hs = 0, maxHs = 0, flew = false;
+    for (let i = 0; i < 120 * 50; i++) { const t = i / 120, k = st.speed / KN; stepSolar(st, { elev: 60, cloudK: 1, wind: { x: 0, y: 0 }, waveA: A }, { steer: 0, dThr: 0, thrSet: i === 0 ? 1 : null, dTrim: 0, trimSet: k > 3 ? bestTrim(st.u).best : null }, 1 / 120); st.soc = 23;
+      if (st.fh > 0) { tk = tk ?? t; flew = true; } if (tk !== null && t < tk + 5) minp = Math.min(minp, st.fp); if (flew && st.fh < 0.02 && k > (kw <= 50 ? 17 : 30)) { hs += 1 / 120; maxHs = Math.max(maxHs, hs); } else hs = 0; }
+    res.push({ kw, A, minp: minp * 180 / Math.PI, maxHs, flew }); }
+  P.pMax = pm; P.foil = false;
+  ok('foils : toujours décollé, jamais de coup de nez au décollage (assiette ≥ −3° pendant 5 s) ni plus de 3 s collé aux coques à vitesse de vol, de mer plate à houle de 1,1 m', res.every(r => r.flew && r.minp > -3 && r.maxHs < 3), res.map(r => `${r.kw} kW/${r.A} : ${r.minp.toFixed(1)}°, ${r.maxHs.toFixed(1)} s`).join(' ; ')); }
 console.log(fail ? `\n${fail} ÉCHEC(S)` : '\nTout est bon'); process.exit(fail ? 1 : 0);

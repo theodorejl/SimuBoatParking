@@ -195,14 +195,16 @@ export function stepSolar(s, env, inp, dt, p = SOLAR_BOAT) {
     const depth = 1.3 - s.fh - eta, vent = sstep(0.1, 0.45, depth) * (1 - 0.75 * sstep(1.15, 1.7, nT) * sstep(0.2, 0.7, s.fh)), surf = 0.7 + 0.3 * sstep(0.15, 0.8, depth);
     const alpha = clamp(Math.min(0.026, (0.34 / (ratio * ratio) - 0.15) / 4.4) + (s.fp + 0.8 * s.fflap) * Math.pow(rc / ratio, 2) - (s.fv - 0.5 * wdot) / Math.max(uu, 4), -0.26, 0.26), aa = Math.abs(alpha);
     const CL = (0.15 + 4.4 * alpha) * (1 - 0.45 * sstep(0.2, 0.26, aa)), L = q * 1.25 * CL * vent * surf;
-    const eH = 0.9 - s.fh, grounded = s.fh <= 0 && L < Wr;
-    const cmd = uu < 6 ? 0 : clamp((0.2 * eH - 0.1 * s.fv) / (rc * rc) - 0.5 * s.fp - 0.12 * s.fq, -0.14, grounded || s.fh < 0.05 ? 0.05 : 0.14);
+    const hk = Math.pow(ratio / rc, 2), eH = clamp(0.9 - s.fh, -0.35 * hk, 0.25 * hk),   // montée progressive ; les ailes ayant moins d'effet par degré à grande vitesse, la consigne n'est limitée que loin du plafond
+     grounded = s.fh <= 0 && L < Wr;
+    const cmd = uu < 6 ? 0 : clamp((0.2 * eH - 0.1 * s.fv) / (rc * rc) - 0.8 * s.fp - 0.2 * s.fq, -0.14, grounded || s.fh < 0.05 ? 0.03 : 0.14);
     s.fflap += clamp((cmd - s.fflap) * Math.min(1, dt / 0.15), -0.7 * dt, 0.7 * dt);
-    s.fq += (rc * rc * (2.2 * s.fp + 9 * s.fflap) - 1.4 * s.fq + 0.25 * wdot / Math.max(uu, 4)) * dt; s.fp = clamp(s.fp + s.fq * dt, -0.2, 0.2);
+    const hullK = 1 - sstep(0.02, 0.12, s.fh);   // tant que les coques portent encore, elles rappellent l'assiette (sinon un coup de nez à l'atterrissage bloque le décollage)
+    s.fq += (rc * rc * (2.2 * s.fp + 9 * s.fflap) - 2.6 * s.fq - hullK * (30 * s.fp + 8 * s.fq) + 0.25 * wdot / Math.max(uu, 4)) * dt; s.fp = clamp(s.fp + s.fq * dt, -0.2, 0.2);
     if (grounded) { s.fh = 0; s.fv = 0; }
     else {
       s.fv += ((L - Wr) / p.m - 0.5 * s.fv) * dt; s.fh += s.fv * dt;
-      if (s.fh < 0) { const hit = -s.fv; if (hit > 0.5) { s.u *= 1 - 0.02 * Math.min(hit, 3); s.fq -= 0.6 * Math.min(hit, 3); s.slam = hit; } s.fh = 0; s.fv = 0; }
+      if (s.fh < 0) { const hit = -s.fv; if (hit > 0.5) { s.u *= 1 - 0.02 * Math.min(hit, 3); s.fq -= 0.25 * Math.min(hit, 3); s.slam = hit; } s.fh = 0; s.fv = 0; }
       if (s.fh > 1.4) { s.fh = 1.4; s.fv = Math.min(s.fv, 0); }
     }
     const hullFrac = s.fh <= 0 ? Math.max(0, 1 - L / Wr) : Math.max(0, 1 - s.fh / 0.2);
