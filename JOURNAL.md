@@ -46,6 +46,7 @@ Source : base `~/.claude/claude-carbon/carbon.db`, table `sessions`, relevée le
 | 19 | 17/12/2026 | Tutoriels : visites guidées en surbrillance jaune des écrans du site et des tableaux de bord — commit 40, §8.9 | — | — | — | — | non recalculé |
 | 20 | 17/12/2026 | Académie de manœuvres : 22 exercices, démonstrations commentées par un pilote automatique, avec ou sans propulseur — commit 41, §8.10 | — | — | — | — | non recalculé |
 | 21 | 17/12/2026 | Voile : 10e leçon « petit temps », jeu d'exercices vérifié par élève automatique — commit 42, §8.11 | — | — | — | — | non recalculé |
+| 22 | 19/12/2026 | SeaZen : baie réelle de Beaulieu / Saint-Jean-Cap-Ferrat (OpenStreetMap + relief Terrarium), trois typologies de maisons, feux relevés, parcours en eau libre — commit 43, §8.12 | — | — | — | — | non recalculé |
 
 Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1. … » à « 21. … » (plus « 10b »).
 
@@ -1004,3 +1005,14 @@ La demande a trois parties. Cette étape livre la première : la visite du site.
 - Les 9 leçons existantes couvrent déjà les cas de réglage (allures, penons, gîte, vrillage, creux, ris, virement, empannage, spinnaker). Ajout d'une 10e : petit temps (5 nœuds, travers) où le bateau part voiles trop bordées, penons décrochés, à environ 3,3 nœuds ; on choque génois puis grand-voile jusqu'aux penons à plat pour dépasser 4 nœuds. Chiffres mesurés sur la physique du jeu (4,2 nœuds au réglage juste, 3,3 trop bordé).
 - Le test `tests/trim.test.mjs` fait réussir la leçon à l'élève automatique (58 s) et vérifie qu'elle ne se valide pas seule (899 vérifications au total).
 - Limite : pas de leçon dédiée au près serré / VMG ni au portant sans spinnaker. Leur validation demande un élève qui barre, que le banc d'essai actuel n'a pas ; elles ne sont donc pas ajoutées sans mesure.
+
+### 8.12 Étape 43 — SeaZen : la vraie baie
+
+> « corriger la map de la baie de Beaulieu avec les ports de Beaulieu et Saint-Jean-Cap-Ferrat : va chercher des cartes marines, et des images satellites pour recréer la baie avec la bonne topographie, les bonnes bouées aux bons endroits, pour les maisons le long de la côte crée 2-3 typologies et répète-les simplement » (19/12/2026)
+
+- **Ce qui a été cherché et trouvé.** Cartes marines (SHOM) et imagerie satellite : non utilisables (licences, pas de téléchargement libre). Remplacés par des données ouvertes : trait de côte, jetées, 6 427 bâtiments, routes et amers d'OpenStreetMap (requêtes Overpass), relief Terrarium. Les arrêtés de balisage de la préfecture maritime (DIRM) ont répondu 403 : aucune coordonnée de bouée réglementaire n'a pu être lue.
+- **Bouées.** OpenStreetMap ne contient dans la baie que des feux de port, le phare du cap Ferrat et une cardinale (Le Voet). Ils sont posés à leur position relevée. Je n'ai pas inventé de balisage jaune des 300 m. Les six bouées de la course restent celles du jeu, placées par calcul à plus de 200 m de la côte (318 m et 204 m mesurés).
+- **Technique.** Grille de 6 m (951 × 821) : le trait de côte est exactement la courbe h = 0 (h = 0,35 × distance signée sur 9 m), ce qui aligne relief, écume de l'eau (texture de distance de 3 m) et contact avec la côte. Terre/mer par remplissage depuis le large (une brèche de 14 m à l'extrémité d'un tracé en haut de la grille faisait tout inonder : corrigée). Tuiles de 384 m, relief lointain de 30 m, trois typologies instanciées (villa, immeuble, grand bloc) avec fenêtres et volets dessinés dans le shader, arbres instanciés par tuile (visibles jusqu'à 2,6 km), pontons et bateaux au mouillage générés.
+- **Mesuré** : construction 1,2 s ; 44 à 60 images/s dans Chrome sans tête à 1280×720. 920 vérifications (`tests/seazenbay.test.mjs`).
+- **Limites.** Les façades, couleurs et toits sont des types répétés, pas les vrais ; la plupart des bâtiments n'ont pas de hauteur dans OSM (estimée selon la surface) ; le sol non renseigné est de la pinède par défaut ; pas de bathymétrie ; les villes hors de la grille fine (Villefranche, Èze) n'ont pas de bâtiments. Le bateau s'arrête à 1,5 m de la côte sans dégât.
+- **Attribution** (ODbL) dans le menu de SeaZen.

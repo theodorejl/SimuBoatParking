@@ -14,7 +14,8 @@ import { TOD } from '../render/sky.js';
 import { setWaves } from '../render/water.js';
 import { FloatMotion } from '../render/float.js';
 import { createSolarCatModel } from '../render/solarCat.js';
-import { buildOcean, PERIOD } from './env.js';
+import { loadBay } from './bay/bayLoad.js';
+import { buildBayWorld } from './bay/bayWorld.js';
 import { createClouds } from './clouds.js';
 import { createStage } from './stage.js';
 import { createBoard, fmtT10, cleanName, LB_MAX } from './leaderboard.js';
@@ -39,7 +40,9 @@ const cfg = { mode: 'race', course: 0, tod: 'midi', clouds: 1, wkn: 8, wave: 20,
 const RACE = { wkn: 8, wave: 20, wdir: 200 }, NAME_KEY = 'seazen.player', LB = createBoard('seazen.race.v1');
 const MODES = [{ v: 'race', t: 'Course chronométrée', d: 'Les six bouées le plus vite possible ; votre nom au départ, classement des temps' }, { v: 'energy', t: 'Défi énergie', d: 'Les six bouées dans le délai en tirant le moins possible sur la batterie' }];
 const PACE = 6;                                                          // délai = parcours à 6 nd de moyenne
-const COURSES = [{ n: 'Boucle courte', Rc: 600, d: '1,9 mille, délai 19 min', dr: '1,9 mille' }, { n: 'Grand tour', Rc: 1200, d: '3,9 milles, délai 39 min : avec 6 kWh au départ, impossible de tout faire déjaugé', dr: '3,9 milles' }];
+// Les six bouées forment un hexagone de rayon Rc centré en c, tourné de rot degrés ; la dernière (au départ) est posée sur le plan d'eau de la baie
+// de Beaulieu (centre et rotation choisis pour rester à plus de 200 m de toute côte : voir tests/seazenbay.test.mjs).
+const COURSES = [{ n: 'Boucle courte', Rc: 600, c: [500, -500], rot: 0, d: '1,9 mille, délai 19 min', dr: '1,9 mille' }, { n: 'Grand tour', Rc: 1200, c: [1000, -600], rot: 30, d: '3,9 milles, délai 39 min : avec 6 kWh au départ, impossible de tout faire déjaugé', dr: '3,9 milles' }];
 const TODS = ['matin', 'midi', 'soir'], CLOUDS = [{ n: 'Aucun nuage', d: 'ciel dégagé' }, { n: 'Nuages rares', d: 'quelques ombres à contourner' }, { n: 'Ciel chargé', d: 'cumulus noirs fréquents' }];
 const WARPS = [1, 2, 4, 8], VIEWS = ['Poursuite', 'Poste de barre', 'Travers', 'Vue du dessus'];
 
@@ -60,8 +63,8 @@ function toast(text, kind = '', key = null, dur = 4) {
 const once = (g, key, text, kind = '', dur = 6) => { if (g.seen.has(key)) return; g.seen.add(key); toast(text, kind, key, dur); };
 
 // ---------- parcours : six bouées sur un hexagone, la dernière ramène au départ ----------
-function buildCourse(Rc) {
-  const pts = []; for (let k = 1; k <= 6; k++) { const th = k * Math.PI / 3; pts.push({ x: Rc * Math.sin(th), y: Rc - Rc * Math.cos(th) }); }
+function buildCourse({ Rc, c, rot }) {
+  const pts = []; for (let k = 1; k <= 6; k++) { const th = k * Math.PI / 3 + rot * D2R; pts.push({ x: c[0] + Rc * Math.sin(th), y: c[1] - Rc * Math.cos(th) }); }
   const grp = new THREE.Group(), meshes = [];
   pts.forEach((p, i) => {
     const b = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.1, 2.4, 12), new THREE.MeshStandardMaterial({ color: 0xd9442b, roughness: 0.5 })); body.position.y = 0.9; b.add(body);
@@ -71,7 +74,7 @@ function buildCourse(Rc) {
     b.position.set(p.x, 0, p.y); grp.add(b); meshes.push({ b, body, beam, ball });
   });
   scene.add(grp);
-  let L = Math.hypot(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  const S = pts[5]; let L = Math.hypot(pts[0].x - S.x, pts[0].y - S.y); for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
   return { pts, grp, meshes, dist: L, next: 0, R: 30 };
 }
 function paintCourse(c) { c.meshes.forEach((m, i) => { const done = i < c.next, cur = i === c.next; m.beam.visible = cur; m.ball.visible = !done; m.body.material.color.setHex(done ? 0x35c27a : 0xd9442b); }); }
@@ -84,14 +87,19 @@ function remaining(g) {
 }
 
 // ---------- partie ----------
+// décor de la baie : construit une fois (relief, bâtiments, arbres), gardé d'une partie à l'autre
+let BAY = null, WORLD = null; loadBay().then(b => { BAY = b; });
 function disposeRun() {
   if (!R) return; scene.remove(R.boat); R.model.traverse(o => { o.geometry && o.geometry.dispose(); });
-  R.world.dispose(); R.clouds.dispose(); scene.remove(R.course.grp); R.course.grp.traverse(o => { o.geometry && o.geometry.dispose(); });
+  R.clouds.dispose(); scene.remove(R.course.grp); R.course.grp.traverse(o => { o.geometry && o.geometry.dispose(); });
 }
 function startRun(name) {
+  if (!BAY) { toast('Chargement de la baie de Beaulieu…', '', 'load', 8); loadBay().then(b => { BAY = b; startRun(name); }); return; }
   const race = cfg.mode === 'race', K = race ? { ...cfg, ...RACE, soc: P.battery } : cfg;   // conditions de la partie
   disposeRun(); ENV = stage.ensureEnv(cfg.tod); stage.resize();
-  const world = buildOcean(scene), C = COURSES[cfg.course], course = buildCourse(C.Rc);
+  if (!WORLD) WORLD = buildBayWorld(scene, BAY);
+  const world = WORLD, C = COURSES[cfg.course], course = buildCourse(C);
+  { const U = ENV.water.material.uniforms; U.uShore.value = world.shore.tex; U.uShoreRect.value.copy(world.shore.rect); }
   const g = { world, course, acc: 0, emitT: 0, hudT: 0, t: 0, done: false, seen: new Set(), shadowK: 1, curveT: 0, curve: null, liveWh: null, humpT: 0, regime: '', bestT: null };
   g.deadline = course.dist / (PACE * KN);
   g.mode = race ? 'race' : 'energy'; g.player = name || ''; g.rt = 0; g.rtOn = false; g.splits = []; g.lastGap = null; g.rec = race ? LB.list(cfg.course)[0] || null : null;
@@ -99,8 +107,8 @@ function startRun(name) {
   g.ws = waveSet(K.wdir, K.wkn, K.wave); setWaves(ENV.water, g.ws);
   g.model = createSolarCatModel(); g.boat = new THREE.Group(); g.tilt = g.model.userData.tilt; g.boat.add(g.model); scene.add(g.boat);
   g.float = new FloatMotion(P.L, P.B, { Th: 1.6, Tr: 1.8, Tp: 1.7, zeta: 0.45 });
-  // départ à 12 m à bâbord de la 6e bouée (elle est en 0, 0), étrave vers la première
-  const a0 = Math.atan2(course.pts[0].y, course.pts[0].x), x0 = 12 * Math.sin(a0), y0 = -12 * Math.cos(a0), h0 = Math.atan2(course.pts[0].y - y0, course.pts[0].x - x0);
+  // départ à 12 m à bâbord de la 6e bouée, étrave vers la première
+  const S = course.pts[5], a0 = Math.atan2(course.pts[0].y - S.y, course.pts[0].x - S.x), x0 = S.x + 12 * Math.sin(a0), y0 = S.y - 12 * Math.cos(a0), h0 = Math.atan2(course.pts[0].y - y0, course.pts[0].x - x0);
   g.s = createSolarState(x0, y0, h0, K.soc);
   const tod = TOD[cfg.tod];
   g.clouds = createClouds(scene, { density: cfg.clouds, windFromRad: K.wdir * D2R, windMs: K.wkn * KN, sunDir: ENV.sky.dir, elevDeg: tod.elev, seed: 7 + cfg.course });
@@ -193,6 +201,17 @@ function regimeOf(s) {
   return ['disp', 'Archimédien'];
 }
 
+// ---------- côte et digues : le bateau s'arrête (comme un échouage sans dégâts) s'il avance vers la terre à moins de 1,5 m ----------
+function grounded(g, s, px0, py0) {
+  const bay = g.world.bay, c = Math.cos(s.h), sn = Math.sin(s.h), half = P.L / 2;
+  if (Math.hypot(s.x - 500, s.y + 500) > 4200) return Math.hypot(s.x - 500, s.y + 500) > Math.hypot(px0 - 500, py0 + 500);   // limite du plan d'eau
+  for (const k of [-1, -0.5, 0, 0.5, 1]) {
+    const x = s.x + c * half * k, y = s.y + sn * half * k;
+    if (bay.clearance(x, y) < 1.5 && bay.clearance(x, y) < bay.clearance(px0 + c * half * k, py0 + sn * half * k) + 1e-9) return true;
+  }
+  return false;
+}
+
 // ---------- boucle ----------
 const clock = new THREE.Clock();
 function frame() {
@@ -206,8 +225,10 @@ function frame() {
     while (g.acc >= DT) {
       updateWind(g.wind, DT); const wv = windVector(windAt(g.wind, s.x, s.y));
       g.clouds.update(DT, s.x, s.y); g.shadowK = g.clouds.shadowK(s.x, s.y);
+      const px0 = s.x, py0 = s.y;
       stepSolar(s, { elev: g.elev, cloudK: g.shadowK, wind: wv }, { steer, dThr, thrSet: g.thrSet, dTrim, trimSet: g.trimSet }, DT); g.thrSet = null; g.trimSet = null;
       g.acc -= DT;
+      if (grounded(g, s, px0, py0)) { s.x = px0; s.y = py0; s.u = s.v = s.r = 0; s.speed = 0; if (g.t - (g.groundT || -9) > 2.5) { g.groundT = g.t; toast('Contact avec la côte ou la digue : le bateau est arrêté. Reculez (<kbd>↓</kbd>) et changez de cap.', 'bad', 'ground', 3.5); } }
       if (g.mode === 'race') { if (!g.rtOn && Math.abs(s.thrCmd) > 1e-3) { g.rtOn = true; toast('Top chrono !', 'good', 'chrono', 1.6); } if (g.rtOn) g.rt += DT; }
       const c = g.course, p = c.pts[c.next];
       if (p && Math.hypot(s.x - p.x, s.y - p.y) < c.R) {
@@ -226,8 +247,7 @@ function frame() {
   g.boat.position.set(s.x, f.z * (1 - 0.5 * wP) + s.rise, s.y); g.boat.rotation.y = -s.h;
   g.tilt.rotation.set(f.r * (1 - 0.5 * wP), 0, f.p * (1 - 0.5 * wP) + s.tau * D2R + clamp(s.ax * 0.004, -0.02, 0.03));
   g.model.userData.animate(s.rud, s.trim, s.thr, run ? dt * warp : 0);
-  for (const m of g.world.marks) { const dx = ((m.x - s.x) % PERIOD + PERIOD * 1.5) % PERIOD - PERIOD / 2, dy = ((m.y - s.y) % PERIOD + PERIOD * 1.5) % PERIOD - PERIOD / 2; m.m.position.set(s.x + dx, -2, s.y + dy); }
-  g.world.mtn.position.set(s.x, 0, s.y);
+  g.world.update(T, camera.position);
   g.course.meshes.forEach(m => { m.b.position.y = waveHeight(g.ws, m.b.position.x, m.b.position.z, T) * 0.6; m.beam.material.opacity = 0.16 + 0.08 * Math.sin(T * 3); });
   emitFoam(g, run, dt);
   foam.update(T, ENV.light);

@@ -285,10 +285,29 @@ Carte « Académie de manœuvres » sur l'accueil : 22 exercices en 5 niveaux (p
 
 Le pilote (`src/academy/pilot.js`, `plans2.js`) suit un tracé sur la physique réelle ; ses réglages par exercice sont trouvés par recherche (`node tools/academy-tune.mjs <id>`) et rangés dans `src/academy/tuned/`. Un exercice sans fichier de réglage utilisable (allée étroite C, vent de bâbord sans propulseur, quai avec vent déventant, allées en L, rafales, mouillage, homme à la mer) n'a pas de démonstration.
 
+## SeaZen : la baie de Beaulieu / Saint-Jean-Cap-Ferrat
+
+Le plan d'eau de SeaZen n'est plus un océan vide : c'est la baie réelle, à l'échelle 1:1 (5,7 km × 4,9 km détaillés, relief lointain jusqu'aux montagnes). Le bateau s'arrête s'il touche la côte ou une digue ; le plan d'eau est limité à 4,2 km du centre du parcours.
+
+| Élément | Source | Fidélité |
+|---|---|---|
+| Trait de côte, anses, môles, jetées, pontons | OpenStreetMap (ODbL), requêtes Overpass | position réelle, relevé collaboratif |
+| 5 375 bâtiments (emprise, orientation, hauteur si renseignée) | OpenStreetMap | emprises réelles ; **façades, toits, couleurs et hauteurs non renseignées : trois types répétés** (villa à toit à quatre pans, immeuble à deux pans, grand bloc à toit plat) |
+| 700 piscines, routes | OpenStreetMap | positions réelles |
+| Relief | tuiles Terrarium zoom 14 (≈ 9 m) autour du plan d'eau, zoom 12 au loin | altitudes réelles, lissées |
+| 7 feux de port, phare du cap Ferrat, cardinale Ouest « Le Voet » | OpenStreetMap (`seamark:*`) | position et couleur relevées ; **la caractéristique lumineuse (éclats) est inventée** |
+| Arbres, bateaux au mouillage le long des pontons, couleurs du sol | générés (graine fixe) | **non réels** : l'occupation du sol n'est tracée que pour 851 zones, le reste est de la pinède et du maquis par défaut |
+| Bouées du parcours | hexagones choisis à plus de 200 m de toute côte | **pas un balisage réel** |
+
+Non repris faute de source ouverte : le balisage maritime hors feux (bouées jaunes de la bande des 300 m, bouées des zones de baignade), les sondes et la bathymétrie (les arrêtés de la préfecture maritime ont répondu « 403 »), les bateaux au mouillage dans la baie.
+
+Fabrication : `node tools/bay/bake.mjs <données brutes> [sortie]` (données OpenStreetMap + tuiles) écrit `src/special/bay/*` ; le trait de côte est exactement la courbe de niveau 0 de la grille (hauteur = 0,35 × distance signée à moins de 9 m), ce qui aligne le relief, l'écume et le contact avec la côte. Code : `src/special/bay/bayData.js` (accès pur, testé), `bayWorld.js` (décor), `bayLoad.js`.
+
 ## Tests
 
-`npm test` lance 899 vérifications. Elles portent sur :
+`npm test` lance 920 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
+- baie de SeaZen : fichiers, trait de côte, amers, bâtiments, parcours à plus de 150 m de la côte ;
 - académie : exercices cohérents, scénario résolu sur le port, 24 démonstrations rejouées jusqu'à la réussite sans choc ;
 - visites guidées : chaque page charge le module, chaque cible écrite en dur existe dans le HTML de la page ;
 - vagues de 0 à 2 m : hauteur, cambrure, résistance ajoutée, tapes d'étrave, vitesse perdue de face ;
