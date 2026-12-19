@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import qrcode from 'qrcode-generator';
 import { createWind, updateWind, windAt, windVector } from '../physics/wind.js';
 import { waveSet, waveHeight } from '../physics/wave.js';
-import { SOLAR_BOAT as P, RIB_BOAT, createSolarState, stepSolar, withPower, KN, bestTrim } from '../physics/solar.js';
+import { SOLAR_BOAT as P, RIB_BOAT, createSolarState, stepSolar, withPower, resistance, KN, bestTrim } from '../physics/solar.js';
 import { TOD } from '../render/sky.js';
 import { setWaves } from '../render/water.js';
 import { FloatMotion } from '../render/float.js';
@@ -132,6 +132,11 @@ export function createMulti(ctx) {
       pl.cam.layers.enable(1); scene.add(pl.cam);
       if (mode === 'magali') pl.magali = createMagali(model.userData);
       players.push(pl);
+    }
+    {   // préchauffage du semi-rigide (code secret) : géométries et shaders compilés ici, derrière le salon, pour que le changement de bateau ne fige pas le jeu
+      const rm = createRibModel(BOATS.find(b => b.id === 'rib10'), { dynamic: true }); rm.position.set(0, -50, 0); scene.add(rm);
+      try { renderer.compile(scene, players[0].cam); } catch {} scene.remove(rm); rm.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.userData.shared) { /* géométries mises en cache par le modèle : conservées */ } });
+      resistance(9, 0, ribP());
     }
     M = { mode, cfg, world, ENV, course, gm, ws, wind, players, t: 0, T: 0, acc: 0, phase: 'count', count: 3.6, done: false, paused: false, cap: cfg.cap * (K > 1 ? 1.3 : 1), hudT: 0 };
     active = true; root.hidden = true; M.first = true; layout(); buildHud(); players.forEach(pl => toPad(pl.i, { phase: 'count', mode, nbr, nom: MODES[mode].nom }));
