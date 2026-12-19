@@ -256,8 +256,8 @@ function frame() {
   }
   // attitude : la coque suit la houle ; déjaugée, elle s'en affranchit en partie, se soulève et prend son assiette de planing
   const wP = s.wP || 0, f = g.float.update(dt, g.ws, T, s.x, s.y, s.h, s.rollExt, 0);
-  g.boat.position.set(s.x, f.z * (1 - 0.5 * wP) * (1 - 0.85 * s.fh) + s.rise + s.fh * 1.0, s.y); g.boat.rotation.y = -s.h;
-  g.tilt.rotation.set(f.r * (1 - 0.5 * wP) * (1 - 0.7 * s.fh), 0, f.p * (1 - 0.5 * wP) * (1 - 0.7 * s.fh) + s.tau * D2R + s.fp + clamp(s.ax * 0.004, -0.02, 0.03));
+  g.boat.position.set(s.x, f.z * (1 - 0.5 * wP) * (1 - 0.85 * s.fhs) + s.rise + s.fhs * 1.0, s.y); g.boat.rotation.y = -s.h;
+  g.tilt.rotation.set(f.r * (1 - 0.5 * wP) * (1 - 0.7 * s.fhs), 0, f.p * (1 - 0.5 * wP) * (1 - 0.7 * s.fhs) + s.tau * D2R + s.fps + clamp(s.ax * 0.004, -0.02, 0.03));
   g.model.userData.animate(s.rud, s.trim, s.thr, run ? dt * warp : 0, s.speed);
   g.world.update(T, camera.position);
   g.course.meshes.forEach(m => { m.b.position.y = waveHeight(g.ws, m.b.position.x, m.b.position.z, T) * 0.6; m.beam.material.opacity = 0.16 + 0.08 * Math.sin(T * 3); });

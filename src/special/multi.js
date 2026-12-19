@@ -276,8 +276,8 @@ export function createMulti(ctx) {
     const run = !m.paused && m.phase === 'run' && !m.done;
     for (const pl of m.players) {
       const s = pl.s, wP = s.wP || 0, f = pl.float.update(dt, m.ws, m.T, s.x, s.y, s.h, s.rollExt, 0);
-      pl.boat.position.set(s.x, f.z * (1 - 0.5 * wP) * (1 - 0.85 * s.fh) + s.rise + s.fh, s.y); pl.boat.rotation.y = -s.h;
-      pl.tilt.rotation.set(f.r * (1 - 0.5 * wP) * (1 - 0.7 * s.fh), 0, f.p * (1 - 0.5 * wP) * (1 - 0.7 * s.fh) + s.tau * D2R + s.fp + clamp(s.ax * 0.004, -0.02, 0.03));
+      pl.boat.position.set(s.x, f.z * (1 - 0.5 * wP) * (1 - 0.85 * s.fhs) + s.rise + s.fhs, s.y); pl.boat.rotation.y = -s.h;
+      pl.tilt.rotation.set(f.r * (1 - 0.5 * wP) * (1 - 0.7 * s.fhs), 0, f.p * (1 - 0.5 * wP) * (1 - 0.7 * s.fhs) + s.tau * D2R + s.fps + clamp(s.ax * 0.004, -0.02, 0.03));
       pl.model.userData.animate(s.rud, s.trim, s.thr, m.paused ? 0 : dt, s.speed);
       if (pl.viewNext) { pl.viewNext = false; pl.view = (pl.view + 1) % (m.mode === 'magali' ? 6 : 4); }
       if (pl.magali) { nausea(pl, f, dt, run); pl.magali.update(dt, pl.vom, pl.nau); }
@@ -333,7 +333,7 @@ export function createMulti(ctx) {
       E.water.position.set(Math.round(cam.position.x), 0, Math.round(cam.position.z));
       E.sky.update(cam.position, V2.set(s.x, 0, s.y), U.uWindT.value, w.kn * KN, m.T);
       m.world.update(m.T, cam.position, m.players.length > 4 ? 900 : 2600);   // à 5 vues et plus, bâtiments et arbres seulement à moins de 900 m
-      for (const g of m.gm.list) { const cur = g.i === pl.next % m.gm.list.length, done = m.mode === 'course' && g.i < pl.next; for (const sd of g.sides) { { const dd = (g.i - pl.next + m.gm.list.length * 4) % m.gm.list.length, k = pl.fin != null || done ? 0 : dd === 0 ? 1 : dd === 1 ? 0.5 : dd === 2 ? 0.28 : 0.12, pu = 0.85 + 0.15 * Math.sin(m.T * 5); sd.beam.visible = sd.core.visible = k > 0; sd.beam.material.opacity = 0.4 * k * pu; sd.core.material.opacity = 0.85 * Math.min(1, 1.2 * k) * pu; } sd.body.material.color.setHex(done ? 0x35c27a : sd.col); } }
+      for (const g of m.gm.list) { const cur = g.i === pl.next % m.gm.list.length, done = m.mode === 'course' && g.i < pl.next; for (const sd of g.sides) { { const dd = (g.i - pl.next + m.gm.list.length * 4) % m.gm.list.length, k = pl.fin != null || done ? 0 : dd === 0 ? 1 : dd === 1 ? 0.7 : dd === 2 ? 0.5 : 0, pu = 0.85 + 0.15 * Math.sin(m.T * 5); sd.beam.visible = sd.core.visible = k > 0; sd.beam.material.opacity = 0.4 * k * pu; sd.core.material.opacity = 0.85 * k * pu; } sd.body.material.color.setHex(done ? 0x35c27a : sd.col); } }
       renderer.render(scene, cam);
     });
     renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, H);
