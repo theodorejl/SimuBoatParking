@@ -47,6 +47,7 @@ Source : base `~/.claude/claude-carbon/carbon.db`, table `sessions`, relevée le
 | 20 | 17/12/2026 | Académie de manœuvres : 22 exercices, démonstrations commentées par un pilote automatique, avec ou sans propulseur — commit 41, §8.10 | — | — | — | — | non recalculé |
 | 21 | 17/12/2026 | Voile : 10e leçon « petit temps », jeu d'exercices vérifié par élève automatique — commit 42, §8.11 | — | — | — | — | non recalculé |
 | 22 | 19/12/2026 | SeaZen : baie réelle de Beaulieu / Saint-Jean-Cap-Ferrat (OpenStreetMap + relief Terrarium), trois typologies de maisons, feux relevés, parcours en eau libre — commit 43, §8.12 | — | — | — | — | non recalculé |
+| 23 | 19/12/2026 | Académie : démonstrations des deux variantes pour 18 exercices (allée en L, allée étroite, vents), vérifiées dans le navigateur ; feux de la baie à éclats relevés — commit 44, §8.13 |
 
 Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1. … » à « 21. … » (plus « 10b »).
 
@@ -1013,7 +1014,7 @@ La demande a trois parties. Cette étape livre la première : la visite du site.
 - **Ce qui a été cherché et trouvé.** Cartes marines (SHOM) et imagerie satellite : non utilisables (licences, pas de téléchargement libre). Remplacés par des données ouvertes : trait de côte, jetées, 6 427 bâtiments, routes et amers d'OpenStreetMap (requêtes Overpass), relief Terrarium. Les arrêtés de balisage de la préfecture maritime (DIRM) ont répondu 403 : aucune coordonnée de bouée réglementaire n'a pu être lue.
 - **Bouées.** OpenStreetMap ne contient dans la baie que des feux de port, le phare du cap Ferrat et une cardinale (Le Voet). Ils sont posés à leur position relevée. Je n'ai pas inventé de balisage jaune des 300 m. Les six bouées de la course restent celles du jeu, placées par calcul à plus de 200 m de la côte (318 m et 204 m mesurés).
 - **Technique.** Grille de 6 m (951 × 821) : le trait de côte est exactement la courbe h = 0 (h = 0,35 × distance signée sur 9 m), ce qui aligne relief, écume de l'eau (texture de distance de 3 m) et contact avec la côte. Terre/mer par remplissage depuis le large (une brèche de 14 m à l'extrémité d'un tracé en haut de la grille faisait tout inonder : corrigée). Tuiles de 384 m, relief lointain de 30 m, trois typologies instanciées (villa, immeuble, grand bloc) avec fenêtres et volets dessinés dans le shader, arbres instanciés par tuile (visibles jusqu'à 2,6 km), pontons et bateaux au mouillage générés.
-- **Mesuré** : construction 1,2 s ; 44 à 60 images/s dans Chrome sans tête à 1280×720. 920 vérifications (`tests/seazenbay.test.mjs`).
+- **Mesuré** : construction 1,2 s ; 44 à 60 images/s dans Chrome sans tête à 1280×720. 920 vérifications (933 depuis l’étape 44) (`tests/seazenbay.test.mjs`).
 - **Limites.** Les façades, couleurs et toits sont des types répétés, pas les vrais ; la plupart des bâtiments n'ont pas de hauteur dans OSM (estimée selon la surface) ; le sol non renseigné est de la pinède par défaut ; pas de bathymétrie ; les villes hors de la grille fine (Villefranche, Èze) n'ont pas de bâtiments. Le bateau s'arrête à 1,5 m de la côte sans dégât.
 - **Attribution** (ODbL) dans le menu de SeaZen.
 

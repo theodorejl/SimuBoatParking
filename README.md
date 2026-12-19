@@ -305,10 +305,10 @@ Fabrication : `node tools/bay/bake.mjs <données brutes> [sortie]` (données Ope
 
 ## Tests
 
-`npm test` lance 920 vérifications. Elles portent sur :
+`npm test` lance 933 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - baie de SeaZen : fichiers, trait de côte, amers, bâtiments, parcours à plus de 150 m de la côte ;
-- académie : exercices cohérents, scénario résolu sur le port, 24 démonstrations rejouées jusqu'à la réussite sans choc ;
+- académie : exercices cohérents, scénario résolu sur le port, 35 démonstrations rejouées jusqu'à la réussite sans choc ;
 - visites guidées : chaque page charge le module, chaque cible écrite en dur existe dans le HTML de la page ;
 - vagues de 0 à 2 m : hauteur, cambrure, résistance ajoutée, tapes d'étrave, vitesse perdue de face ;
 - catamarans : longueurs, pivot sur place, un seul moteur, manettes indépendantes, point mort, pas de propulseur, dérive au vent, contacts au catway ;
