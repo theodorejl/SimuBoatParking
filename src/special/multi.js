@@ -6,11 +6,13 @@ import * as THREE from 'three';
 import qrcode from 'qrcode-generator';
 import { createWind, updateWind, windAt, windVector } from '../physics/wind.js';
 import { waveSet, waveHeight } from '../physics/wave.js';
-import { SOLAR_BOAT as P, createSolarState, stepSolar, withPower, KN, bestTrim } from '../physics/solar.js';
+import { SOLAR_BOAT as P, RIB_BOAT, createSolarState, stepSolar, withPower, KN, bestTrim } from '../physics/solar.js';
 import { TOD } from '../render/sky.js';
 import { setWaves } from '../render/water.js';
 import { FloatMotion } from '../render/float.js';
 import { createSolarCatModel } from '../render/solarCat.js';
+import { createRibModel } from '../render/ribModel.js';
+import { BOATS } from '../physics/boats.js';
 import { connect, SLOTS } from '../multi/link.js';
 import { sinuous, loop, crossing } from '../multi/courses.js';
 import { createMagali } from './magali.js';
@@ -41,16 +43,26 @@ export function createMulti(ctx) {
   if (link) link.on(m => {
     if (m.t === 'roster') { roster = m.pads || []; if (lobbyOpen) drawLobby(); }
     else if (m.t === 'in' && m.slot != null) {   // les places du serveur partent de 0
-      const p = pads.get(m.slot) || { cut: m.cut | 0, v: m.v | 0, boost: m.boost | 0 };
+      const p = pads.get(m.slot) || { cut: m.cut | 0, v: m.v | 0, boost: m.boost | 0, rib: m.rib | 0 };
       p.st = m.st | 0; p.a = !!m.a; p.r = !!m.r; p.at = performance.now(); pads.set(m.slot, p);
       if (M) { const pl = M.players[m.slot]; if (pl) padEvents(pl, p, m); }
-      p.cut = m.cut | 0; p.v = m.v | 0; p.boost = m.boost | 0;
+      p.cut = m.cut | 0; p.v = m.v | 0; p.boost = m.boost | 0; p.rib = m.rib | 0;
     }
   });
+  const ribP = () => ({ ...RIB_BOAT, pMax: P.pMax, hull: RIB_BOAT, foil: false });
+  function swapRib(pl) {   // code secret (manette) : le catamaran est remplacé par le semi-rigide de 10 m, avec sa propre carène
+    if (pl.rib || !M) return; pl.rib = true;
+    for (const c of [...pl.tilt.children]) if (!c.userData.keep) c.visible = false;   // Magali (et son vomi) restent à bord
+    const rm = createRibModel(BOATS.find(b => b.id === 'rib10'), { dynamic: true }), ud = rm.userData;
+    const flag = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(pl.slot.c) })); flag.position.copy(ud.anchors.mast).add(new THREE.Vector3(0, -0.5, 0)); rm.add(flag);   // couleur du joueur
+    pl.tilt.add(rm); pl.ribModel = rm; pl.ud = { L: 10, zc: 1.25, anchors: ud.anchors, animate() {} };
+    pl.pp = pl.boosted ? withPower(ribP(), BOOST) : ribP();
+  }
   function padEvents(pl, p, m) {
     if ((m.cut | 0) !== p.cut) pl.cut = true;
     if ((m.v | 0) !== p.v) pl.view = clamp(m.v | 0, 0, M.mode === 'magali' ? 5 : 3);
-    if ((m.boost | 0) !== p.boost && !pl.boosted) { pl.boosted = true; pl.pp = withPower(P, BOOST); }   // code secret : +30 % de puissance jusqu'à la fin, sans message
+    if ((m.boost | 0) !== p.boost && !pl.boosted) { pl.boosted = true; pl.pp = withPower(pl.rib ? ribP() : P, BOOST); }
+    if ((m.rib | 0) !== p.rib) swapRib(pl);   // code secret : +30 % de puissance jusqu'à la fin, sans message
   }
   // une manette qui tient un bouton parle 10 fois par seconde, une manette au repos une fois par seconde :
   // boutons relâchés après 0,7 s de silence, gaz coupés (une seule fois) après 2,5 s ; elle les retrouve en revenant
@@ -279,6 +291,7 @@ export function createMulti(ctx) {
       pl.boat.position.set(s.x, f.z * (1 - 0.5 * wP) * (1 - 0.85 * s.fhs) + s.rise + s.fhs, s.y); pl.boat.rotation.y = -s.h;
       pl.tilt.rotation.set(f.r * (1 - 0.5 * wP) * (1 - 0.7 * s.fhs), 0, f.p * (1 - 0.5 * wP) * (1 - 0.7 * s.fhs) + s.tau * D2R + s.fps + clamp(s.ax * 0.004, -0.02, 0.03));
       pl.model.userData.animate(s.rud, s.trim, s.thr, m.paused ? 0 : dt, s.speed);
+      if (pl.ribModel) { const u = pl.ribModel.userData; if (u.outboard) { u.outboard.rotation.y = s.rud; u.prop.rotation.x += (s.thr || 0) * 55 * (m.paused ? 0 : dt); } }
       if (pl.viewNext) { pl.viewNext = false; pl.view = (pl.view + 1) % (m.mode === 'magali' ? 6 : 4); }
       if (pl.magali) { nausea(pl, f, dt, run); pl.magali.update(dt, pl.vom, pl.nau); }
       if (pl.flashT > 0) pl.flashT -= dt;
@@ -287,7 +300,7 @@ export function createMulti(ctx) {
     for (const g of m.gm.list) for (const sd of g.sides) sd.b.position.y = waveHeight(m.ws, sd.b.position.x, sd.b.position.z, m.T) * 0.6;
     foam.update(m.T, m.ENV.light);
     m.hudT -= dt; if (m.hudT <= 0) { m.hudT = 0.1; drawHud(); }
-    m.padT = (m.padT || 0) - dt; if (m.padT <= 0) { m.padT = 0.2; for (const pl of m.players) toPad(pl.i, { thr: +pl.s.thrCmd.toFixed(2), kn: Math.round(pl.s.speed / KN), nav: navOf(pl) }); }
+    m.padT = (m.padT || 0) - dt; if (m.padT <= 0) { m.padT = 0.2; for (const pl of m.players) toPad(pl.i, { thr: +pl.s.thrCmd.toFixed(2), kn: Math.round(pl.s.speed / KN), nav: navOf(pl), mode: m.mode }); }
     render(dt);
     if (m.first) { m.first = false; m.count = 3.6; root.hidden = false; closeLobby(); }   // première image rendue (shaders compilés) : on peut montrer l'écran de jeu
   }
@@ -308,7 +321,7 @@ export function createMulti(ctx) {
   // ---------- caméras ----------
   const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), Q1 = new THREE.Quaternion(), E1 = new THREE.Euler(), M4 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
   function placeCam(pl, dt) {
-    const cam = pl.cam, s = pl.s, ud = pl.model.userData; let fov = 50; pl.tilt.updateWorldMatrix(true, false);
+    const cam = pl.cam, s = pl.s, ud = pl.ud || pl.model.userData; let fov = 50; pl.tilt.updateWorldMatrix(true, false);
     const orbit = (ang, el, d, ahead = 0) => { const ch = Math.cos(el); V1.set(s.x + Math.cos(s.h) * ahead, 1.5, s.y + Math.sin(s.h) * ahead); cam.position.set(V1.x + Math.cos(ang) * ch * d, V1.y + Math.sin(el) * d, V1.z + Math.sin(ang) * ch * d); cam.lookAt(V1); };
     pl.chaseYaw += wrap(s.h - pl.chaseYaw) * Math.min(1, dt * 1.6);
     if (pl.view === 1) { cam.position.copy(ud.anchors.helm).applyMatrix4(pl.tilt.matrixWorld); pl.tilt.getWorldQuaternion(Q1); cam.quaternion.copy(Q1).multiply(new THREE.Quaternion().setFromEuler(E1.set(-0.1, -Math.PI / 2, 0, 'YXZ'))); fov = 72; }
@@ -342,7 +355,7 @@ export function createMulti(ctx) {
   // écume : mêmes vagues d'étrave et sillage que le mode solo
   function emitFoam(pl, run, dt) {
     const s = pl.s; pl.emitT -= dt; if (!run || pl.emitT > 0 || s.speed < 0.4) return;
-    pl.emitT = 0.06; const T = M.T, c = Math.cos(s.h), sn = Math.sin(s.h), kn = s.speed / KN, Rr = s.R, wP = s.wP || 0, ud = pl.model.userData, zc = ud.zc;
+    pl.emitT = 0.06; const T = M.T, c = Math.cos(s.h), sn = Math.sin(s.h), kn = s.speed / KN, Rr = s.R, wP = s.wP || 0, ud = pl.ud || pl.model.userData, zc = ud.zc;
     const W2 = (xb, zb) => [s.x + c * xb - sn * zb, s.y + sn * xb + c * zb];
     const hump = Rr ? clamp(Rr.wave / (P.m * 9.81) * 9, 0, 1) : 0, xs = -P.L / 2 + Math.min(P.Lwl, (Rr ? Rr.lam : 8) * P.b * 0.8);
     for (const sg of [-1, 1]) {

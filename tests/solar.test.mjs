@@ -150,4 +150,8 @@ ok('dessin : un seul hors-bord, au centre du tableau', (model.match(/motors\.pus
     res.push({ kw, A, minp: minp * 180 / Math.PI, maxHs, flew }); }
   P.pMax = pm; P.foil = false;
   ok('foils : toujours décollé, jamais de coup de nez au décollage (assiette ≥ −3° pendant 5 s) ni plus de 3 s collé aux coques à vitesse de vol, de mer plate à houle de 1,1 m', res.every(r => r.flew && r.minp > -3 && r.maxHs < 3), res.map(r => `${r.kw} kW/${r.A} : ${r.minp.toFixed(1)}°, ${r.maxHs.toFixed(1)} s`).join(' ; ')); }
+// semi-rigide (code secret de la manette) : carène propre, 1 100 kW → 75 à 110 nd, vire encore à pleine vitesse
+{ const { RIB_BOAT } = await import('../src/physics/solar.js'); const p = { ...RIB_BOAT, pMax: 1100, hull: RIB_BOAT }; const st = createSolarState(0, 0, 0, 23); st.thrCmd = st.thr = 1; let r = 0;
+  for (let i = 0; i < 120 * 50; i++) { const k = st.speed / KN; stepSolar(st, { elev: 60, cloudK: 1, wind: { x: 0, y: 0 } }, { steer: i > 120 * 40 ? 0.7 : 0, dThr: 0, thrSet: i === 0 ? 1 : null, dTrim: 0, trimSet: k > 3 ? bestTrim(st.u, p).best : null }, 1 / 120, p); st.soc = 23; if (i > 120 * 43) r = Math.max(r, Math.abs(st.r) * 180 / Math.PI); }
+  ok('semi-rigide de 10 m : 3,6 t, 1 100 kW : plus de 60 nd même en virage serré, et ≥ 15°/s', RIB_BOAT.m === 3600 && RIB_BOAT.L === 10 && st.speed / KN > 60 && r > 15, `${(st.speed / KN).toFixed(0)} nd, ${r.toFixed(0)}°/s`); }
 console.log(fail ? `\n${fail} ÉCHEC(S)` : '\nTout est bon'); process.exit(fail ? 1 : 0);

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 const SKIN = new THREE.Color(0xe9b894), GREEN = new THREE.Color(0xb4c97c), HAIR = 0x5a3a24;
 export function createMagali(ud) {
   const g = new THREE.Group(), x0 = 2.3, y0 = ud.deckY, M = (c, r = 0.8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-  g.position.set(x0, y0, 0); ud.tilt.add(g);
+  g.position.set(x0, y0, 0); g.userData.keep = true; ud.tilt.add(g);
   const jeans = M(0x3b5b8a), top = M(0xd9617a), coat = M(0xd8c8a8), skin = M(SKIN.getHex(), 0.6), shoe = M(0xf4f4f0, 0.5), hair = M(HAIR);
   const cap = (r, l, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 4, 8), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); return m; };
   for (const z of [-0.1, 0.1]) { g.add(cap(0.085, 0.5, jeans, 0.3, 0.1, z, 0, 0, Math.PI / 2)); const sh = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), shoe); sh.scale.set(1.5, 0.8, 1); sh.position.set(0.68, 0.09, z); g.add(sh); }
@@ -16,7 +16,7 @@ export function createMagali(ud) {
   up.add(cap(0.05, 0.16, hair, -0.17, 0.7, 0, 0, 0, 0.5));                                   // queue de cheval
   for (const z of [-0.2, 0.2]) up.add(cap(0.05, 0.3, coat, 0.1, 0.22, z, 0, 0, -0.5));       // bras vers les genoux
   const mat = new THREE.MeshBasicMaterial({ color: 0xc3cf5a }), geo = new THREE.SphereGeometry(0.045, 6, 5), parts = [];
-  for (let i = 0; i < 70; i++) { const m = new THREE.Mesh(geo, mat); m.visible = false; ud.tilt.add(m); parts.push({ m, v: new THREE.Vector3(), t: 0 }); }
+  for (let i = 0; i < 70; i++) { const m = new THREE.Mesh(geo, mat); m.visible = false; m.userData.keep = true; ud.tilt.add(m); parts.push({ m, v: new THREE.Vector3(), t: 0 }); }
   let vt = 0, vd = 1, ph = 0, acc = 0, nb = 0, k = 0;
   const mouth = new THREE.Vector3();
   return {

@@ -29,6 +29,9 @@ export const SOLAR_BOAT = {
   airX: 3.0, airY: 11,                        // CdA de l'air de face et de travers (m²)
   kwp: 1.6, derate: 0.82, battery: 23, hotel: 0.28,
 };
+// Semi-rigide de 10 m (code secret de la manette) : un seul hors-bord, coque en V profond de 3,6 t, bien plus léger et nerveux que le catamaran.
+export const RIB_BOAT = { ...SOLAR_BOAT, name: 'Semi-rigide 10 m', L: 10.0, Lwl: 9.0, B: 3.4, m: 3600, S0: 18, draft: 0.65, b: 1.25, beta: 22, lcg: 3.6,
+  Iz: 3600 * (0.3 * 10) ** 2 * 2.2, nMot: 1, appCdA: 0.004, airX: 3.6, airY: 14, foil: false };
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const wrap = a => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };

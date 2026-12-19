@@ -14,8 +14,9 @@ header { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; pad
 .who small { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: #c8456a; box-shadow: 0 0 0 3px rgba(200, 69, 106, .18); }
 #pad.on .dot { background: var(--mint); box-shadow: 0 0 0 3px rgba(95, 201, 168, .25); }
-#views { display: flex; gap: 6px; margin: 0 auto; }
-#views button { width: 38px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, .7); font: 600 13px var(--font); color: var(--muted); padding: 0; }
+#views { display: flex; gap: clamp(3px, .8vw, 6px); margin: 0 auto; flex: none; }
+.who { min-width: 0; } .who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#views button { width: clamp(30px, 5.2vw, 38px); height: 34px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, .7); font: 600 13px var(--font); color: var(--muted); padding: 0; }
 #views button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
 .spd { font-size: 12px; color: var(--muted); } .spd b { font-size: 24px; color: var(--ink); font-variant-numeric: tabular-nums; }
 button { font-family: var(--font); color: var(--ink); touch-action: none; }
