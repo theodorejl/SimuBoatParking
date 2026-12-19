@@ -26,10 +26,13 @@ const U = ENV.water.material.uniforms, th = wind.cfg.fromDeg * D2R;
 const place = () => {
   boat.position.set(sx, num('lift', foil ? 1.0 : 0.15), sy); boat.rotation.y = -h; tilt.rotation.set(num('heel', 0) * D2R, 0, num('pitch', foil ? 1.5 : 3) * D2R);
 };
+const FK = num('foamK', 1);
 const wake = () => {
   const c = Math.cos(h), s = Math.sin(h), W2 = (xb, zb) => [sx + c * xb - s * zb, sy + s * xb + c * zb];
-  for (const sg of [-1, 1]) { const [bx, by] = W2(foil ? -3.4 : 2.6, sg * 1.0); foam.emit(T, bx, by, -s * sg * 2, c * sg * 2, 0.6 + kn * 0.03, 1.3, 1.6 + kn * 0.07, 0.42); }
-  const [mx, my] = W2(-4.2, 0); foam.emit(T, mx, my, c * 1.2, s * 1.2, 0.9, 1.5, 3.6, 0.45);
+  for (const sg of [-1, 1]) for (let k = 0; k < 3; k++) {                                // brins d'écume le long de la trace de chaque flotteur : trace continue et blanche
+    const [bx, by] = W2((foil ? -3.4 : 2.6) - k * 0.9, sg * (1.0 + 0.25 * k)); foam.emit(T, bx, by, -s * sg * 2, c * sg * 2, (0.6 + kn * 0.03) * FK, 1.3, 1.6 + kn * 0.07, 0.5);
+  }
+  const [mx, my] = W2(-4.2, 0); foam.emit(T, mx, my, c * 1.2, s * 1.2, 0.9 * FK, 1.5, 3.6, 0.55);
 };
 const render = (dt) => {
   place(); const [cx, cy, cz] = vec('cam', '-14,3,8'), [tx, ty, tz] = vec('tgt', '2,1,0');

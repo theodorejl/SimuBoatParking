@@ -11,7 +11,7 @@ ok('le titre de l\'accueil donne le nom complet', /<title>SBS · Seazen Boat Sim
 
 // 2. accueil : modes, autres simulateurs, jaquette
 for (const m of ['Course chronométrée', 'Défi énergie', 'Course multijoueur', 'Vomitomag']) ok(`accueil : carte « ${m} »`, sbs.includes(m));
-for (const l of ['./seazen.html', './seazen.html#multi', './voile.html', './speciaux.html', './index.html#port', './index.html#acad', './pochette.html']) ok(`accueil : lien ${l}`, sbs.includes(`href="${l}"`));
+for (const l of ['./seazen.html', './seazen.html#multi', './voile.html', './speciaux.html', './index.html#port', './index.html#acad', './index.html#menu', './pochette.html']) ok(`accueil : lien ${l}`, sbs.includes(`href="${l}"`));
 const imgs = [...sbs.matchAll(/\/src\/home\/img\/([\w-]+\.jpg)/g)].map(m => m[1]);
 ok('accueil : huit aperçus, tous présents sur le disque', new Set(imgs).size === 8 && [...new Set(imgs)].every(n => existsSync(new URL('../src/home/img/' + n, import.meta.url))), [...new Set(imgs)].join());
 ok('accueil : fond animé branché sur le canevas #bg', sbs.includes('id="bg"') && home.includes('startHome') && existsSync(new URL('../src/home/scene.js', import.meta.url)));
@@ -19,6 +19,7 @@ ok('accueil : ciel au coucher du soleil, semi-rigide', /ensureEnv\('coucher'/.te
 ok('vite : sbs.html et pochette.html sont des entrées de la compilation', /sbs:\s*resolve\(__dirname, 'sbs\.html'\)/.test(vite) && /pochette:\s*resolve\(__dirname, 'pochette\.html'\)/.test(vite));
 
 // 3. point d'entrée et retours
+ok('index.html#menu reste le menu historique (visite guidée « ? » de l\'ancien accueil)', rd('src/tour/content.js').includes("root: '#landing'") && !/location\.hash\s*=\s*['"]{2}|replaceState/.test(rd('src/main.js')));
 ok('index.html sans ancre renvoie vers sbs.html', /if \(!location\.hash\) location\.replace\("sbs\.html"\)/.test(idx));
 ok('ancres #port et #acad gérées par le port', rd('src/main.js').includes('"#port"') && rd('src/main.js').includes('"#acad"'));
 for (const f of ['seazen.html', 'speciaux.html', 'voile.html']) ok(`${f} : retour « Accueil » vers sbs.html`, rd(f).includes('href="./sbs.html">← Accueil'));
