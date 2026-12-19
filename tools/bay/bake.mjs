@@ -3,8 +3,9 @@
 //  - relief : tuiles « Terrarium » (altitudes mondiales agrégées, domaine public / sources ouvertes) zoom 14.
 // usage : node tools/bay/bake.mjs <dossier des données brutes> [dossier de sortie]
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
+import { fileURLToPath } from 'url';
 import { decodePNG, elevAt, writePNG } from './png-dem.mjs';
-const DATA = process.argv[2], OUT = process.argv[3] || new URL('../../src/special/bay/', import.meta.url).pathname;
+const DATA = process.argv[2], OUT = process.argv[3] || fileURLToPath(new URL('../../src/special/bay/', import.meta.url));
 mkdirSync(OUT, { recursive: true });
 const J = f => JSON.parse(readFileSync(`${DATA}/${f}.json`, 'utf8'));
 // ---------- projection locale : x est, y sud (repère du jeu), origine au milieu de la baie ----------
@@ -12,7 +13,7 @@ const LAT0 = 43.6935, LON0 = 7.3380, KX = 80666, KY = 111107;
 const px = lon => (lon - LON0) * KX, py = lat => -(lat - LAT0) * KY;
 const geo = g => g.map(p => [px(p.lon), py(p.lat)]);
 // ---------- grille fine (6 m) ----------
-const C = 6, X0 = -2300, Y0 = -2520, NX = Math.ceil((3400 + 2300) / C) + 1, NY = Math.ceil((2400 + 2520) / C) + 1;
+const C = 6, X0 = -3800, Y0 = -2520, NX = Math.ceil((3400 + 3800) / C) + 1, NY = Math.ceil((2400 + 2520) / C) + 1;
 const gx = i => X0 + i * C, gy = j => Y0 + j * C, idx = (i, j) => j * NX + i;
 // ---------- trait de côte : segments (terre à gauche en regardant le sens du tracé, vue du nord) ----------
 const coast = J('coast').elements.map(e => geo(e.geometry));
@@ -150,7 +151,7 @@ for (const e of J('seamark').elements) {
   const m = { type: ty, x: +px(lon).toFixed(1), y: +py(lat).toFixed(1), name: t['seamark:name'] || t.name || '' };
   if (ty === 'light_minor' || ty === 'light_major') m.colour = t['seamark:light:colour'] || t['seamark:light:1:colour'] || 'white';
   if (ty === 'beacon_cardinal') m.cardinal = t['seamark:beacon_cardinal:category'];
-  if (['light_minor', 'light_major', 'beacon_cardinal'].includes(ty)) marks.push(m);
+  if (['light_minor', 'light_major', 'beacon_cardinal'].includes(ty) && m.x > X0 + 30) marks.push(m);   // hors grille (port de Nice) : écartés
 }
 const data = { origin: { lat: LAT0, lon: LON0 }, grid: { x0: X0, y0: Y0, c: C, nx: NX, ny: NY }, buildings: B, pools, roads, breakwaters: breakw, piers, quays, marks,
   attribution: 'Données © contributeurs OpenStreetMap (ODbL) ; relief : tuiles Terrarium (AWS Open Data).' };

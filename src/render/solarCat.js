@@ -5,7 +5,7 @@
 // clair, bord en bois, avant arrondi en U ; pavois gris ; banquettes à coussins beiges et boudins de dossier ; table ovale
 // sur deux pieds ; siège baquet blanc et petite console à bâbord ; coffre à batteries à tribord ; toit plat de 2 × 4
 // panneaux souples dans un cadre alu sur quatre montants fins ; mât de feu et pavillon à bâbord arrière ; pont arrière
-// dégagé avec trappe ; puits moteur au centre du tableau ; échelle de bain à tribord.
+// dégagé ; puits moteur au centre du tableau ; échelle de bain à tribord.
 // Mesures sur les profils, ramenées aux 7 m : coque ≈ 0,6 m au-dessus de l'eau, pont ≈ 0,75 m, pavois ≈ 0,55 m, toit
 // ≈ 2,05 m au-dessus du pont ; étraves inversées (le haut de la coque finit ≈ 0,6 m en arrière de la pointe, à la
 // flottaison, que l'avant arrondi du pont recouvre) ; hors-bord au centre du tableau, capot au niveau du pont.
@@ -20,12 +20,12 @@ const clamp01 = v => Math.min(1, Math.max(0, v));
 // coque fine : flancs droits, bouchain arrondi, fond en V, tableau plat, étrave inversée (pointe à la flottaison).
 // Deux couleurs à bord net (une rangée de sommets sur la ligne peinte) : blanc au-dessus, bleu marine en dessous.
 function sreHullGeo(L, b, top, cols) {
-  const NS = 44, x0 = -L / 2, xTip = L / 2 + 0.05, xTop = L / 2 - 0.62, xKeel = L / 2 - 0.6, yTip = 0.05, keel0 = -0.3, rows = [];
+  const NS = 56, x0 = -L / 2, xTip = L / 2 + 0.3, xTop = xTip - 0.85, xKeel = xTip - 2.6, yTip = -0.14, keel0 = -0.3, rows = [];   // pointe = point le plus avancé, au niveau du fond ; l'étrave penche vers l'arrière en montant (photos)
   for (let i = 0; i <= NS; i++) {
     const x = x0 + i / NS * (xTip - x0);
     const fb = clamp01((x - xTop) / (xTip - xTop)), fk = clamp01((x - xKeel) / (xTip - xKeel));
-    const yT = yTip + (top - yTip) * Math.sqrt(1 - fb * fb);                 // étrave inversée : quart d'ellipse
-    const yK = yTip - (yTip - keel0) * Math.pow(1 - fk, 0.9);                // étrave inversée sous l'eau aussi : de la pointe, le brion descend en reculant (pas d'avant-pied bombé)
+    const yT = top - (top - yTip) * Math.pow(fb, 1.1);                        // étrave inversée : ligne presque droite, du haut de coque (en arrière) à la pointe (en bas, en avant)
+    const yK = keel0 + (yTip - keel0) * Math.pow(fk, 2.4);                    // fond presque plat, qui remonte légèrement vers la pointe (relevé d'étrave)
     const fw = clamp01((x - 0.9) / (xTip - 0.9)), hw = Math.max(0.004, b / 2 * Math.pow(1 - fw * fw, 0.55));
     const h = Math.max(0.001, yT - yK), yBil = yK + Math.min(0.17, 0.45 * h), yBot = yK + Math.min(0.06, 0.18 * h);
     const yBand = Math.min(yT, Math.max(yBil, 0.1 + 0.1 * clamp01((x - 0.5) / 3)));
@@ -145,12 +145,6 @@ export function createSolarCatModel(opts = {}) {
   const xw = -L / 2 + dn;
   add(tilt, box(0.012, 0.34, 2 * wn), steel, xw, deckY - 0.17, 0);
   for (const sg of [-1, 1]) add(tilt, box(dn, 0.34, 0.012), steel, xw - dn / 2, deckY - 0.17, sg * wn);
-  // trappe du pont arrière
-  const hx = -2.45;
-  add(tilt, box(0.62, 0.008, 0.62), lid, hx, deckY + 0.004, 0);
-  for (const [dx, dz, w, d] of [[0.31, 0, 0.012, 0.63], [-0.31, 0, 0.012, 0.63], [0, 0.31, 0.63, 0.012], [0, -0.31, 0.63, 0.012]]) add(tilt, box(w, 0.012, d), steel, hx + dx, deckY + 0.006, dz);
-  for (const dz of [-0.2, 0.2]) add(tilt, box(0.05, 0.014, 0.08), steel, hx + 0.3, deckY + 0.008, dz);
-
   // pavois gris le long des bords, bas à l'avant ; main courante sur le dessus
   const bw0 = -3.18, bw1 = 2.45, bh = 0.55, bt = 0.04, bwF = bw1 - 0.55;
   const bs = new THREE.Shape(); bs.moveTo(bw0, 0); bs.lineTo(bw0, bh * 0.55); bs.quadraticCurveTo(bw0, bh, bw0 + 0.45, bh);
@@ -162,22 +156,25 @@ export function createSolarCatModel(opts = {}) {
   }
 
   // banquettes avant (coussins beiges) et boudins de dossier sur le pavois
-  const bx0 = 2.15, bx1 = 0.55, bl = bx0 - bx1, bxc = (bx0 + bx1) / 2;
+  const bx0 = 1.15, bx1 = -0.15, bl = bx0 - bx1, bxc = (bx0 + bx1) / 2;
   for (const sg of [-1, 1]) {
     add(tilt, box(bl, 0.4, 0.46), white, bxc, deckY + 0.2, sg * (B / 2 - 0.04 - 0.23));
     add(tilt, rbox(bl - 0.04, 0.08, 0.45, 0.03), cushion, bxc, deckY + 0.44, sg * (B / 2 - 0.04 - 0.23));
-    cylX(0.085, bwF - 0.6, cushion, (bwF + 0.6) / 2, deckY + bh + 0.17, sg * (B / 2 - 0.12));
-    for (const px of [0.8, bwF - 0.2]) add(tilt, new THREE.CylinderGeometry(0.014, 0.014, 0.16, 8), alu, px, deckY + bh + 0.08, sg * (B / 2 - 0.1));
+    cylX(0.085, bl - 0.1, cushion, bxc, deckY + bh + 0.17, sg * (B / 2 - 0.12));
+    for (const px of [bx1 + 0.2, bx0 - 0.2]) add(tilt, new THREE.CylinderGeometry(0.014, 0.014, 0.16, 8), alu, px, deckY + bh + 0.08, sg * (B / 2 - 0.1));
   }
   // coffre à batteries à tribord, sous le même coussin que la banquette avant (pas de banc derrière le poste de barre)
-  add(tilt, box(1.7, 0.4, 0.46), white, -0.35, deckY + 0.2, B / 2 - 0.04 - 0.23);                // coffre à batteries : mêmes coussins que le banc avant
-  add(tilt, rbox(1.66, 0.08, 0.45, 0.03), cushion, -0.35, deckY + 0.44, B / 2 - 0.04 - 0.23);
+  const rx = -1.15, rl = 1.7, rz = B / 2 - 0.04 - 0.23;                                          // banc arrière tribord, derrière la banquette avant
+  add(tilt, box(rl, 0.4, 0.46), white, rx, deckY + 0.2, rz);                                      // coffre à batteries : mêmes coussins que le banc avant
+  add(tilt, rbox(rl - 0.04, 0.08, 0.45, 0.03), cushion, rx, deckY + 0.44, rz);
+  cylX(0.085, rl - 0.1, cushion, rx, deckY + bh + 0.17, B / 2 - 0.12);                             // boudin de dossier sur le pavois, comme à l'avant
+  for (const px of [rx - rl / 2 + 0.2, rx + rl / 2 - 0.2]) add(tilt, new THREE.CylinderGeometry(0.014, 0.014, 0.16, 8), alu, px, deckY + bh + 0.08, B / 2 - 0.1);
 
   // table ovale sur deux pieds
   const ta = 0.865, tr = 0.31, ts = new THREE.Shape();
   ts.moveTo(-ta, -tr); ts.lineTo(ta, -tr); ts.absarc(ta, 0, tr, -Math.PI / 2, Math.PI / 2, false); ts.lineTo(-ta, tr); ts.absarc(-ta, 0, tr, Math.PI / 2, Math.PI * 1.5, false);
   const tg = new THREE.ExtrudeGeometry(ts, { depth: 0.04, bevelEnabled: false, curveSegments: 18 }); tg.rotateX(Math.PI / 2);
-  const txc = bxc - 1;                                                                    // table reculée d'1 m
+  const txc = 0.35;                                                                       // table reculée d'1 m
   add(tilt, tg, sand, txc, deckY + 0.76, 0);
   for (const dx of [-0.75, 0.75]) {
     add(tilt, new THREE.CylinderGeometry(0.035, 0.035, 0.72, 12), alu, txc + dx, deckY + 0.36, 0);
@@ -247,18 +244,21 @@ export function createSolarCatModel(opts = {}) {
   for (let k = 0; k < 3; k++) { const bl2 = add(prop, box(0.025, 0.17, 0.11), steel, 0, 0, 0); bl2.geometry.translate(0, 0.1, 0); bl2.rotation.set(k * 2.094, 0.4, 0); }
   motors.push({ steer, trim, prop });
 
-  let ft = 0;
+  let ft = 0, fph = 0;
   g.userData = {
     tilt, motors, roof, L, B, b, zc, deckY, roofY, roofX, roofL, roofW,
     anchors: { helm: new THREE.Vector3(-1.3, deckY + 1.28, hz), bow: new THREE.Vector3(L / 2 - 0.7, deckY + 1.0, 0), stern: new THREE.Vector3(-L / 2 + 0.5, deckY + 1.3, 0) },
     // rud : angle de barre (rad), trimDeg : trim du moteur (°), thr : gaz −1..1
-    animate(rud, trimDeg, thr, dt) {
+    animate(rud, trimDeg, thr, dt, speed = 0) {
       spin.rotation.z = -rud / (30 * Math.PI / 180) * 4.2;   // ≈ 2/3 de tour de chaque côté ; sens horaire vu du pilote quand on vire à tribord
       lever.rotation.z = -thr * 0.75;                           // vers l'avant pour les gaz, vers l'arrière pour la marche arrière
       for (const m of motors) { m.steer.rotation.y = rud; m.trim.rotation.z = -trimDeg * Math.PI / 180; m.prop.rotation.x += thr * 55 * dt; }
       if (dt > 0) {
+        // vitesse faible : grandes ondulations amples et lentes, le drapeau pend ; vitesse élevée : petites vibrations très rapides, drapeau tendu
+        const k = Math.min(1, Math.max(0, speed / 12)), kk = Math.sqrt(k), amp = 0.12 - 0.10 * kk, freq = 2.6 + 26 * k * k + 6 * kk, kx = 6 + 17 * kk;
+        fph += dt * freq; flag.rotation.z = -0.45 * (1 - k) * (1 - k);
         ft += dt; const P = flagGeo.attributes.position;
-        for (let i = 0; i < P.count; i++) { const x = flagX[i]; P.setZ(i, 0.035 * (x / 0.45) * Math.sin(ft * 9 - x * 14)); }
+        for (let i = 0; i < P.count; i++) { const x = flagX[i]; P.setZ(i, amp * (x / 0.45) * Math.sin(fph - x * kx) + 0.25 * amp * (x / 0.45) * Math.sin(1.9 * fph - x * kx * 1.7 + 1.3)); }
         P.needsUpdate = true;
       }
     },

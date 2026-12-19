@@ -46,7 +46,8 @@ const MODES = [{ v: 'race', t: 'Course chronométrée', d: 'Les six bouées le p
 const PACE = 6;                                                          // délai = parcours à 6 nd de moyenne
 // Les six bouées forment un hexagone de rayon Rc centré en c, tourné de rot degrés ; la dernière (au départ) est posée sur le plan d'eau de la baie
 // de Beaulieu (centre et rotation choisis pour rester à plus de 200 m de toute côte : voir tests/seazenbay.test.mjs).
-const COURSES = [{ n: 'Boucle courte', Rc: 600, c: [500, -500], rot: 0, d: '1,9 mille, délai 19 min', dr: '1,9 mille' }, { n: 'Grand tour', Rc: 1200, c: [1000, -600], rot: 30, d: '3,9 milles, délai 39 min : avec 6 kWh au départ, impossible de tout faire déjaugé', dr: '3,9 milles' }];
+const COURSES = [{ n: 'Boucle courte', Rc: 600, c: [500, -500], rot: 0, d: '1,9 mille, délai 19 min', dr: '1,9 mille' }, { n: 'Grand tour', Rc: 1200, c: [1000, -600], rot: 30, d: '3,9 milles, délai 39 min : avec 6 kWh au départ, impossible de tout faire déjaugé', dr: '3,9 milles' },
+  { n: 'Rade de Villefranche', Rc: 450, c: [-1750, -300], rot: 30, d: '1,5 mille, délai 15 min : la rade de Villefranche-sur-Mer, à l\'ouest du cap Ferrat', dr: '1,5 mille' }];
 const TODS = ['matin', 'midi', 'soir'], CLOUDS = [{ n: 'Aucun nuage', d: 'ciel dégagé' }, { n: 'Nuages rares', d: 'quelques ombres à contourner' }, { n: 'Ciel chargé', d: 'cumulus noirs fréquents' }];
 const WARPS = [1, 2, 4, 8], VIEWS = ['Poursuite', 'Poste de barre', 'Travers', 'Vue du dessus'];
 
@@ -251,7 +252,7 @@ function frame() {
   const wP = s.wP || 0, f = g.float.update(dt, g.ws, T, s.x, s.y, s.h, s.rollExt, 0);
   g.boat.position.set(s.x, f.z * (1 - 0.5 * wP) + s.rise, s.y); g.boat.rotation.y = -s.h;
   g.tilt.rotation.set(f.r * (1 - 0.5 * wP), 0, f.p * (1 - 0.5 * wP) + s.tau * D2R + clamp(s.ax * 0.004, -0.02, 0.03));
-  g.model.userData.animate(s.rud, s.trim, s.thr, run ? dt * warp : 0);
+  g.model.userData.animate(s.rud, s.trim, s.thr, run ? dt * warp : 0, s.speed);
   g.world.update(T, camera.position);
   g.course.meshes.forEach(m => { m.b.position.y = waveHeight(g.ws, m.b.position.x, m.b.position.z, T) * 0.6; m.beam.material.opacity = 0.16 + 0.08 * Math.sin(T * 3); });
   emitFoam(g, run, dt);
@@ -457,10 +458,10 @@ $('nameCancel').onclick = () => closeName(false);
 function act(k) {
   if (!R) return;
   if (k === 'h') toggleHelp(); else if (k === 'm' || k === 'escape') { if (!$('helpov').hidden) toggleHelp(); else openMenu(); }
-  else if (k === 'p' || k === ' ') { if (R.done) return; paused = !paused; $('pausePop').hidden = !paused; }
+  else if (k === 'p') { if (R.done) return; paused = !paused; $('pausePop').hidden = !paused; }
   else if (k === 'v') setView(viewIdx + 1);
-  else if (k >= '1' && k <= '4') setView(+k - 1);
-  else if (k === 'x') R.thrSet = 0;
+  else if (k.length === 5 && k.startsWith('vue') && +k[3] >= 1 && +k[3] <= 4) setView(+k[3] - 1);   // touches & é " ' (AZERTY) ou 1 2 3 4, comme le mode manœuvre
+  else if (k === 'x' || k === ' ') R.thrSet = 0;                                                    // Espace : couper le moteur (point mort)
   // une pression brève fait un cran (2 % de manette, 0,5° de trim) ; l'appui maintenu continue ensuite à vitesse constante
   else if (k === 'arrowup' || k === 'arrowdown') R.thrSet = clamp(Math.round((R.s.thrCmd + (k === 'arrowup' ? 0.02 : -0.02)) * 50) / 50, -0.6, 1);
   else if (k === 'e' || k === 'pageup' || k === 'd' || k === 'pagedown') R.trimSet = clamp(Math.round((R.s.trimCmd + (k === 'e' || k === 'pageup' ? 0.5 : -0.5)) * 2) / 2, P.trimMin, P.trimMax);
@@ -473,7 +474,10 @@ addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' && e.target.type === 'range' && e.key.startsWith('Arrow')) e.target.blur();
   if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase();
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'pageup', 'pagedown'].includes(k)) e.preventDefault();
-  if (inMenu) return; keys.add(k); if (!e.repeat) act(k);
+  if (inMenu) return;
+  const dg = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);                  // les chiffres se lisent par la position de la touche : sur AZERTY, « & » est la touche 1
+  if (dg && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!e.repeat && +dg[1] <= 4) act('vue' + dg[1] + 'x'); return; }
+  keys.add(k); if (!e.repeat) act(k);
   if (!$('namePop').hidden) { e.preventDefault(); keys.clear(); }      // R a ouvert la fenêtre du nom : ne pas y taper « r »
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -497,12 +501,12 @@ function updateHelp() {
   const e = MIN_PLANE;
   $('help').innerHTML = `<h2>Catamaran solaire</h2>
 <h3>Commandes</h3><table>
-<tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>manette des gaz, de −60 % (marche arrière) à 100 % ; <kbd>X</kbd> point mort. On peut aussi cliquer-glisser sur la barre « Gaz ». La manette règle le régime des hélices : la puissance suit à peu près son cube (50 % de manette ≈ 12 % de la puissance).</td></tr>
+<tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>manette des gaz, de −60 % (marche arrière) à 100 % ; <kbd>X</kbd> ou <kbd>Espace</kbd> point mort. On peut aussi cliquer-glisser sur la barre « Gaz ». La manette règle le régime des hélices : la puissance suit à peu près son cube (50 % de manette ≈ 12 % de la puissance).</td></tr>
 <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>barre : le hors-bord central pivote. La poussée orientée fait tourner, donc sans gaz on gouverne mal.</td></tr>
 <tr><td><kbd>E</kbd> <kbd>D</kbd></td><td>trim du moteur : <kbd>E</kbd> relève, <kbd>D</kbd> rentre. La plage verte montre le meilleur trim à la vitesse du moment.</td></tr>
-<tr><td><kbd>V</kbd> · <kbd>1</kbd>–<kbd>4</kbd></td><td>vues : poursuite, poste de barre, travers (pour voir l'assiette), dessus. Glisser la souris pour regarder autour, molette pour le recul.</td></tr>
+<tr><td><kbd>V</kbd> · <kbd>&amp;</kbd> <kbd>é</kbd> <kbd>"</kbd> <kbd>'</kbd></td><td>(ou 1 à 4) vues : poursuite, poste de barre, travers (pour voir l'assiette), dessus. Glisser la souris pour regarder autour, molette pour le recul.</td></tr>
 <tr><td><kbd>T</kbd></td><td>accélérer le temps ×1, ×2, ×4, ×8 (une boucle lente au soleil dure une demi-heure) ; pas en course.</td></tr>
-<tr><td><kbd>P</kbd> <kbd>R</kbd> <kbd>M</kbd></td><td>pause (ou <kbd>Espace</kbd>), recommencer, menu.</td></tr></table>
+<tr><td><kbd>P</kbd> <kbd>R</kbd> <kbd>M</kbd></td><td>pause, recommencer, menu. <kbd>Espace</kbd> coupe le moteur (point mort).</td></tr></table>
 <h3>Deux modes, mêmes bouées</h3><p>Passez les six bouées dans l'ordre (la suivante porte un faisceau jaune) ; la dernière ramène au départ.</p>
 <p><b>Course chronométrée</b> : le plus vite possible. Votre nom est demandé à chaque départ (le dernier est proposé : <kbd>Entrée</kbd> pour le garder). Le chrono part au premier coup de gaz et s'arrête à la sixième bouée ; à chaque bouée, l'écart avec le temps de passage du record. Conditions fixes pour que les temps se comparent : vent de ${RACE.wkn} nœuds, vagues de ${RACE.wave} cm, batterie pleine, mêmes rafales. Classement des ${LB_MAX} meilleurs temps par parcours, gardé dans ce navigateur (il ne suit pas d'un ordinateur à l'autre).</p>
 <p><b>Défi énergie</b> : avant le délai, calculé sur une moyenne de ${PACE} nœuds. Score : 1000 si les panneaux ont tout payé, 0 à 2000 Wh tirés de la batterie par mille ; chaque pour-cent de retard retire 3 % du score.</p>

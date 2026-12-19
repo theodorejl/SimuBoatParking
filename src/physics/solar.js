@@ -21,7 +21,7 @@ const D2R = Math.PI / 180;
 export const SOLAR_BOAT = {
   name: 'Catamaran solaire', L: 7.5, Lwl: 7.0, B: 2.5, m: 1900, S0: 11, draft: 0.45,
   b: 0.85, beta: 15, lcg: 2.7,                // coque planante : largeur au bouchain (m), V (°), centre de gravité depuis le tableau (m)
-  Iz: 1900 * (0.3 * 7.5) ** 2 * 1.4,          // inertie en lacet (rayon de giration 0,3 L, + masse ajoutée)
+  Iz: 1900 * (0.3 * 7.5) ** 2 * 2.4,          // inertie en lacet (rayon de giration 0,3 L, masse ajoutée, ombrière et poids de la poupe) : le lacet s'installe en ≈ 1,5 s
   mxk: 1.08, myk: 1.9,                        // masses ajoutées (avance, dérive)
   pMax: 50, nMot: 2, etaPT: 0.90, pLoss: 0.15, propD: 0.33, etaB0: 0.52, etaB1: 0.72, wake: 0.04,
   appCdA: 0.003,                              // embases des deux hors-bord (m²)
@@ -172,19 +172,24 @@ export function stepSolar(s, env, inp, dt, p = SOLAR_BOAT) {
   const dMax = 30 * D2R * Math.min(1, Math.pow(12.9 / Math.max(12.9, Math.abs(u)), 1.5));   // butée réduite au-delà de 25 nd (un moteur braqué à fond à 75 nd n'est pas réaliste)
   s.rud += clamp(inp.steer * dMax - s.rud, -dt * 0.9, dt * 0.9);
   const mx = p.m * p.mxk, my = p.m * p.myk, wP = Rr.wP;
-  const Ydamp = (2400 + 2600 * Math.abs(u)) * (1 - 0.35 * wP) + 9000 * Math.abs(s.v);
+  // portance latérale des carènes : planantes, elles dérapent beaucoup plus qu'en déplacement (le bateau « glisse » vers l'extérieur du virage)
+  const Ydamp = (2400 + 2600 * Math.abs(u)) * (1 - 0.72 * wP) + 9000 * Math.abs(s.v);
   const xm = 3.4, Ylift = 0.5 * RHO * u * Math.abs(u) * 0.07 * s.rud;     // embases : 2 × 0,035 m² de surface latérale efficace
   const Ty = -T * Math.sin(s.rud) - Ylift;                                  // effort latéral à l'arrière (vers bâbord quand on vire à tribord)
-  const du = (T * Math.cos(s.rud) - Math.sign(u || 1) * Rr.total + Fwx + p.m * s.v * s.r) / mx;
+  // traînée induite par le dérapage : la force latérale de la carène n'est pas gratuite, elle freine le bateau dans les virages serrés
+  const Rind = Ydamp * s.v * s.v / Math.max(1.0, Math.hypot(u, s.v)), Rrud = Math.abs(T) * (1 - Math.cos(s.rud)) * 0.6;
+  const du = (T * Math.cos(s.rud) - Math.sign(u || 1) * (Rr.total + Rind) - Math.sign(T || 1) * Rrud + Fwx + p.m * s.v * s.r) / mx;
   const dv = (-Ydamp * s.v + Fwy + Ty - p.m * u * s.r) / my;
-  const Nr = 3000 + 5200 * Math.abs(u), dr = (-Ty * xm - Nr * s.r) / p.Iz;
+  // stabilité de route : la force latérale de la carène s'applique 0,15 m (déplacement) à 0,6 m (planant) derrière le centre de gravité, elle ramène l'étrave dans le sens de la route
+  const Nr = 3000 + 5200 * Math.abs(u), dr = (-Ty * xm - Nr * s.r + (0.15 + 0.45 * wP) * Ydamp * s.v) / p.Iz;
   s.ax = du; s.u += du * dt; s.v += dv * dt; s.r += dr * dt; s.h = wrap(s.h + s.r * dt);
   s.x += (s.u * cu - s.v * su) * dt; s.y += (s.u * su + s.v * cu) * dt; s.speed = Math.hypot(s.u, s.v); s.dist += s.speed * dt;
   s.R = Rr; s.thrust = T; s.pShaft = shaft; s.pElec = pElec; s.wP = wP;
   // attitude : assiette (lissée) et hauteur — la coque s'enfonce sur la bosse puis sort de l'eau en déjaugeant
   s.tau += (Rr.tau - s.tau) * Math.min(1, dt / 0.6);
   const squat = -0.10 * sstep(0.3, 0.6, Rr.Fn) * (1 - wP), lift = 0.16 * wP; s.rise += (squat + lift - s.rise) * Math.min(1, dt / 0.6);
-  s.rollExt = -s.r * u * 0.01 * (1 - 0.5 * wP);
+  // gîte : un catamaran à ombrière haute se couche vers l'extérieur du virage (accélération centripète u·r), avec un temps de réponse de ≈ 0,5 s
+  s.rollExt += (-clamp(0.42 * u * s.r / G0, -0.22, 0.22) - s.rollExt) * Math.min(1, dt / 0.5);
   // bilan batterie
   s.pSolar = pSol; let pB = pElec + p.hotel - pSol;   // kW > 0 : décharge
   const dE = pB * dt / 3600;

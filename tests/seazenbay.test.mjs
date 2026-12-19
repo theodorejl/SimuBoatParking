@@ -10,9 +10,9 @@ const bay = makeBay({ json, height: new Int16Array(buf('height.bin')), cls: new 
 const G = json.grid, CO = json.coarse, KX = 80666, KY = 111107, ll = (lat, lon) => [(lon - json.origin.lon) * KX, -(lat - json.origin.lat) * KY];
 
 ok('tailles des fichiers = grilles', bay.height.length === G.nx * G.ny && bay.cls.length === G.nx * G.ny && bay.coarse.length === CO.nx * CO.ny, `${G.nx}×${G.ny} et ${CO.nx}×${CO.ny}`);
-ok('pas de grille de 6 m, 5,7 km × 4,9 km', G.c === 6 && G.nx * G.c > 5600 && G.ny * G.c > 4800);
+ok('pas de grille de 6 m, 7,2 km × 4,9 km (de Villefranche au cap Ferrat)', G.c === 6 && G.nx * G.c > 7100 && G.ny * G.c > 4800 && G.x0 <= -3800);
 let land = 0, sea = 0; for (let k = 0; k < bay.height.length; k++) bay.height[k] >= 0 ? land++ : sea++;
-ok('part de terre plausible (15 à 30 %)', land / (land + sea) > 0.15 && land / (land + sea) < 0.3, `${(100 * land / (land + sea)).toFixed(1)} %`);
+ok('part de terre plausible (15 à 35 %)', land / (land + sea) > 0.15 && land / (land + sea) < 0.35, `${(100 * land / (land + sea)).toFixed(1)} %`);
 // relief : points connus
 const at = (lat, lon) => bay.hAt(...ll(lat, lon));
 ok('le milieu de la baie est de la mer', at(43.696, 7.345) < 0 && at(43.690, 7.350) < 0);
@@ -38,7 +38,7 @@ const far = (x, y) => { let b = 1e9; for (const p of lands) { const d = (p[0] - 
 // parcours de SeaZen (mêmes constantes que src/special/main.js)
 const src = readFileSync(new URL('../src/special/main.js', import.meta.url), 'utf8');
 const crs = [...src.matchAll(/Rc: (\d+), c: \[(-?\d+), (-?\d+)\], rot: (-?\d+)/g)].map(m => ({ Rc: +m[1], c: [+m[2], +m[3]], rot: +m[4] }));
-ok('deux parcours déclarés', crs.length === 2, crs.map(c => c.Rc).join());
+ok('trois parcours déclarés (dont la rade de Villefranche)', crs.length === 3, crs.map(c => c.Rc).join());
 for (const C of crs) {
   const pts = []; for (let k = 1; k <= 6; k++) { const th = k * Math.PI / 3 + C.rot * Math.PI / 180; pts.push([C.c[0] + C.Rc * Math.sin(th), C.c[1] - C.Rc * Math.cos(th)]); }
   let mn = 1e9; for (let k = 0; k < 6; k++) { const a = pts[k], b = pts[(k + 1) % 6]; for (let t = 0; t <= 12; t++) mn = Math.min(mn, far(a[0] + (b[0] - a[0]) * t / 12, a[1] + (b[1] - a[1]) * t / 12), bay.distSolid(a[0] + (b[0] - a[0]) * t / 12, a[1] + (b[1] - a[1]) * t / 12)); }

@@ -106,4 +106,20 @@ ok('dessin : un seul hors-bord, au centre du tableau', (model.match(/motors\.pus
   const MODEL = readFileSync(new URL('../src/render/solarCat.js', import.meta.url), 'utf8');
   ok('dessin : plus de mât de feu ni de banc derrière le poste, dossier plat, volant et manette animés', !/mât de feu blanc/.test(MODEL) && !/-2\.05/.test(MODEL) && /const back = add\(tilt, rbox/.test(MODEL) && /spin\.rotation\.z/.test(MODEL) && /lever\.rotation\.z/.test(MODEL) && /m\.steer\.rotation\.y = rud;/.test(MODEL));
 }
+// ---- giration à pleine vitesse : le bateau dérape, ralentit, se couche, le lacet s'installe en ≈ 1 s ----
+{
+  const s0 = createSolarState(0, 0, 0, 23); s0.thrCmd = s0.thr = 1; for (let t = 0; t < 60; t += 1 / 120) stepSolar(s0, calm, { steer: 0 }, 1 / 120);
+  const u0 = s0.u; let tR = null, rMax = 0, rollMax = 0;
+  for (let t = 0; t < 20; t += 1 / 120) { stepSolar(s0, calm, { steer: 1 }, 1 / 120); rMax = Math.max(rMax, Math.abs(s0.r)); rollMax = Math.max(rollMax, Math.abs(s0.rollExt)); if (tR === null && Math.abs(s0.r) > 0.8 * 0.1485) tR = t; }
+  const rad = s0.speed / Math.abs(s0.r), beta = Math.atan2(Math.abs(s0.v), s0.u) * 180 / Math.PI;
+  ok('virage à 20 nd, barre à fond : perd 10 à 30 % de vitesse', s0.speed < 0.9 * u0 && s0.speed > 0.7 * u0, `${(u0 / KN).toFixed(1)} → ${(s0.speed / KN).toFixed(1)} nd`);
+  ok('virage à 20 nd : dérapage de 3 à 12°, rayon de 5 à 10 longueurs, gîte de 2 à 12° vers l\'extérieur', beta > 3 && beta < 12 && rad > 5 * 7.5 && rad < 10 * 7.5 && rollMax > 0.035 && rollMax < 0.21, `dérapage ${beta.toFixed(1)}°, rayon ${rad.toFixed(0)} m, gîte ${(rollMax * 57.3).toFixed(1)}°`);
+  ok('virage à 20 nd : le lacet ne s\'installe pas d\'un coup (> 0,5 s pour 80 % de la vitesse de rotation)', tR !== null && tR > 0.5, `${tR && tR.toFixed(2)} s`);
+}
+{
+  const mainSrc = readFileSync(new URL('../src/special/main.js', import.meta.url), 'utf8'), mod = readFileSync(new URL('../src/render/solarCat.js', import.meta.url), 'utf8');
+  ok('touches : chiffres lus par la position de la touche (& é " \' sur AZERTY), Espace coupe le moteur', /Digit\|Numpad/.test(mainSrc) && /k === 'x' \|\| k === ' '\) R\.thrSet = 0/.test(mainSrc) && !/k === 'p' \|\| k === ' '/.test(mainSrc));
+  ok('drapeau : amplitude et fréquence dépendent de la vitesse, pas de trappe, étrave à pointe basse', /speed \/ 12/.test(mod) && /animate\(rud, trimDeg, thr, dt, speed/.test(mod) && !/trappe du pont/.test(mod) && /yTip = -0\.14/.test(mod));
+  ok('parcours de la rade de Villefranche et limite de plan d\'eau jusqu\'à Nice', /Rade de Villefranche/.test(mainSrc) && /> 4200/.test(mainSrc));
+}
 console.log(fail ? `\n${fail} ÉCHEC(S)` : '\nTout est bon'); process.exit(fail ? 1 : 0);

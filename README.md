@@ -287,7 +287,7 @@ Le pilote (`src/academy/pilot.js`, `plans2.js`) suit un tracé sur la physique r
 
 ## SeaZen : la baie de Beaulieu / Saint-Jean-Cap-Ferrat
 
-Le plan d'eau de SeaZen n'est plus un océan vide : c'est la baie réelle, à l'échelle 1:1 (5,7 km × 4,9 km détaillés, relief lointain jusqu'aux montagnes). Le bateau s'arrête s'il touche la côte ou une digue ; le plan d'eau est limité à 4,2 km du centre du parcours.
+Le plan d'eau de SeaZen n'est plus un océan vide : c'est la baie réelle, à l'échelle 1:1 (7,2 km × 4,9 km détaillés, de la rade de Villefranche-sur-Mer à Beaulieu, relief lointain jusqu'aux montagnes ; troisième parcours « Rade de Villefranche »). Le bateau s'arrête s'il touche la côte ou une digue ; le plan d'eau est limité à 4,2 km du centre du parcours.
 
 | Élément | Source | Fidélité |
 |---|---|---|
@@ -305,7 +305,7 @@ Fabrication : `node tools/bay/bake.mjs <données brutes> [sortie]` (données Ope
 
 ## Tests
 
-`npm test` lance 937 vérifications. Elles portent sur :
+`npm test` lance 945 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - baie de SeaZen : fichiers, trait de côte, amers, bâtiments, parcours à plus de 150 m de la côte ;
 - académie : exercices cohérents, scénario résolu sur le port, 35 démonstrations rejouées jusqu'à la réussite sans choc ;
