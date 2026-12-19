@@ -1,6 +1,6 @@
 // SeaZen en multijoueur : 1 à 4 bateaux dans la même partie, écran partagé, une manette (téléphone) par joueur.
 // Le Mac garde toute la physique ; les téléphones n'envoient que leurs boutons (voir src/multi/link.js et tools/lan-plugin.mjs).
-// Deux parties : « Course » (une vingtaine de portes, slaloms et lignes droites, ≈ 2 min) et « Ne pas faire vomir Magali »
+// Deux parties : « Course » (une vingtaine de portes, slaloms et lignes droites, ≈ 2 min) et « Vomitomag »
 // (deux minutes de boucle dans une grosse houle ; celui dont Magali vomit le moins gagne).
 import * as THREE from 'three';
 import qrcode from 'qrcode-generator';
@@ -24,7 +24,7 @@ const fmtT = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}
 const mulberry32 = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const MODES = {
   course: { nom: 'Course', d: 'Une vingtaine de portes à franchir dans l\'ordre : slaloms serrés, lignes droites à fond. Le plus rapide gagne.', wkn: 8, wave: 20, wdir: 200, cap: 240 },
-  magali: { nom: 'Ne pas faire vomir Magali', d: 'Un petit tour de 800 m (≈ 2 min) dans une grosse houle, avec Magali à l\'étrave. Celui dont Magali vomit le moins gagne ; à égalité, le plus rapide.', wkn: 16, wave: 110, wdir: 200, cap: 240 },
+  magali: { nom: 'Vomitomag', d: 'Un petit tour de 800 m (≈ 2 min) dans une grosse houle, avec Magali à l\'étrave. Celui dont Magali vomit le moins gagne ; à égalité, le plus rapide.', wkn: 16, wave: 110, wdir: 200, cap: 240 },
 };
 const BOOST = 1.3, LOCAL = { st: 0, a: false, r: false };
 
