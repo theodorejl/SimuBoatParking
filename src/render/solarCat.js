@@ -245,6 +245,13 @@ export function createSolarCatModel(opts = {}) {
   motors.push({ steer, trim, prop });
 
   let ft = 0, fph = 0;
+  if (opts.foils) {   // foils : deux mâts et deux ailes sous chaque coque (carbone sombre), qui sortent de l'eau quand le bateau vole
+    const carbon = M(0x20262d, 0.35, 0.4);
+    for (const sg of [-1, 1]) for (const [fx, ch] of [[1.3, 0.3], [-2.5, 0.4]]) {
+      add(tilt, box(0.07, 1.25, 0.24), carbon, fx, -0.5, sg * zc);                        // mât
+      add(tilt, box(ch, 0.045, 1.5), carbon, fx - 0.02, -1.12, sg * zc);                  // aile
+    }
+  }
   g.userData = {
     tilt, motors, roof, L, B, b, zc, deckY, roofY, roofX, roofL, roofW,
     anchors: { helm: new THREE.Vector3(-1.3, deckY + 1.28, hz), bow: new THREE.Vector3(L / 2 - 0.7, deckY + 1.0, 0), stern: new THREE.Vector3(-L / 2 + 0.5, deckY + 1.3, 0) },

@@ -247,9 +247,9 @@ export function buildBayWorld(scene, bay) {
   scene.add(grp);
   const api = {
     kind: 'bay', grp, bay, marks: [], mtn: { position: { set() {} } }, shore: { tex: shoreTex, rect: new THREE.Vector4(X0 - C / 2, Y0 - C / 2, sw * SR, sh * SR) },
-    update(T, cam) {
+    update(T, cam, range = 2600) {
       for (const l of lamps) l.m.material.color.setHex(l.pat(T) ? l.col : 0x222222);
-      for (const ck of chunks) { const d = Math.hypot(ck.cx - cam.x, ck.cy - cam.z), vis = d < 2600; for (let k = 1; k < ck.meshes.length; k++) ck.meshes[k].visible = vis; }
+      for (const ck of chunks) { const d = Math.hypot(ck.cx - cam.x, ck.cy - cam.z), vis = d < range; for (let k = 1; k < ck.meshes.length; k++) ck.meshes[k].visible = vis; }
     },
     dispose() { scene.remove(grp); disposables.forEach(o => o.dispose && o.dispose()); shoreTex.dispose(); },
   };

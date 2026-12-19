@@ -4,7 +4,7 @@
 // Actif seulement avec le serveur de développement (`npm run dev:lan`) ; absent du site compilé.
 import os from 'node:os';
 
-export const MAX_PLAYERS = 4, SLOT_KEEP_MS = 90000, PAD_ONLINE_MS = 2500;
+export const MAX_PLAYERS = 8, SLOT_KEEP_MS = 90000, PAD_ONLINE_MS = 2500;
 
 export function lanAddresses() {
   // le Wi-Fi (en0) d'abord, comme dans « Lancer multijoueur.command » ; ponts de partage de connexion et VPN ensuite

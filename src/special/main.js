@@ -36,7 +36,7 @@ function lbTable(list, me, n) {
   if (mi >= n) h += `<tr class="skip"><td colspan="4">…</td></tr>` + row(me, mi);
   return `<table class="lb"><thead><tr><th>#</th><th>Nom</th><th>Temps</th><th>Date</th></tr></thead><tbody>${h}</tbody></table>`;
 }
-const cfg = { motor: 50, mode: 'race', course: 0, tod: 'midi', clouds: 1, wkn: 8, wave: 20, soc: 6, wdir: 200 };
+const cfg = { foils: false, motor: 50, mode: 'race', course: 0, tod: 'midi', clouds: 1, wkn: 8, wave: 20, soc: 6, wdir: 200 };
 // course : conditions identiques pour tous (les temps se comparent), batterie pleine, rafales tirées d'une graine fixe
 const RACE = { wkn: 8, wave: 20, wdir: 200 }, NAME_KEY = 'seazen.player', BOARDS = {};
 // Moteur (puissance électrique totale des deux hors-bord) : 4 et 20 kW sont les moteurs de la brochure SeaZen, 50 kW l'hypothèse de base du jeu,
@@ -102,7 +102,7 @@ function disposeRun() {
 function startRun(name) {
   if (!BAY) { toast('Chargement de la baie de Beaulieu…', '', 'load', 8); loadBay().then(b => { BAY = b; startRun(name); }); return; }
   const race = cfg.mode === 'race', K = race ? { ...cfg, ...RACE, soc: P.battery } : cfg;   // conditions de la partie
-  P.pMax = cfg.motor; calcMarks();
+  P.pMax = cfg.motor; P.foil = !!cfg.foils; calcMarks();
   disposeRun(); ENV = stage.ensureEnv(cfg.tod); stage.resize();
   if (!WORLD) WORLD = buildBayWorld(scene, BAY);
   const world = WORLD, C = COURSES[cfg.course], course = buildCourse(C);
@@ -112,7 +112,7 @@ function startRun(name) {
   g.mode = race ? 'race' : 'energy'; g.player = name || ''; g.rt = 0; g.rtOn = false; g.splits = []; g.lastGap = null; g.rec = race ? LB.list(cfg.course)[0] || null : null;
   g.wind = createWind({ fromDeg: K.wdir, kn: K.wkn, gustPct: 20, shiftDeg: 6 }, race ? mulberry32(20261216 + cfg.course) : undefined); updateWind(g.wind, 0.01);
   g.ws = waveSet(K.wdir, K.wkn, K.wave); setWaves(ENV.water, g.ws);
-  g.model = createSolarCatModel(); g.boat = new THREE.Group(); g.tilt = g.model.userData.tilt; g.boat.add(g.model); scene.add(g.boat);
+  g.model = createSolarCatModel({ foils: cfg.foils }); g.boat = new THREE.Group(); g.tilt = g.model.userData.tilt; g.boat.add(g.model); scene.add(g.boat);
   g.float = new FloatMotion(P.L, P.B, { Th: 1.6, Tr: 1.8, Tp: 1.7, zeta: 0.45 });
   // départ à 12 m à bâbord de la 6e bouée, étrave vers la première
   const S = course.pts[5], a0 = Math.atan2(course.pts[0].y - S.y, course.pts[0].x - S.x), x0 = S.x + 12 * Math.sin(a0), y0 = S.y - 12 * Math.cos(a0), h0 = Math.atan2(course.pts[0].y - y0, course.pts[0].x - x0);
@@ -256,8 +256,8 @@ function frame() {
   }
   // attitude : la coque suit la houle ; déjaugée, elle s'en affranchit en partie, se soulève et prend son assiette de planing
   const wP = s.wP || 0, f = g.float.update(dt, g.ws, T, s.x, s.y, s.h, s.rollExt, 0);
-  g.boat.position.set(s.x, f.z * (1 - 0.5 * wP) + s.rise, s.y); g.boat.rotation.y = -s.h;
-  g.tilt.rotation.set(f.r * (1 - 0.5 * wP), 0, f.p * (1 - 0.5 * wP) + s.tau * D2R + clamp(s.ax * 0.004, -0.02, 0.03));
+  g.boat.position.set(s.x, f.z * (1 - 0.5 * wP) * (1 - 0.85 * s.fh) + s.rise + s.fh * 1.0, s.y); g.boat.rotation.y = -s.h;
+  g.tilt.rotation.set(f.r * (1 - 0.5 * wP) * (1 - 0.7 * s.fh), 0, f.p * (1 - 0.5 * wP) * (1 - 0.7 * s.fh) + s.tau * D2R + clamp(s.ax * 0.004, -0.02, 0.03));
   g.model.userData.animate(s.rud, s.trim, s.thr, run ? dt * warp : 0, s.speed);
   g.world.update(T, camera.position);
   g.course.meshes.forEach(m => { m.b.position.y = waveHeight(g.ws, m.b.position.x, m.b.position.z, T) * 0.6; m.beam.material.opacity = 0.16 + 0.08 * Math.sin(T * 3); });
@@ -544,6 +544,7 @@ function mk(parent, items, key, render) {
 mk('modes', MODES, 'mode', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('tods', TODS.map(k => ({ v: k, t: TOD[k].n, d: `soleil à ${TOD[k].elev}°, ${fr(solarKW(TOD[k].elev), 1)} kW` })), 'tod', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('motors', MOTORS, 'motor', o => `<b>${o.t}</b><span>${o.d}</span>`);
+mk('foilOpt', [{ v: false, t: 'Sans foils', d: 'sur ses coques (planant)' }, { v: true, t: 'Avec foils', d: 'vol à ≈ 1 m au-dessus de 17 nd, moins de traînée' }], 'foils', o => `<b>${o.t}</b><span>${o.d}</span>`);
 mk('cloudsOpt', CLOUDS, 'clouds', o => `<b>${o.n}</b><span>${o.d}</span>`);
 function refreshMenu() {
   const race = cfg.mode === 'race';

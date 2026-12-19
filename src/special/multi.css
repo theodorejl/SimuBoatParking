@@ -7,6 +7,18 @@
 #mlobby .back { color: var(--muted); text-decoration: none; font-size: 12px; }
 .mcols { display: grid; grid-template-columns: 1fr 220px; gap: 22px; }
 .opts.four { grid-template-columns: repeat(4, 1fr); }
+.opts.eight { grid-template-columns: repeat(8, 1fr); }
+.opts.eight .opt span { display: none; }
+.opts.eight .opt { text-align: center; }
+.mv.sm .chip { font-size: 11px; padding: 2px 7px; }
+.mv.sm .chip.big { font-size: 13px; }
+.mv.sm .tag { border-top-width: 4px; border-left-width: 4px; }
+.mv.sm .mtop { left: 40px; top: 6px; }
+.mv.sm .spd b { font-size: 18px; }
+.mv.sm .spd { padding: 1px 8px; font-size: 10px; }
+.mv.sm .mood { grid-template-columns: auto 44px auto; gap: 5px; padding: 3px 8px; font-size: 11px; }
+.mv.sm .cd { font-size: 44px; }
+.mv.sm .fin { font-size: 18px; }
 .mslots { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .mslots li { display: grid; grid-template-columns: 14px auto 1fr; gap: 10px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 9px; padding: 7px 11px; }
 .mslots i { width: 14px; height: 14px; border-radius: 50%; }

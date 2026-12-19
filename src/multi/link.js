@@ -3,6 +3,7 @@
 // Hors serveur de développement (site compilé), import.meta.hot n'existe pas : connect renvoie null.
 export const SLOTS = [
   { n: 1, nom: 'Rouge', c: '#e5484d' }, { n: 2, nom: 'Bleu', c: '#3b82f6' }, { n: 3, nom: 'Jaune', c: '#f2b01e' }, { n: 4, nom: 'Vert', c: '#2fb67c' },
+  { n: 5, nom: 'Orange', c: '#f06a2b' }, { n: 6, nom: 'Violet', c: '#8b5cf6' }, { n: 7, nom: 'Rose', c: '#ec5fa0' }, { n: 8, nom: 'Turquoise', c: '#14b8c4' },
 ];
 
 export function connect(role, opts = {}) {

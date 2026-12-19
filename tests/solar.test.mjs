@@ -79,7 +79,7 @@ const tr = run(0.38, 40, calm, 20, { steer: 1 }), rad = tr.speed / Math.abs(tr.r
 ok('giration lente (≈ 5 nd) : rayon de 2 à 5 longueurs', rad > 2 * P.L && rad < 5 * P.L, `${rad.toFixed(0)} m à ${kn(tr).toFixed(1)} nd`);
 ok('barre à droite : le cap augmente (virage à tribord)', tr.r > 0);
 const tf = run(1, 30, calm, 20, { steer: 1, u: 20 * KN }), radF = tf.speed / Math.abs(tf.r);
-ok('giration déjaugée : rayon de 4 à 9 longueurs', radF > 4 * P.L && radF < 9 * P.L, `${radF.toFixed(0)} m à ${kn(tf).toFixed(1)} nd`);
+ok('giration déjaugée : rayon de 1 à 4 longueurs (la barre doit mordre)', radF > 1 * P.L && radF < 4 * P.L, `${radF.toFixed(0)} m à ${kn(tf).toFixed(1)} nd`);
 const noThr = run(0, 20, calm, 20, { steer: 1, u: 1.5 * KN }); ok('sans gaz, à 1,5 nd, la barre agit à peine', Math.abs(noThr.r) < 0.02, (noThr.r * 57.3).toFixed(2) + ' °/s');
 const sa = run(0, 40, { elev: 60, cloudK: 1, wind: { x: 0, y: 10 * KN } }); ok('vent seul : le bateau dérive sous le vent', sa.y > 1, `y=${sa.y.toFixed(1)} m`);
 
@@ -89,7 +89,7 @@ ok('table de résistance : écart < 2 % au calcul direct', maxErr < 0.02, (maxEr
 
 // 12. Page de jeu : commandes et textes cohérents avec la physique
 const main = readFileSync(new URL('../src/special/main.js', import.meta.url), 'utf8'), html = readFileSync(new URL('../seazen.html', import.meta.url), 'utf8');
-ok('page : plus de commande de foils (touche F, bouton, état)', !/foilOn|toggleFoil|\.fd\b|'f'/.test(main) && !/foilBtn|Foils/.test(html));
+ok('page : foils seulement en option du menu (pas de touche F ni de bouton en jeu), désactivés par défaut', !/foilOn|toggleFoil|\.fd\b|'f'/.test(main) && !/foilBtn/.test(html) && /foils: false/.test(main) && /id="foilOpt"/.test(html));
 ok('page : trim sur E / D, gaz ↑ ↓, barre ← →', /keys\.has\('e'\)/.test(main) && /keys\.has\('d'\)/.test(main) && /arrowup/.test(main) && /arrowright/.test(main));
 ok('page : contrôle d\'occultation exposé (__proj)', /window\.__proj\s*=/.test(main));
 ok('page : hors-bord de 50 kW annoncé comme hypothèse, écart avec la brochure dit', /50 kW/.test(html) && /hypothèse/.test(html) && /6 kW et 7 nœuds/.test(html) && P.pMax === 50);
@@ -112,9 +112,9 @@ ok('dessin : un seul hors-bord, au centre du tableau', (model.match(/motors\.pus
   const u0 = s0.u; let tR = null, rMax = 0, rollMax = 0;
   for (let t = 0; t < 20; t += 1 / 120) { stepSolar(s0, calm, { steer: 1 }, 1 / 120); rMax = Math.max(rMax, Math.abs(s0.r)); rollMax = Math.max(rollMax, Math.abs(s0.rollExt)); if (tR === null && Math.abs(s0.r) > 0.8 * 0.1485) tR = t; }
   const rad = s0.speed / Math.abs(s0.r), beta = Math.atan2(Math.abs(s0.v), s0.u) * 180 / Math.PI;
-  ok('virage à 20 nd, barre à fond : perd 10 à 30 % de vitesse', s0.speed < 0.9 * u0 && s0.speed > 0.7 * u0, `${(u0 / KN).toFixed(1)} → ${(s0.speed / KN).toFixed(1)} nd`);
-  ok('virage à 20 nd : dérapage de 3 à 12°, rayon de 5 à 10 longueurs, gîte de 2 à 12° vers l\'extérieur', beta > 3 && beta < 12 && rad > 5 * 7.5 && rad < 10 * 7.5 && rollMax > 0.035 && rollMax < 0.21, `dérapage ${beta.toFixed(1)}°, rayon ${rad.toFixed(0)} m, gîte ${(rollMax * 57.3).toFixed(1)}°`);
-  ok('virage à 20 nd : le lacet ne s\'installe pas d\'un coup (> 0,5 s pour 80 % de la vitesse de rotation)', tR !== null && tR > 0.5, `${tR && tR.toFixed(2)} s`);
+  ok('virage à 20 nd, barre à fond : perd 10 à 65 % de vitesse', s0.speed < 0.9 * u0 && s0.speed > 0.35 * u0, `${(u0 / KN).toFixed(1)} → ${(s0.speed / KN).toFixed(1)} nd`);
+  ok('virage à 20 nd : dérapage de 3 à 12°, rayon de 1 à 5 longueurs, gîte de 2 à 12° vers l\'extérieur', beta > 3 && beta < 12 && rad > 1 * 7.5 && rad < 5 * 7.5 && rollMax > 0.035 && rollMax < 0.21, `dérapage ${beta.toFixed(1)}°, rayon ${rad.toFixed(0)} m, gîte ${(rollMax * 57.3).toFixed(1)}°`);
+  ok('virage à 20 nd : le lacet ne s\'installe pas d\'un coup (> 0,25 s pour 80 % de la vitesse de rotation)', tR !== null && tR > 0.25, `${tR && tR.toFixed(2)} s`);
 }
 {
   const mainSrc = readFileSync(new URL('../src/special/main.js', import.meta.url), 'utf8'), mod = readFileSync(new URL('../src/render/solarCat.js', import.meta.url), 'utf8');
@@ -122,4 +122,15 @@ ok('dessin : un seul hors-bord, au centre du tableau', (model.match(/motors\.pus
   ok('drapeau : amplitude et fréquence dépendent de la vitesse, pas de trappe, étrave à pointe basse', /speed \/ 12/.test(mod) && /animate\(rud, trimDeg, thr, dt, speed/.test(mod) && !/trappe du pont/.test(mod) && /yTip = -0\.14/.test(mod));
   ok('parcours de la rade de Villefranche, limite de plan d\'eau de 4,2 km conservée', /Rade de Villefranche/.test(mainSrc) && /> 4200/.test(mainSrc));
 }
+// très grande vitesse : on doit pouvoir tourner (moteur de 1 100 kW, braquage à fond pendant 5 s)
+{ const pm = P.pMax; P.pMax = 1100; const out = {};
+  for (const lim of [40, 60, 90]) { const st = createSolarState(0, 0, 0, 23); const run = (n, steer) => { for (let i = 0; i < n; i++) { const k = st.speed / KN; stepSolar(st, { elev: 60, cloudK: 1, wind: { x: 0, y: 0 } }, { steer, dThr: 0, thrSet: k > lim ? Math.max(0, st.thrCmd - 0.002) : Math.min(1, st.thrCmd + 0.002), dTrim: 0, trimSet: k > 3 ? bestTrim(st.u).best : null }, 1 / 120); st.soc = 23; } };
+    run(120 * 60, 0); run(120 * 5, 1); out[lim] = { rate: st.r * 180 / Math.PI, rad: Math.hypot(st.u, st.v) / Math.abs(st.r), kn: st.speed / KN }; }
+  P.pMax = pm;
+  ok('1 100 kW, barre à fond à ≈ 40, 60 et 90 nd : on tourne encore (≥ 20°/s, 20°/s, 12°/s ; rayon < 100 m)', out[40].rate > 20 && out[60].rate > 20 && out[90].rate > 12 && out[90].rad < 100, JSON.stringify(Object.fromEntries(Object.entries(out).map(([k, v]) => [k, `${v.rate.toFixed(0)}°/s ${v.rad.toFixed(0)} m ${v.kn.toFixed(0)} nd`])))); }
+// foils (option) : portance au-dessus de ≈ 16 nd, vol à 1 m, traînée réduite ; sans l'option, rien ne change
+{ const pm = P.pMax; P.pMax = 50; const top = f => { P.foil = f; const st = createSolarState(0, 0, 0, 23); for (let i = 0; i < 120 * 100; i++) stepSolar(st, { elev: 60, cloudK: 1, wind: { x: 0, y: 0 } }, { steer: 0, dThr: 0, thrSet: i === 0 ? 1 : null, dTrim: 0, trimSet: st.speed / KN > 3 ? bestTrim(st.u).best : null }, 1 / 120); st.soc = 23; return st; };
+  const a = top(false), b = top(true), c = (() => { P.foil = true; const st = createSolarState(0, 0, 0, 23); st.thrCmd = 0.15; st.thr = 0.15; for (let i = 0; i < 120 * 30; i++) stepSolar(st, { elev: 60, cloudK: 1, wind: { x: 0, y: 0 } }, { steer: 0 }, 1 / 120); return st; })(); P.foil = false; P.pMax = pm;
+  ok('foils : à fond le bateau vole à 1 m (≥ 0,95) et va plus vite ; sans foils, hauteur nulle', b.fh > 0.95 && a.fh === 0 && b.speed > a.speed + 1 * KN, `${(a.speed / KN).toFixed(1)} → ${(b.speed / KN).toFixed(1)} nd, vol ${b.fh.toFixed(2)} m`);
+  ok('foils : à faible allure le bateau reste sur ses coques', c.fh < 0.05, `${(c.speed / KN).toFixed(1)} nd, vol ${c.fh.toFixed(2)} m`); }
 console.log(fail ? `\n${fail} ÉCHEC(S)` : '\nTout est bon'); process.exit(fail ? 1 : 0);

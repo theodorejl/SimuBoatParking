@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#cfe2ef">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Manette SeaZen</title>
+<style>#rocket, #msg[hidden], #turn { display: none; } svg { width: 24px; height: 24px; } body { margin: 0; background: #cfe2ef; }</style>
+<link rel="stylesheet" href="/src/multi/pad.css">
 </head>
 <body>
 <div id="pad" class="off">
@@ -25,7 +27,7 @@
     <button data-k="l" class="fleche"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8" /></svg></button>
     <button data-k="s" class="fleche"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" /></svg></button>
   </section>
-  <svg id="rocket" viewBox="0 0 24 24" hidden aria-hidden="true"><path d="M12 2c3 2.5 4.5 6 4 11l-2 2h-4l-2-2c-.5-5 1-8.5 4-11z"/><circle cx="12" cy="9" r="1.7" fill="#fff"/><path d="M8 14l-3 3 1 3 3-2zM16 14l3 3-1 3-3-2z"/></svg>
+  <svg id="rocket" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c3 2.5 4.5 6 4 11l-2 2h-4l-2-2c-.5-5 1-8.5 4-11z"/><circle cx="12" cy="9" r="1.7" fill="#fff"/><path d="M8 14l-3 3 1 3 3-2zM16 14l3 3-1 3-3-2z"/></svg>
   <div id="msg" class="glass" hidden></div>
   <div id="turn" class="glass">Tournez le téléphone à l'horizontale</div>
 </div>

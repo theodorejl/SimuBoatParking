@@ -1,10 +1,10 @@
 // Manette (téléphone) : envoie les boutons au Mac par le relais WebSocket (tools/lan-plugin.mjs), affiche la couleur du joueur,
 // la vitesse et l'état de la liaison. Les gaz se règlent en maintenant « Avancer » ou « Reculer » ; « Couper les gaz » ramène à zéro.
 // Code secret : cinq touches rapides sur « Avancer » → +30 % de puissance (le Mac applique), seule une petite fusée apparaît en bas à droite.
-import './pad.css';
 import { connect, SLOTS } from './link.js';
 const $ = id => document.getElementById(id), pad = $('pad');
 const id = localStorage.getItem('manette.id') || (() => { const v = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)); localStorage.setItem('manette.id', v); return v; })();
+window.addEventListener('error', e => { const m = document.getElementById('msg'); if (m) { m.hidden = false; m.textContent = 'Erreur : ' + e.message; } });
 const link = connect('pad', { id });
 let mode = '', phase = 'lobby', slot = -1, rx = 0;
 const S = { l: false, s: false, a: false, r: false, cut: 0, v: 0, boost: 0 };
@@ -22,7 +22,7 @@ else {
   const set = (k, on, el) => {
     if (k === 'cut') { if (on) S.cut++; } else S[k] = on;
     el.classList.toggle('p', on);
-    if (k === 'a' && on) { const t = performance.now(); taps.push(t); while (taps.length && t - taps[0] > 2500) taps.shift(); if (taps.length >= 5) { taps.length = 0; S.boost++; $('rocket').removeAttribute('hidden'); } }
+    if (k === 'a' && on) { const t = performance.now(); taps.push(t); while (taps.length && t - taps[0] > 2500) taps.shift(); if (taps.length >= 5) { taps.length = 0; S.boost++; $('rocket').style.display = 'block'; } }
     if (on && navigator.vibrate) navigator.vibrate(8);
     push();
   };
@@ -41,11 +41,11 @@ else {
   link.on(m => {
     rx = performance.now();
     if (m.t === 'assigned') { slot = m.slot; const s = SLOTS[m.slot]; pad.style.setProperty('--pc', s.c); $('who').textContent = `Joueur ${s.n} · ${s.nom}`; pad.classList.add('on'); pad.classList.remove('off'); if (phase === 'lobby') msg('En attente de la partie', 'Lancez-la depuis le Mac.'); }
-    else if (m.t === 'full') { $('who').textContent = 'Partie complète'; msg('Déjà 4 joueurs', 'Aucune place libre.'); }
+    else if (m.t === 'full') { $('who').textContent = 'Partie complète'; msg('Déjà 8 joueurs', 'Aucune place libre.'); }
     else if (m.t === 'pong') { rtts.push(performance.now() - m.ts); if (rtts.length > 20) rtts.shift(); const a = [...rtts].sort((x, y) => x - y); $('rtt').textContent = a[Math.floor(a.length / 2)].toFixed(0) + ' ms'; }
     else if (m.t === 'game') {
       if (m.phase) { phase = m.phase; if (m.mode) { mode = m.mode; if (S.v > 3 && mode !== 'magali') S.v = 0; drawViews(); } }
-      if (m.phase === 'count') { $('rocket').setAttribute('hidden', ''); msg('Prêt ?', ''); setTimeout(() => { if (phase !== 'end') msg(''); }, 2800); }
+      if (m.phase === 'count') { $('rocket').style.display = 'none'; msg('Prêt ?', ''); setTimeout(() => { if (phase !== 'end') msg(''); }, 2800); }
       else if (m.phase === 'run') msg('');
       else if (m.phase === 'end') msg(`Terminé${m.pos ? ' · ' + (m.pos === 1 ? '1er' : m.pos + 'e') : ''}`, 'Résultats sur l\'écran du Mac.');
       else if (m.phase === 'fin') msg(`Arrivée · ${m.pos === 1 ? '1er' : m.pos + 'e'}`, 'Bravo !');

@@ -42,4 +42,3 @@ button { font-family: var(--font); color: var(--ink); touch-action: none; }
 @media (orientation: portrait) { #turn { display: grid; } #turn[hidden] { display: grid !important; } }
 #pad.vom { box-shadow: inset 0 0 90px 10px rgba(150, 190, 60, .55); }
 #pad.off .gaz, #pad.off .barre { opacity: .5; }
-#rocket[hidden] { display: none; }

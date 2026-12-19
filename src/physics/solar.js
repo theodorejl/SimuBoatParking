@@ -144,7 +144,7 @@ export function speedFor(kW, trim = 0, from = 0, p = SOLAR_BOAT) {   // intégra
 
 export function createSolarState(x, y, h, soc0 = 6) {
   return { x, y, h, u: 0, v: 0, r: 0, thr: 0, thrCmd: 0, rud: 0, trim: 0, trimCmd: 0, soc: soc0, soc0, socFull: SOLAR_BOAT.battery,
-    pElec: 0, pSolar: 0, pBatt: 0, pShaft: 0, thrust: 0, R: null, speed: 0, dist: 0, tau: 0.4, rise: 0, wP: 0,
+    pElec: 0, pSolar: 0, pBatt: 0, pShaft: 0, thrust: 0, R: null, speed: 0, dist: 0, tau: 0.4, rise: 0, wP: 0, fh: 0,
     E: { prop: 0, solar: 0, hotel: 0, batt: 0, spilled: 0 }, limp: 0, t: 0, ax: 0, rollExt: 0 };
 }
 
@@ -173,16 +173,20 @@ export function stepSolar(s, env, inp, dt, p = SOLAR_BOAT) {
   const arx = wx * cu + wy * su, ary = -wx * su + wy * cu, aw = Math.hypot(arx, ary);
   const Fwx = 0.5 * 1.2 * p.airX * aw * arx, Fwy = 0.5 * 1.2 * p.airY * aw * ary;
   // direction : les hors-bord pivotent (± 30°) ; l'effet vient surtout de la poussée orientée, un peu de la portance des embases
-  const dMax = 30 * D2R * Math.min(1, Math.pow(12.9 / Math.max(12.9, Math.abs(u)), 1.5));   // butée réduite au-delà de 25 nd (un moteur braqué à fond à 75 nd n'est pas réaliste)
+  const dMax = 30 * D2R * Math.min(1, Math.pow(12.9 / Math.max(12.9, Math.abs(u)), 0.5));   // butée réduite au-delà de 25 nd, mais assez large pour tourner encore à 75 nd
   s.rud += clamp(inp.steer * dMax - s.rud, -dt * 0.9, dt * 0.9);
   const mx = p.m * p.mxk, my = p.m * p.myk, wP = Rr.wP;
   // portance latérale des carènes : planantes, elles dérapent beaucoup plus qu'en déplacement (le bateau « glisse » vers l'extérieur du virage)
   const Ydamp = (2400 + 2600 * Math.abs(u)) * (1 - 0.72 * wP) + 9000 * Math.abs(s.v);
-  const xm = 3.4, Ylift = 0.5 * RHO * u * Math.abs(u) * 0.07 * s.rud;     // embases : 2 × 0,035 m² de surface latérale efficace
+  const xm = 3.4, Ylift = 0.5 * RHO * u * Math.abs(u) * 0.25 * s.rud;     // embases, tabs et carènes braquées : surface latérale efficace équivalente de 0,25 m² (jeu : on doit pouvoir tourner même à très grande vitesse)
   const Ty = -T * Math.sin(s.rud) - Ylift;                                  // effort latéral à l'arrière (vers bâbord quand on vire à tribord)
   // traînée induite par le dérapage : la force latérale de la carène n'est pas gratuite, elle freine le bateau dans les virages serrés
   const Rind = Ydamp * s.v * s.v / Math.max(1.0, Math.hypot(u, s.v)), Rrud = Math.abs(T) * (1 - Math.cos(s.rud)) * 0.6;
-  const du = (T * Math.cos(s.rud) - Math.sign(u || 1) * (Rr.total + Rind) - Math.sign(T || 1) * Rrud + Fwx + p.m * s.v * s.r) / mx;
+  // foils (option, p.foil) : au-delà de ≈ 16 nd la portance des ailes sous les coques soulève le bateau à 1 m ; la traînée devient celle des ailes
+  // (finesse ≈ 14) et des mâts, bien plus faible que celle des coques planantes. Au ralenti il redescend sur ses coques.
+  let Rtot = Rr.total;
+  if (p.foil) { s.fh += (sstep(8.2, 9.5, Math.abs(u)) - s.fh) * Math.min(1, dt / 0.9); Rtot = Rr.total * (1 - s.fh) + (p.m * G0 / 14 + 0.5 * RHO * u * u * 0.012) * s.fh; } else s.fh = 0;
+  const du = (T * Math.cos(s.rud) - Math.sign(u || 1) * (Rtot + Rind) - Math.sign(T || 1) * Rrud + Fwx + p.m * s.v * s.r) / mx;
   const dv = (-Ydamp * s.v + Fwy + Ty - p.m * u * s.r) / my;
   // stabilité de route : la force latérale de la carène s'applique 0,15 m (déplacement) à 0,6 m (planant) derrière le centre de gravité, elle ramène l'étrave dans le sens de la route
   const Nr = 3000 + 5200 * Math.abs(u), dr = (-Ty * xm - Nr * s.r + (0.15 + 0.45 * wP) * Ydamp * s.v) / p.Iz;

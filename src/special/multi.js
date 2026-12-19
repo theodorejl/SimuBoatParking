@@ -31,7 +31,7 @@ const BOOST = 1.3, LOCAL = { st: 0, a: false, r: false };
 export function createMulti(ctx) {
   const { stage } = ctx, { renderer, scene, foam } = stage, $ = id => document.getElementById(id);
   const link = connect('game');
-  let M = null, roster = [], active = false, lobbyOpen = false, nbr = 2, mode = 'course', url = '', alts = [];
+  let M = null, roster = [], active = false, lobbyOpen = false, nbr = 2, mode = 'course', url = '', alts = [], motor = 1100, foils = false;
   const pads = new Map();            // place → dernier état reçu de la manette
   const kb = { st: 0, a: false, r: false, cut: 0, view: 0 };
   const root = document.createElement('div'); root.id = 'mroot'; root.hidden = true; document.body.appendChild(root);
@@ -85,13 +85,17 @@ export function createMulti(ctx) {
     const on = n => roster.some(p => p.slot === n - 1 && p.online);
     lobby.innerHTML = `<div class="card glass"><a class="back" href="#" id="mBack">← Retour au menu</a><h1>Multijoueur</h1>
       <div class="mcols"><div>
-        <h2>Joueurs</h2><div class="opts four" id="mN">${[1, 2, 3, 4].map(n => `<button class="opt${nbr === n ? ' on' : ''}" data-n="${n}"><b>${n}</b><span>${n === 1 ? 'seul' : 'écran partagé'}</span></button>`).join('')}</div>
+        <h2>Joueurs</h2><div class="opts eight" id="mN">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<button class="opt${nbr === n ? ' on' : ''}" data-n="${n}"><b>${n}</b><span>${n === 1 ? 'seul' : 'écran partagé'}</span></button>`).join('')}</div>
+        <h2>Moteur</h2><div class="opts" id="mK">${[[1100, '1 100 kW', 'le plus puissant du SeaZen (1 500 ch), jusqu\'à ≈ 90 nd'], [50, '50 kW', 'la base du jeu, 20 nd']].map(([v, t, d]) => `<button class="opt${motor === v ? ' on' : ''}" data-k="${v}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>
+        <h2>Foils</h2><div class="opts" id="mF">${[[false, 'Sans foils', 'sur les coques'], [true, 'Avec foils', 'vol à ≈ 1 m au-dessus de 17 nd']].map(([v, t, d]) => `<button class="opt${foils === v ? ' on' : ''}" data-f="${v}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>
         <h2>Partie</h2><div class="opts" id="mM">${Object.entries(MODES).map(([k, o]) => `<button class="opt${mode === k ? ' on' : ''}" data-m="${k}"><b>${o.nom}</b><span>${o.d}</span></button>`).join('')}</div>
         <h2>Manettes</h2><ul class="mslots">${SLOTS.slice(0, nbr).map(s => `<li><i style="background:${s.c}"></i><b>Joueur ${s.n} · ${s.nom}</b><span class="${on(s.n) ? 'ok' : ''}">${on(s.n) ? 'manette connectée' : s.n === 1 ? 'clavier (flèches, 1 à 4, Espace) ou manette' : 'en attente de la manette'}</span></li>`).join('')}</ul>
       </div><div class="mqr"><h2>Sur chaque téléphone</h2><div class="qr">${qr}</div><p class="mini">Téléphone et Mac sur le même Wi-Fi. Scannez le code, ou ouvrez<br><b>${url ? url.replace('http://', '') : '…'}</b>${alts.length ? `<br>Si la page ne s'ouvre pas, essayez ${alts.map(a => a + ':' + (url.split(':')[2] || '').split('/')[0]).join(' ou ')}.` : ''}</p></div></div>
       <div class="actions"><button class="btn go" id="mGo">Appareiller à ${nbr} joueur${nbr > 1 ? 's' : ''}</button></div>
       <p class="mini">Aucune application à installer. Les téléphones se branchent par le Wi-Fi local, rien ne sort de la maison. Chaque joueur garde la couleur de sa manette.</p></div>`;
     lobby.querySelectorAll('#mN .opt').forEach(b => b.onclick = () => { nbr = +b.dataset.n; drawLobby(); });
+    lobby.querySelectorAll('#mK .opt').forEach(b => b.onclick = () => { motor = +b.dataset.k; drawLobby(); });
+    lobby.querySelectorAll('#mF .opt').forEach(b => b.onclick = () => { foils = b.dataset.f === 'true'; drawLobby(); });
     lobby.querySelectorAll('#mM .opt').forEach(b => b.onclick = () => { mode = b.dataset.m; drawLobby(); });
     $('mBack').onclick = e => { e.preventDefault(); closeLobby(); ctx.onExit(); };
     $('mGo').onclick = () => { unlockAudio(); start(); };
@@ -103,12 +107,12 @@ export function createMulti(ctx) {
     const world = await ctx.ensureWorld(); closeLobby(); ctx.beginMulti(); stop(true);
     const cfg = MODES[mode], ENV = stage.ensureEnv('midi'); stage.resize();
     const U = ENV.water.material.uniforms; U.uShore.value = world.shore.tex; U.uShoreRect.value.copy(world.shore.rect);
-    P.pMax = 50; ENV.sky.sun.castShadow = nbr < 3;   // à 3 et 4 vues, pas d'ombres portées : sinon moins de 30 images/s
-    const course = mode === 'course' ? sinuous() : loop(), ws = waveSet(cfg.wdir, cfg.wkn, cfg.wave); setWaves(ENV.water, ws);
+    P.pMax = motor; P.foil = foils; ENV.sky.sun.castShadow = nbr < 3;   // à 3 et 4 vues, pas d'ombres portées : sinon moins de 30 images/s
+    const K = motor >= 500 ? 3 : 1, course = mode === 'course' ? sinuous(300, -300, K) : loop(900, -300, 130 * K), ws = waveSet(cfg.wdir, cfg.wkn, cfg.wave); setWaves(ENV.water, ws);
     const wind = createWind({ fromDeg: cfg.wdir, kn: cfg.wkn, gustPct: 20, shiftDeg: 6 }, mulberry32(20261216)); updateWind(wind, 0.01);
     const gm = buildGates(course), starts = course.starts(nbr), players = [];
     for (let i = 0; i < nbr; i++) {
-      const sl = SLOTS[i], model = createSolarCatModel({ bulwark: new THREE.Color(sl.c).getHex() }), boat = new THREE.Group(); boat.add(model); scene.add(boat);
+      const sl = SLOTS[i], model = createSolarCatModel({ foils, bulwark: new THREE.Color(sl.c).getHex() }), boat = new THREE.Group(); boat.add(model); scene.add(boat);
       const st = starts[i], pl = { i, slot: sl, model, boat, tilt: model.userData.tilt, float: new FloatMotion(P.L, P.B, { Th: 1.6, Tr: 1.8, Tp: 1.7, zeta: 0.45 }), s: createSolarState(st.x, st.y, st.h, P.battery), pp: P,
         next: 0, cnt: 0, times: [], fin: null, view: 0, chaseYaw: st.h, cam: new THREE.PerspectiveCamera(50, 1, 0.1, 7000), thrSet: null, cut: false, viewNext: false, boosted: false, emitT: 0,
         vom: 0, nau: 0, q: 0, vz0: 0, azF: 0, rotF: 0, latF: 0, nauSum: 0, cool: 0, gap: 0 };
@@ -138,23 +142,23 @@ export function createMulti(ctx) {
     if (!M) { active = false; return; }
     for (const pl of M.players) { scene.remove(pl.boat); scene.remove(pl.cam); pl.model.traverse(o => { o.geometry && o.geometry.dispose(); }); }
     scene.remove(M.gm.grp); M.gm.grp.traverse(o => { o.material && o.material.dispose && o.material.dispose(); }); M.gm.bgeo.dispose(); M.gm.tgeo.dispose(); M.gm.egeo.dispose();
-    M = null; active = false; root.hidden = true; root.innerHTML = ''; for (const k of Object.keys(kb)) kb[k] = typeof kb[k] === 'boolean' ? false : 0;
+    M = null; active = false; stage.resize(); root.hidden = true; root.innerHTML = ''; for (const k of Object.keys(kb)) kb[k] = typeof kb[k] === 'boolean' ? false : 0;
   }
   function exit() { const had = !!M; stop(); if (had) ctx.onExit(); }
 
   // ---------- disposition de l'écran ----------
-  function rects(n) {
-    const W = innerWidth, H = innerHeight, g = 4, h2 = (H - g) / 2, w2 = (W - g) / 2;
-    if (n === 1) return [{ x: 0, y: 0, w: W, h: H }];
-    if (n === 2) return [{ x: 0, y: 0, w: w2, h: H }, { x: w2 + g, y: 0, w: w2, h: H }];
-    return [{ x: 0, y: 0, w: w2, h: h2 }, { x: w2 + g, y: 0, w: w2, h: h2 }, { x: 0, y: h2 + g, w: w2, h: h2 }, { x: w2 + g, y: h2 + g, w: w2, h: h2 }];
+  function rects(n) {   // cases : 1 ; 2 côte à côte ; 2×2 ; 3×2 ; 4×2. Case libre après le dernier joueur : classement
+    const W = innerWidth, H = innerHeight, g = 4, cols = n <= 1 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : 4, rows = n <= 2 ? 1 : 2, w = (W - g * (cols - 1)) / cols, h = (H - g * (rows - 1)) / rows, out = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) out.push({ x: c * (w + g), y: r * (h + g), w, h });
+    return out;
   }
-  function layout() { if (!M) return; M.rects = rects(M.players.length); M.players.forEach((pl, i) => { const r = M.rects[i], el = pl.hud; if (el) Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); }); if (M.rank) { const r = M.rects[3]; if (r) Object.assign(M.rank.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); } }
+  function layout() { if (!M) return; M.rects = rects(M.players.length); { const r0 = M.rects[0], e = M.ENV, sc = e.water.userData.scale || 0.5, pr = renderer.getPixelRatio(); e.water.getRenderTarget().setSize(Math.max(64, Math.round(r0.w * pr * sc)), Math.max(64, Math.round(r0.h * pr * sc))); }   // le reflet de l'eau se calcule à la taille d'une vue, pas de l'écran entier
+  M.players.forEach((pl, i) => { const r = M.rects[i], el = pl.hud; if (el) { Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); el.classList.toggle('sm', r.w < 460); } }); if (M.rank) { const r = M.rects[M.players.length]; if (r) Object.assign(M.rank.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); } }
   addEventListener('resize', layout);
   function buildHud() {
     root.innerHTML = ''; const n = M.players.length;
     for (const pl of M.players) { const el = document.createElement('div'); el.className = 'mv'; el.style.setProperty('--pc', pl.slot.c); el.innerHTML = '<i class="tag"></i><div class="mtop"></div><div class="mmid"></div><div class="mbot"></div>'; root.appendChild(el); pl.hud = el; pl.eTop = el.children[1]; pl.eMid = el.children[2]; pl.eBot = el.children[3]; }
-    M.rank = null; if (n === 3) { const el = document.createElement('div'); el.className = 'mrank glass'; root.appendChild(el); M.rank = el; }
+    M.rank = null; if (n >= 3 && n % 2 === 1) { const el = document.createElement('div'); el.className = 'mrank glass'; root.appendChild(el); M.rank = el; }
     M.banner = document.createElement('div'); M.banner.className = 'mbanner'; root.appendChild(M.banner);
     layout();
   }
@@ -215,8 +219,8 @@ export function createMulti(ctx) {
     const run = !m.paused && m.phase === 'run' && !m.done;
     for (const pl of m.players) {
       const s = pl.s, wP = s.wP || 0, f = pl.float.update(dt, m.ws, m.T, s.x, s.y, s.h, s.rollExt, 0);
-      pl.boat.position.set(s.x, f.z * (1 - 0.5 * wP) + s.rise, s.y); pl.boat.rotation.y = -s.h;
-      pl.tilt.rotation.set(f.r * (1 - 0.5 * wP), 0, f.p * (1 - 0.5 * wP) + s.tau * D2R + clamp(s.ax * 0.004, -0.02, 0.03));
+      pl.boat.position.set(s.x, f.z * (1 - 0.5 * wP) * (1 - 0.85 * s.fh) + s.rise + s.fh, s.y); pl.boat.rotation.y = -s.h;
+      pl.tilt.rotation.set(f.r * (1 - 0.5 * wP) * (1 - 0.7 * s.fh), 0, f.p * (1 - 0.5 * wP) * (1 - 0.7 * s.fh) + s.tau * D2R + clamp(s.ax * 0.004, -0.02, 0.03));
       pl.model.userData.animate(s.rud, s.trim, s.thr, m.paused ? 0 : dt, s.speed);
       if (pl.viewNext) { pl.viewNext = false; pl.view = (pl.view + 1) % (m.mode === 'magali' ? 5 : 4); }
       if (pl.magali) { nausea(pl, f, dt, run); pl.magali.update(dt, pl.vom, pl.nau); }
@@ -247,13 +251,13 @@ export function createMulti(ctx) {
   const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), Q1 = new THREE.Quaternion(), E1 = new THREE.Euler(), M4 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
   function placeCam(pl, dt) {
     const cam = pl.cam, s = pl.s, ud = pl.model.userData; let fov = 50; pl.tilt.updateWorldMatrix(true, false);
-    const orbit = (ang, el, d) => { const ch = Math.cos(el); V1.set(s.x, 1.5, s.y); cam.position.set(V1.x + Math.cos(ang) * ch * d, V1.y + Math.sin(el) * d, V1.z + Math.sin(ang) * ch * d); cam.lookAt(V1); };
+    const orbit = (ang, el, d, ahead = 0) => { const ch = Math.cos(el); V1.set(s.x + Math.cos(s.h) * ahead, 1.5, s.y + Math.sin(s.h) * ahead); cam.position.set(V1.x + Math.cos(ang) * ch * d, V1.y + Math.sin(el) * d, V1.z + Math.sin(ang) * ch * d); cam.lookAt(V1); };
     pl.chaseYaw += wrap(s.h - pl.chaseYaw) * Math.min(1, dt * 1.6);
     if (pl.view === 1) { cam.position.copy(ud.anchors.helm).applyMatrix4(pl.tilt.matrixWorld); pl.tilt.getWorldQuaternion(Q1); cam.quaternion.copy(Q1).multiply(new THREE.Quaternion().setFromEuler(E1.set(-0.1, -Math.PI / 2, 0, 'YXZ'))); fov = 72; }
     else if (pl.view === 2) orbit(s.h + Math.PI / 2, 0.07, 25);
     else if (pl.view === 3) { cam.position.set(s.x, 75, s.y + 0.01); M4.lookAt(cam.position, V2.set(s.x, 0, s.y), UP); cam.quaternion.setFromRotationMatrix(M4); fov = 55; }
     else if (pl.view === 4) { cam.position.set(4.9, 2.9, 3.4).applyMatrix4(pl.tilt.matrixWorld); V2.set(2.4, 1.6, 0).applyMatrix4(pl.tilt.matrixWorld); cam.lookAt(V2); fov = 55; }
-    else orbit(pl.chaseYaw + Math.PI + 0.42, 0.2, 23);
+    else orbit(pl.chaseYaw + Math.PI, 0.2, 23 + Math.min(14, s.speed / KN * 0.15), 3.5);   // juste derrière, bateau au milieu de la vue
     if (cam.fov !== fov) cam.fov = fov;
     const wy = waveHeight(M.ws, cam.position.x, cam.position.z, M.T) + 0.3; if (cam.position.y < wy) cam.position.y = wy;
   }
@@ -269,7 +273,7 @@ export function createMulti(ctx) {
       U.uBoat.value.set(s.x, s.y, Math.cos(s.h), Math.sin(s.h));
       E.water.position.set(Math.round(cam.position.x), 0, Math.round(cam.position.z));
       E.sky.update(cam.position, V2.set(s.x, 0, s.y), U.uWindT.value, w.kn * KN, m.T);
-      m.world.update(m.T, cam.position);
+      m.world.update(m.T, cam.position, m.players.length > 4 ? 900 : 2600);   // à 5 vues et plus, bâtiments et arbres seulement à moins de 900 m
       for (const g of m.gm.list) { const cur = g.i === pl.next % m.gm.list.length, done = m.mode === 'course' && g.i < pl.next; for (const sd of g.sides) { sd.beam.visible = cur && pl.fin == null; sd.body.material.color.setHex(done ? 0x35c27a : sd.col); } }
       renderer.render(scene, cam);
     });
