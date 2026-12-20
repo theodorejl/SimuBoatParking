@@ -17,7 +17,8 @@ ok('accueil : huit aperçus, tous présents sur le disque', new Set(imgs).size =
 ok('accueil : fond animé branché sur le canevas #bg', sbs.includes('id="bg"') && home.includes('startHome') && existsSync(new URL('../src/home/scene.js', import.meta.url)));
 ok('accueil : ciel au coucher du soleil, catamaran SeaZen sans foils', /ensureEnv\('coucher'/.test(rd('src/home/scene.js')) && rd('src/home/scene.js').includes('createSolarCatModel'));
 ok('accueil : le catamaran du fond est sans foils', rd('src/home/scene.js').includes('foils: false'));
-ok('accueil : extraits vidéo multijoueur et Vomitomag présents', ['multi', 'vomitomag'].every(n => sbs.includes(`/src/home/vid/${n}.webm`) && existsSync(new URL(`../src/home/vid/${n}.webm`, import.meta.url))));
+ok('accueil : séquence de fond 5 s 3D + 5 s multijoueur + 5 s Vomitomag (deux extraits vidéo présents)', ['multi', 'vomitomag'].every(n => sbs.includes(`/src/home/vid/${n}.webm`) && existsSync(new URL(`../src/home/vid/${n}.webm`, import.meta.url))) && /setTimeout\(run, 5000\)/.test(home) && /d: 5,/.test(rd('src/home/scene.js')));
+ok('accueil : le moteur du catamaran ne peut plus disparaître (pas de division par dt = 0 pour la barre)', rd('src/home/scene.js').includes('if (dt > 1e-4) S.rud'));
 ok('vite : sbs.html et pochette.html sont des entrées de la compilation', /sbs:\s*resolve\(__dirname, 'sbs\.html'\)/.test(vite) && /pochette:\s*resolve\(__dirname, 'pochette\.html'\)/.test(vite));
 
 // 3. point d'entrée et retours

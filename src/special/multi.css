@@ -86,3 +86,13 @@
 .mv.sm .gmark i { font-size: 24px; } .mv.sm .gmark b { font-size: 11px; padding: 0 6px; }
 @keyframes gmBob { 50% { transform: translateY(5px); } }
 @media (prefers-reduced-motion: reduce) { .gmark i { animation: none; } }
+
+/* coque : cinq touches, puis le bateau coule */
+.chip.hull { display: inline-flex; align-items: center; gap: 3px; padding: 4px 9px; }
+.chip.hull em { font-style: normal; color: var(--muted); margin-right: 4px; font-size: 12px; }
+.chip.hull i { width: 9px; height: 13px; border-radius: 2px; background: rgba(29, 42, 68, .16); }
+.chip.hull i.on { background: #3dbb85; }
+.chip.hull.h3 i.on { background: #9ac43a; } .chip.hull.h2 i.on { background: #f2a93b; } .chip.hull.h1 i.on { background: #e0353b; animation: hullBlink .6s steps(2) infinite; }
+@keyframes hullBlink { 50% { opacity: .35; } }
+.mv.hit { box-shadow: inset 0 0 90px 10px rgba(235, 60, 40, .6); }
+.vcv { position: absolute; inset: 0; width: 100%; height: 100%; }

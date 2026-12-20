@@ -16,9 +16,13 @@ import { BOATS } from '../physics/boats.js';
 import { connect, SLOTS } from '../multi/link.js';
 import { sinuous, loop, crossing } from '../multi/courses.js';
 import { createMagali } from './magali.js';
-import { vomitSound, unlockAudio } from './vomitSound.js';
+import { vomitSound, hitSound, sinkSound, unlockAudio } from './vomitSound.js';
+import { createFx } from './fx.js';
+import { contact } from '../multi/contact.js';
+import { createVomitFx } from './vomitFx.js';
 import './multi.css';
 
+const R = Math.random, rr = (a, b) => a + R() * (b - a);
 const D2R = Math.PI / 180, DT = 1 / 120, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const fr = (x, d = 1) => (Math.round(x * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',');
@@ -28,6 +32,7 @@ const MODES = {
   course: { nom: 'Course', d: 'Une vingtaine de portes à franchir dans l\'ordre : slaloms serrés, lignes droites à fond. Le plus rapide gagne.', wkn: 8, wave: 20, wdir: 200, cap: 240 },
   magali: { nom: 'Vomitomag', d: 'Un petit tour de 800 m (≈ 2 min) dans une grosse houle, avec Magali à l\'étrave. Celui dont Magali vomit le moins gagne ; à égalité, le plus rapide.', wkn: 16, wave: 110, wdir: 200, cap: 240 },
 };
+const HP = 5;   // coque : cinq touches et le bateau coule
 const BOOST = 1.3, LOCAL = { st: 0, a: false, r: false };
 
 export function createMulti(ctx) {
@@ -128,7 +133,8 @@ export function createMulti(ctx) {
       const sl = SLOTS[i], model = createSolarCatModel({ foils, bulwark: new THREE.Color(sl.c).getHex() }), boat = new THREE.Group(); boat.add(model); scene.add(boat);
       const st = starts[i], pl = { i, slot: sl, model, boat, tilt: model.userData.tilt, float: new FloatMotion(P.L, P.B, { Th: 1.6, Tr: 1.8, Tp: 1.7, zeta: 0.45 }), s: createSolarState(st.x, st.y, st.h, P.battery), pp: P,
         next: 0, cnt: 0, times: [], fin: null, view: 0, chaseYaw: st.h, cam: new THREE.PerspectiveCamera(50, 1, 0.1, 7000), thrSet: null, cut: false, viewNext: false, boosted: false, emitT: 0,
-        vom: 0, nau: 0, q: 0, vz0: 0, azF: 0, rotF: 0, latF: 0, nauSum: 0, cool: 0, gap: 0 };
+        vom: 0, nau: 0, q: 0, vz0: 0, azF: 0, rotF: 0, latF: 0, nauSum: 0, cool: 0, gap: 0,
+        start: st, hp: HP, hits: 0, sinks: 0, sink: 0, prot: 0, hitCd: 0, shake: 0, hitT: 0, smokeAcc: 0, emberAcc: 0 };
       pl.cam.layers.enable(1); scene.add(pl.cam);
       if (mode === 'magali') pl.magali = createMagali(model.userData);
       players.push(pl);
@@ -138,7 +144,7 @@ export function createMulti(ctx) {
       try { renderer.compile(scene, players[0].cam); } catch {} scene.remove(rm); rm.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.userData.shared) { /* géométries mises en cache par le modèle : conservées */ } });
       resistance(9, 0, ribP());
     }
-    M = { mode, cfg, world, ENV, course, gm, ws, wind, players, t: 0, T: 0, acc: 0, phase: 'count', count: 3.6, done: false, paused: false, cap: cfg.cap * (K > 1 ? 1.3 : 1), hudT: 0 };
+    M = { mode, cfg, world, ENV, course, gm, ws, wind, players, fx: createFx(scene), t: 0, T: 0, acc: 0, phase: 'count', count: 3.6, done: false, paused: false, cap: cfg.cap * (K > 1 ? 1.3 : 1), hudT: 0 };
     active = true; root.hidden = true; M.first = true; layout(); buildHud(); players.forEach(pl => toPad(pl.i, { phase: 'count', mode, nbr, nom: MODES[mode].nom }));
     if (ctx.onStart) ctx.onStart();
   }
@@ -161,7 +167,7 @@ export function createMulti(ctx) {
   function stop(keepLobby) {
     if (!M) { active = false; return; }
     for (const pl of M.players) { scene.remove(pl.boat); scene.remove(pl.cam); pl.model.traverse(o => { o.geometry && o.geometry.dispose(); }); }
-    scene.remove(M.gm.grp); M.gm.grp.traverse(o => { o.material && o.material.dispose && o.material.dispose(); }); M.gm.bgeo.dispose(); M.gm.tgeo.dispose(); M.gm.egeo.dispose(); M.gm.cgeo.dispose();
+    M.fx.dispose(); scene.remove(M.gm.grp); M.gm.grp.traverse(o => { o.material && o.material.dispose && o.material.dispose(); }); M.gm.bgeo.dispose(); M.gm.tgeo.dispose(); M.gm.egeo.dispose(); M.gm.cgeo.dispose();
     M = null; active = false; stage.resize(); root.hidden = true; root.innerHTML = ''; for (const k of Object.keys(kb)) kb[k] = typeof kb[k] === 'boolean' ? false : 0;
   }
   function exit() { const had = !!M; stop(); if (had) ctx.onExit(); }
@@ -177,7 +183,7 @@ export function createMulti(ctx) {
   addEventListener('resize', layout);
   function buildHud() {
     root.innerHTML = ''; const n = M.players.length;
-    for (const pl of M.players) { const el = document.createElement('div'); el.className = 'mv'; el.style.setProperty('--pc', pl.slot.c); el.innerHTML = '<i class="tag"></i><div class="mtop"></div><div class="mmid"></div><div class="mbot"></div><div class="splats"></div><div class="gmark"><i></i><b></b></div><canvas class="mmap"></canvas>'; root.appendChild(el); pl.hud = el; pl.eTop = el.children[1]; pl.eMid = el.children[2]; pl.eBot = el.children[3]; pl.eMark = el.querySelector('.gmark'); pl.cMap = el.querySelector('.mmap'); }
+    for (const pl of M.players) { const el = document.createElement('div'); el.className = 'mv'; el.style.setProperty('--pc', pl.slot.c); el.innerHTML = '<i class="tag"></i><div class="mtop"></div><div class="mmid"></div><div class="mbot"></div><div class="splats"></div><div class="gmark"><i></i><b></b></div><canvas class="mmap"></canvas>'; root.appendChild(el); pl.hud = el; pl.eTop = el.children[1]; pl.eMid = el.children[2]; pl.eBot = el.children[3]; pl.eMark = el.querySelector('.gmark'); pl.cMap = el.querySelector('.mmap'); pl.vfx = createVomitFx(el.querySelector('.splats')); }
     M.rank = null; if (n >= 3 && n % 2 === 1) { const el = document.createElement('div'); el.className = 'mrank glass'; root.appendChild(el); M.rank = el; }
     M.banner = document.createElement('div'); M.banner.className = 'mbanner'; root.appendChild(M.banner);
     layout();
@@ -193,21 +199,7 @@ export function createMulti(ctx) {
   const dNext = pl => { const g = M.course.gates[pl.next % M.course.gates.length]; return Math.hypot(g.c.x - pl.s.x, g.c.y - pl.s.y); };
   const ord = n => n === 1 ? '1er' : n + 'e';
 
-  function splat(pl) {   // vomi sur l'objectif : une gerbe qui part du centre de la vue, éclabousse tout l'écran (flaques + gros morceaux), puis s'estompe en 5 s
-    const box = pl.hud && pl.hud.querySelector('.splats'); if (!box) return;
-    const W = box.clientWidth || 600, Hh = box.clientHeight || 400, n = 5 + Math.min(pl.vom, 6), R = Math.random, rr = (a, b) => a + R() * (b - a);
-    const CH = ['#d9c98c', '#e3a45f', '#b9c854', '#f1e7c4', '#c98a52'];
-    const add = (cls, x, y, w, inner, extra = '') => {
-      const e = document.createElement('div'), d = R() * 0.25;
-      e.className = 'sp ' + cls; e.style.cssText = `left:${x}%;top:${y}%;width:${w}%;--tx:${((50 - x) / 100 * W).toFixed(0)}px;--ty:${((55 - y) / 100 * Hh).toFixed(0)}px;--rot:${rr(-40, 40).toFixed(0)}deg;animation-delay:${d.toFixed(2)}s;${extra}`;
-      e.innerHTML = inner; e.addEventListener('animationend', ev => { if (ev.target === e) e.remove(); }); box.appendChild(e);
-    };
-    const bl = () => `border-radius:${rr(38, 62).toFixed(0)}% ${rr(38, 62).toFixed(0)}% ${rr(40, 60).toFixed(0)}% ${rr(38, 62).toFixed(0)}%;aspect-ratio:${rr(0.75, 1.25).toFixed(2)}`;
-    for (let i = 0; i < n; i++) add('big', rr(0, 85), rr(0, 70), rr(14, 30), `<i class="dr" style="left:${rr(25, 60).toFixed(0)}%;width:${rr(8, 14).toFixed(0)}%;height:${rr(40, 120).toFixed(0)}%"></i><i class="bl" style="${bl()}"></i>`);   // grandes flaques
-    for (let i = 0; i < 14 + 4 * n; i++) add('mid', rr(0, 94), rr(0, 88), rr(3, 9), `<i class="bl" style="${bl()}"></i>`);                                                              // éclaboussures moyennes et gouttes
-    for (let i = 0; i < 3 + n; i++) add('chunk', rr(3, 88), rr(3, 80), rr(5, 12), `<i class="ck" style="${bl()};background:radial-gradient(circle at 35% 30%, #fff8 0, transparent 40%), ${CH[(R() * CH.length) | 0]}"></i>`);   // gros morceaux
-    while (box.children.length > 140) box.firstChild.remove();
-  }
+  function splat(pl) { if (pl.vfx) pl.vfx.burst(pl.vom); }   // vomi sur l'objectif : voir vomitFx.js
   function navOf(pl) {   // [angle relatif de la prochaine porte en °, positif = à droite ; distance en m ; numéro] ; null une fois l'arrivée franchie
     if (!M || pl.fin != null) return null;
     const g = M.course.gates[pl.next % M.course.gates.length], dx = g.c.x - pl.s.x, dy = g.c.y - pl.s.y;
@@ -249,10 +241,10 @@ export function createMulti(ctx) {
     const m = M, cm = m.mode === 'course';
     for (const pl of m.players) {
       const s = pl.s, kn = s.speed / KN, pos = place(pl), k = m.course.gates.length;
-      pl.eTop.innerHTML = `<span class="chip">${pl.fin != null ? 'Arrivée' : `${cm ? 'Porte' : 'Bouée'} <b>${Math.min(pl.cnt + 1, k)}</b> / ${k}`}</span><span class="chip big">${pl.fin != null ? fmtT(pl.fin) : fmtT(Math.max(0, m.t))}</span>`;
-      pl.eMid.innerHTML = m.phase === 'count' ? `<div class="cd">${m.count > 0.6 ? Math.ceil(m.count - 0.6) : 'Partez !'}</div>` : pl.fin != null ? `<div class="fin">Arrivée · ${ord(pos)}<small>${fmtT(pl.fin)}</small></div>` : pl.miss ? `<div class="miss"><b>${cm ? 'Porte' : 'Bouée'} ${pl.miss.i + 1} ${pl.miss.back ? 'à contresens' : 'manquée'}</b><small>${pl.miss.back ? 'Fais demi-tour et passe-la dans le bon sens' : 'Reviens la passer entre les deux bouées'}</small></div>` : '';
+      pl.eTop.innerHTML = `<span class="chip">${pl.fin != null ? 'Arrivée' : `${cm ? 'Porte' : 'Bouée'} <b>${Math.min(pl.cnt + 1, k)}</b> / ${k}`}</span><span class="chip hull h${pl.hp}" title="Coque : ${pl.hp} touche${pl.hp > 1 ? 's' : ''} avant le naufrage"><em>Coque</em>${[1, 2, 3, 4, 5].map(i => `<i class="${i <= pl.hp ? 'on' : ''}"></i>`).join('')}</span><span class="chip big">${pl.fin != null ? fmtT(pl.fin) : fmtT(Math.max(0, m.t))}</span>`;
+      pl.eMid.innerHTML = pl.sink > 0 ? `<div class="miss"><b>Coulé !</b><small>Retour à la ligne de départ</small></div>` : m.phase === 'count' ? `<div class="cd">${m.count > 0.6 ? Math.ceil(m.count - 0.6) : 'Partez !'}</div>` : pl.fin != null ? `<div class="fin">Arrivée · ${ord(pos)}<small>${fmtT(pl.fin)}</small></div>` : pl.miss ? `<div class="miss"><b>${cm ? 'Porte' : 'Bouée'} ${pl.miss.i + 1} ${pl.miss.back ? 'à contresens' : 'manquée'}</b><small>${pl.miss.back ? 'Fais demi-tour et passe-la dans le bon sens' : 'Reviens la passer entre les deux bouées'}</small></div>` : '';
       pl.eBot.innerHTML = `<span class="spd"><b>${Math.round(kn)}</b> nd</span>` + (cm ? `<span class="chip">${ord(pos)} / ${m.players.length}</span>` : `<span class="mood ${pl.vom ? 'bad' : ''}"><em>Magali</em><u><i style="width:${Math.min(100, pl.nau * 100)}%"></i></u><span><b>${pl.vom}</b> vomi${pl.vom > 1 ? 's' : ''}</span></span>`);
-      pl.hud.classList.toggle('flash', pl.flashT > 0); drawMap(pl);
+      pl.hud.classList.toggle('flash', pl.flashT > 0); pl.hud.classList.toggle('hit', pl.hitT > 0); drawMap(pl);
     }
     if (m.rank) m.rank.innerHTML = '<h3>Classement</h3>' + m.players.slice().sort(order).map((pl, i) => `<div class="rk"><i style="background:${pl.slot.c}"></i><span>${i + 1}. ${pl.slot.nom}</span><b>${cm ? (pl.fin != null ? fmtT(pl.fin) : pl.cnt + ' / ' + m.course.gates.length) : (pl.fin == null ? pl.cnt + ' / ' + m.course.gates.length + ' · ' : '') + pl.vom + ' vomi' + (pl.vom > 1 ? 's' : '')}</b></div>`).join('');
   }
@@ -265,18 +257,43 @@ export function createMulti(ctx) {
     return false;
   }
   function stepPlayer(pl, run) {
-    const s = pl.s, m = M, inp = input(pl), tot = m.course.gates.length, fin = pl.fin != null;
+    const s = pl.s, m = M, inp = input(pl), tot = m.course.gates.length, fin = pl.fin != null, sk = pl.sink > 0, idle = fin || sk;
     if (pl.cut) { pl.thrSet = 0; pl.cut = false; }
-    const steer = fin ? 0 : clamp(inp.st, -1, 1), dThr = fin ? 0 : ((inp.a ? 1 : 0) - (inp.r ? 1 : 0)) * 0.5, wv = windVector(windAt(m.wind, s.x, s.y)), kn = s.speed / KN;
+    const steer = idle ? 0 : clamp(inp.st, -1, 1), dThr = idle ? 0 : ((inp.a ? 1 : 0) - (inp.r ? 1 : 0)) * 0.5, wv = windVector(windAt(m.wind, s.x, s.y)), kn = s.speed / KN;
     const px0 = s.x, py0 = s.y;
-    stepSolar(s, { elev: TOD.midi.elev, cloudK: 1, wind: wv, waveA: m.cfg.wave / 200 }, { steer, dThr, thrSet: fin ? 0 : pl.thrSet, dTrim: 0, trimSet: kn > 3 ? bestTrim(s.u).best : null }, DT, pl.pp); pl.thrSet = null;
+    stepSolar(s, { elev: TOD.midi.elev, cloudK: 1, wind: wv, waveA: m.cfg.wave / 200 }, { steer, dThr, thrSet: idle ? 0 : pl.thrSet, dTrim: 0, trimSet: kn > 3 ? bestTrim(s.u).best : null }, DT, pl.pp); pl.thrSet = null;
     s.soc = P.battery;   // pas de panne de batterie en multijoueur : la partie se joue sur la conduite
     if (grounded(s, px0, py0)) { s.x = px0; s.y = py0; s.u = s.v = s.r = 0; s.speed = 0; }
-    if (!run || fin) return;
+    if (!run || idle) return;
     const g = m.course.gates[pl.next % tot], d = crossing(px0, py0, s.x, s.y, g);
     if (d <= 0) { const gc = g.c, dp = (px0 - gc.x) * g.dir.x + (py0 - gc.y) * g.dir.y, dn = (s.x - gc.x) * g.dir.x + (s.y - gc.y) * g.dir.y, lat = Math.abs(-(s.x - gc.x) * g.dir.y + (s.y - gc.y) * g.dir.x);
       if (d < 0) pl.miss = { i: pl.next % tot, back: true }; else if (dp < 0 && dn >= 0 && lat < g.w * 4) pl.miss = { i: pl.next % tot, back: false }; }   // passé à côté de la porte (ou à contresens) : message jusqu'à ce qu'elle soit franchie
     if (d > 0) { pl.miss = null; pl.next++; pl.cnt++; pl.times.push(m.t); if (pl.cnt >= tot) { pl.fin = m.t; toPad(pl.i, { phase: 'fin', pos: place(pl) }); } }
+  }
+  // ---------- collisions entre bateaux : contact réel (deux capsules), rebond avec rotation, dégâts ----------
+  const hullOf = pl => pl.rib ? { L: 10, rad: 1.7, m: RIB_BOAT.m } : { L: P.L, rad: P.B / 2, m: P.m };
+  function collide(m) {
+    const L = m.players;
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const a = L[i], b = L[j]; if (a.sink > 0 || b.sink > 0) continue;
+      const c = contact(a.s, b.s, hullOf(a), hullOf(b)); if (c && c.closing > 1.0 && m.phase === 'run' && !m.done) hit(m, a, b, c.x, c.y, c.closing);
+    }
+  }
+  function hit(m, a, b, cx, cy, closing) {
+    const power = clamp(closing / 5, 0.45, 1.6); let any = false;
+    for (const pl of [a, b]) {
+      if (pl.hitCd > 0 || pl.prot > 0 || pl.fin != null) continue; any = true; pl.hitCd = 0.8; pl.hp--; pl.hits++; pl.hitT = 0.45; pl.shake = 0.45 * Math.min(1.3, power);
+      toPad(pl.i, { ev: 'hit', hp: pl.hp }); const pan = clamp((m.rects[pl.i].x + m.rects[pl.i].w / 2) / innerWidth * 2 - 1, -1, 1);
+      if (pl.hp <= 0) { pl.sink = SINK_T; pl.sinks++; pl.miss = null; sinkSound(pan); toPad(pl.i, { ev: 'sink' }); }
+    }
+    if (!any) return;
+    const wy = waveHeight(m.ws, cx, cy, m.T); m.fx.impact(cx, wy + 0.7, cy, power); hitSound(0, power);
+    for (let k = 0; k < 6; k++) { const an = k / 6 * 6.283; foam.emit(m.T, cx + Math.cos(an) * 0.8, cy + Math.sin(an) * 0.8, Math.cos(an) * 2.2, Math.sin(an) * 2.2, 1.2, 1.5, 2.2, 0.6); }
+  }
+  const SINK_T = 2.8;
+  function respawn(pl) {   // le bateau a coulé : il repart de la ligne de départ, parcours à zéro, coque neuve, protégé 3 s
+    const st = pl.start; pl.s = createSolarState(st.x, st.y, st.h, P.battery); pl.chaseYaw = st.h; pl.hp = HP; pl.hitCd = 0; pl.prot = 3; pl.sink = 0;
+    pl.next = 0; pl.cnt = 0; pl.times = []; pl.miss = null; pl.thrSet = 0; pl.shake = 0;
   }
   function frame(dt) {
     if (!M) return; const m = M;
@@ -285,7 +302,7 @@ export function createMulti(ctx) {
       if (m.phase === 'count') { m.count -= dt; if (m.count <= 0) { m.phase = 'run'; m.t = 0; m.players.forEach(pl => toPad(pl.i, { phase: 'run' })); } }
       else if (!m.done) m.t += dt;
       m.acc += dt;
-      while (m.acc >= DT) { updateWind(m.wind, DT); for (const pl of m.players) stepPlayer(pl, m.phase === 'run' && !m.done); m.acc -= DT; }
+      while (m.acc >= DT) { updateWind(m.wind, DT); for (const pl of m.players) stepPlayer(pl, m.phase === 'run' && !m.done); collide(m); m.acc -= DT; }
       if (m.phase === 'run' && !m.done) {
         if (m.players.every(p => p.fin != null) || m.t >= m.cap) end();
       }
@@ -295,15 +312,27 @@ export function createMulti(ctx) {
       const s = pl.s, wP = s.wP || 0, f = pl.float.update(dt, m.ws, m.T, s.x, s.y, s.h, s.rollExt, 0);
       pl.boat.position.set(s.x, f.z * (1 - 0.5 * wP) * (1 - 0.85 * s.fhs) + s.rise + s.fhs, s.y); pl.boat.rotation.y = -s.h;
       pl.tilt.rotation.set(f.r * (1 - 0.5 * wP) * (1 - 0.7 * s.fhs), 0, f.p * (1 - 0.5 * wP) * (1 - 0.7 * s.fhs) + s.tau * D2R + s.fps + clamp(s.ax * 0.004, -0.02, 0.03));
+      if (pl.sink > 0) {   // naufrage : le bateau s'enfonce en gîtant, dans un bouillonnement
+        const k = clamp(1 - pl.sink / SINK_T, 0, 1), e = k * k * (3 - 2 * k); pl.boat.position.y -= e * 3.6; pl.tilt.rotation.x += e * 0.5 * (pl.i % 2 ? 1 : -1); pl.tilt.rotation.z += e * 0.3;
+        if (!m.paused) { for (let q = 0; q < 2; q++) m.fx.bubble(s.x, pl.boat.position.y + 1.8, s.y); if (R() < 0.5) foam.emit(m.T, s.x + rr(-2, 2), s.y + rr(-1.2, 1.2), 0, 0, 1.2, 1.4, 2.5, 0.5); }
+      }
       pl.model.userData.animate(s.rud, s.trim, s.thr, m.paused ? 0 : dt, s.speed);
       if (pl.ribModel) { const u = pl.ribModel.userData; if (u.outboard) { u.outboard.rotation.y = s.rud; u.prop.rotation.x += (s.thr || 0) * 55 * (m.paused ? 0 : dt); } }
       if (pl.viewNext) { pl.viewNext = false; pl.view = (pl.view + 1) % (m.mode === 'magali' ? 6 : 4); }
       if (pl.magali) { nausea(pl, f, dt, run); pl.magali.update(dt, pl.vom, pl.nau); }
       if (pl.flashT > 0) pl.flashT -= dt;
+      if (!m.paused) {
+        pl.hitCd -= dt; pl.prot -= dt; pl.shake = Math.max(0, pl.shake - dt); pl.hitT -= dt;
+        if (pl.sink > 0) { pl.sink -= dt; if (pl.sink <= 0) { respawn(pl); toPad(pl.i, { ev: 'respawn' }); } }
+        // fumée : de plus en plus épaisse et noire à mesure que la coque est abîmée ; des braises quand il ne reste qu'une touche
+        const dmg = HP - Math.max(pl.hp, 0), rate = pl.sink > 0 ? 30 : [0, 3, 8, 16, 26][Math.min(4, dmg)], kk = pl.sink > 0 ? 0.8 : [0, 0.2, 0.45, 0.72, 0.97][Math.min(4, dmg)];
+        if (rate) { pl.smokeAcc += rate * dt; const cA = Math.cos(s.h), sA = Math.sin(s.h), wv = windVector(windAt(m.wind, s.x, s.y)); while (pl.smokeAcc >= 1) { pl.smokeAcc--; const o = pl.rib ? -4.6 : -P.L / 2 + 0.5; m.fx.smoke(s.x + cA * o - sA * 0.3, pl.boat.position.y + 1.3, s.y + sA * o + cA * 0.3, kk, wv.x, wv.y); } }
+        if (dmg >= 4 && pl.sink <= 0) { pl.emberAcc += 22 * dt; while (pl.emberAcc >= 1) { pl.emberAcc--; m.fx.ember(s.x - Math.cos(s.h) * 2.8, pl.boat.position.y + 1.2, s.y - Math.sin(s.h) * 2.8); } }
+      }
       emitFoam(pl, run, dt);
     }
     for (const g of m.gm.list) for (const sd of g.sides) sd.b.position.y = waveHeight(m.ws, sd.b.position.x, sd.b.position.z, m.T) * 0.6;
-    foam.update(m.T, m.ENV.light);
+    m.fx.update(m.paused ? 0 : dt); foam.update(m.T, m.ENV.light);
     m.hudT -= dt; if (m.hudT <= 0) { m.hudT = 0.1; drawHud(); }
     m.padT = (m.padT || 0) - dt; if (m.padT <= 0) { m.padT = 0.2; for (const pl of m.players) toPad(pl.i, { thr: +pl.s.thrCmd.toFixed(2), kn: Math.round(pl.s.speed / KN), nav: navOf(pl), mode: m.mode }); }
     render(dt);
@@ -336,6 +365,7 @@ export function createMulti(ctx) {
     else if (pl.view === 4) { cam.position.set(4.9, 2.9, 3.4).applyMatrix4(pl.tilt.matrixWorld); V2.set(2.4, 1.6, 0).applyMatrix4(pl.tilt.matrixWorld); cam.lookAt(V2); fov = 55; }
     else orbit(pl.chaseYaw + Math.PI, 0.2, 23 + Math.min(14, s.speed / KN * 0.15), 3.5);   // juste derrière, bateau au milieu de la vue
     if (cam.fov !== fov) cam.fov = fov;
+    if (pl.shake > 0) { const a = pl.shake * 0.7; cam.position.x += (Math.random() - 0.5) * a; cam.position.y += (Math.random() - 0.5) * a; cam.position.z += (Math.random() - 0.5) * a; }   // secousse du choc
     const wy = waveHeight(M.ws, cam.position.x, cam.position.z, M.T) + 0.3; if (cam.position.y < wy) cam.position.y = wy;
   }
 
@@ -352,7 +382,7 @@ export function createMulti(ctx) {
       E.sky.update(cam.position, V2.set(s.x, 0, s.y), U.uWindT.value, w.kn * KN, m.T);
       m.world.update(m.T, cam.position, m.players.length > 4 ? 900 : 2600);   // à 5 vues et plus, bâtiments et arbres seulement à moins de 900 m
       for (const g of m.gm.list) { const cur = g.i === pl.next % m.gm.list.length, done = m.mode === 'course' && g.i < pl.next; for (const sd of g.sides) { { const dd = (g.i - pl.next + m.gm.list.length * 4) % m.gm.list.length, k = pl.fin != null || done ? 0 : dd === 0 ? 1 : dd === 1 ? 0.7 : dd === 2 ? 0.5 : 0, pu = 0.85 + 0.15 * Math.sin(m.T * 5); sd.beam.visible = sd.core.visible = k > 0; sd.beam.material.opacity = 0.4 * k * pu; sd.core.material.opacity = 0.85 * k * pu; } sd.body.material.color.setHex(done ? 0x35c27a : sd.col); } }
-      renderer.render(scene, cam);
+      m.fx.scale(r.h * renderer.getPixelRatio(), cam.fov); renderer.render(scene, cam);
     });
     renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, H);
   }

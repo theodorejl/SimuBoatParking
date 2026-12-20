@@ -42,7 +42,7 @@ export async function startHome(canvas, { onReady } = {}) {
     phase += SPEED / ds * dt;
     const a2 = P(phase), n1 = P(phase + 0.01), n0 = P(phase - 0.01), tx = n1.x - n0.x, ty = n1.y - n0.y;
     const h = Math.atan2(ty, tx), dh = Math.atan2(Math.sin(h - S.h), Math.cos(h - S.h));
-    S.rud += (clamp(-dh / dt * 0.12, -0.5, 0.5) - S.rud) * Math.min(1, dt * 3);
+    if (dt > 1e-4) S.rud += (clamp(-dh / dt * 0.12, -0.5, 0.5) - S.rud) * Math.min(1, dt * 3);   // dt = 0 à la première image : 0/0 donnait une barre NaN, donc un moteur invisible
     S.r = dt > 0 ? dh / dt : 0; S.x = a2.x; S.y = a2.y; S.h = h; S.vx = Math.cos(h) * SPEED; S.vy = Math.sin(h) * SPEED; S.kn = SPEED / KN;
   };
   advance(0.001); advance(0.001);
@@ -61,23 +61,23 @@ export async function startHome(canvas, { onReady } = {}) {
   const bp = new THREE.Vector3(), F = new THREE.Vector3(), R = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   const pos = new THREE.Vector3(), tgt = new THREE.Vector3();
   const SHOTS = [
-    { name: 'drone arrière', d: 13, f(t) { const e = ease(t); pos.copy(bp).addScaledVector(F, lerp(-46, -22, e)).addScaledVector(R, lerp(-18, 12, e)); pos.y = lerp(4, 26, e); tgt.copy(bp).addScaledVector(F, 5); tgt.y = 1.2; return lerp(38, 52, e); } },
-    { name: 'contre-jour', d: 12, f(t) { const e = ease(t), d = lerp(42, 19, e); pos.copy(bp).addScaledVector(sunH, -d).addScaledVector(R, lerp(-5, 6, e)); pos.y = lerp(1.6, 2.6, e); tgt.copy(bp); tgt.y = 1.6; return lerp(30, 38, e); } },
-    { name: 'rasant', d: 10, f(t) { const e = ease(t); pos.copy(bp).addScaledVector(R, 15).addScaledVector(F, lerp(-14, 13, e)); pos.y = 0.9; tgt.copy(bp).addScaledVector(F, lerp(0, 3, e)); tgt.y = 1.1; return 34; } },
-    { name: 'orbite', d: 14, f(t) { const e = ease(t), a = lerp(Math.PI, -Math.PI * 0.18, e), d = lerp(26, 17, ease(Math.sin(t * Math.PI))); pos.copy(bp).addScaledVector(F, Math.cos(a) * d).addScaledVector(R, Math.sin(a) * d); pos.y = lerp(7, 2.2, e); tgt.copy(bp); tgt.y = 1.4; return 44; } },
-    { name: 'proue basse', d: 10, f(t) { const e = ease(t); pos.copy(bp).addScaledVector(F, lerp(30, 11, e)).addScaledVector(R, lerp(4, -2.5, e)); pos.y = lerp(1.2, 2.4, e); tgt.copy(bp); tgt.y = 1.5; return lerp(28, 46, e); } },
-    { name: 'grand plan', d: 13, f(t) { const e = ease(t); pos.set(shotA.x, 0, shotA.z).addScaledVector(shotA.r, 70); pos.y = 55 - 10 * e; tgt.copy(bp); tgt.y = 0; return lerp(24, 20, e); } },
-    { name: 'sillage', d: 11, f(t) { const e = ease(t); pos.copy(bp).addScaledVector(F, lerp(-17, -10, e)).addScaledVector(R, lerp(2.5, -1.5, e)); pos.y = lerp(1.7, 4.2, e); tgt.copy(bp).addScaledVector(F, 3); tgt.y = 1.3; return lerp(60, 48, e); } },
+    { name: 'drone arrière', d: 5, f(t) { const e = ease(t); pos.copy(bp).addScaledVector(F, lerp(-46, -22, e)).addScaledVector(R, lerp(-18, 12, e)); pos.y = lerp(4, 26, e); tgt.copy(bp).addScaledVector(F, 5); tgt.y = 1.2; return lerp(38, 52, e); } },
+    { name: 'contre-jour', d: 5, f(t) { const e = ease(t), d = lerp(42, 19, e); pos.copy(bp).addScaledVector(sunH, -d).addScaledVector(R, lerp(-5, 6, e)); pos.y = lerp(1.6, 2.6, e); tgt.copy(bp); tgt.y = 1.6; return lerp(30, 38, e); } },
+    { name: 'rasant', d: 5, f(t) { const e = ease(t); pos.copy(bp).addScaledVector(R, 15).addScaledVector(F, lerp(-14, 13, e)); pos.y = 0.9; tgt.copy(bp).addScaledVector(F, lerp(0, 3, e)); tgt.y = 1.1; return 34; } },
+    { name: 'orbite', d: 5, f(t) { const e = ease(t), a = lerp(Math.PI, -Math.PI * 0.18, e), d = lerp(26, 17, ease(Math.sin(t * Math.PI))); pos.copy(bp).addScaledVector(F, Math.cos(a) * d).addScaledVector(R, Math.sin(a) * d); pos.y = lerp(7, 2.2, e); tgt.copy(bp); tgt.y = 1.4; return 44; } },
+    { name: 'proue basse', d: 5, f(t) { const e = ease(t); pos.copy(bp).addScaledVector(F, lerp(30, 11, e)).addScaledVector(R, lerp(4, -2.5, e)); pos.y = lerp(1.2, 2.4, e); tgt.copy(bp); tgt.y = 1.5; return lerp(28, 46, e); } },
+    { name: 'grand plan', d: 5, f(t) { const e = ease(t); pos.set(shotA.x, 0, shotA.z).addScaledVector(shotA.r, 70); pos.y = 55 - 10 * e; tgt.copy(bp); tgt.y = 0; return lerp(24, 20, e); } },
+    { name: 'sillage', d: 5, f(t) { const e = ease(t); pos.copy(bp).addScaledVector(F, lerp(-17, -10, e)).addScaledVector(R, lerp(2.5, -1.5, e)); pos.y = lerp(1.7, 4.2, e); tgt.copy(bp).addScaledVector(F, 3); tgt.y = 1.3; return lerp(60, 48, e); } },
   ];
   const ORDER = [0, 1, 2, 3, 6, 4, 5], shotA = { x: 0, z: 0, r: new THREE.Vector3() };
-  let si = 0, st0 = 0, dip = 0, T = 0, cam0 = new THREE.Vector3(), tg0 = new THREE.Vector3(), fovS = 45, first = true;
+  let si = ORDER.length - 1, st0 = 0, dip = 0, T = 0, cam0 = new THREE.Vector3(), tg0 = new THREE.Vector3(), fovS = 45, first = true;
   const dipEl = document.getElementById('dip');
-  const nextShot = () => { si = (si + 1) % ORDER.length; st0 = T; shotA.x = bp.x; shotA.z = bp.z; shotA.r.copy(R); dip = 1; first = true; };
+  const nextShot = () => { si = (si + 1) % ORDER.length; st0 = T; shotA.x = bp.x; shotA.z = bp.z; shotA.r.copy(R); dip = 0; first = true; };
 
-  const clock = new THREE.Clock(); let acc = 0, emitT = 0, hs = 0, rec = 0;
+  let active = true; const clock = new THREE.Clock(); let acc = 0, emitT = 0, hs = 0, rec = 0;
   const frame = () => {
     requestAnimationFrame(frame);
-    const dt = Math.min(clock.getDelta(), 0.08); T += dt; advance(dt); updateWind(wind, dt);
+    const dt = Math.min(clock.getDelta(), 0.08); if (!active) return; T += dt; advance(dt); updateWind(wind, dt);
     bp.set(S.x, 0, S.y); F.set(Math.cos(S.h), 0, Math.sin(S.h)); R.set(-Math.sin(S.h), 0, Math.cos(S.h));
     // bateau : flottaison sur la houle, assiette de planing, gîte vers l'intérieur du virage
     const fl = float.update(dt, ws, T, S.x, S.y, S.h, 0, 0);
@@ -96,7 +96,6 @@ export async function startHome(canvas, { onReady } = {}) {
     camera.position.copy(pos); camera.lookAt(tgt); if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     // fondu entre les plans : une brève plongée dans la lumière chaude
     if (dip > 0) { dip = Math.max(0, dip - dt / 1.1); if (dipEl) dipEl.style.opacity = String(Math.pow(Math.sin(Math.min(1, dip) * Math.PI), 1.5) * 0.9); } else if (dipEl && dipEl.style.opacity !== '0') dipEl.style.opacity = '0';
-    if (t >= 1 && dip <= 0) nextShot();
     // eau, ciel, décor
     foam.update(T, ENV.light);
     const U = ENV.water.material.uniforms, th = wind.cfg.fromDeg * D2R;
@@ -110,5 +109,5 @@ export async function startHome(canvas, { onReady } = {}) {
   // premier plan : drone arrière, déjà en place
   shotA.x = S.x; shotA.z = S.y; shotA.r.set(-Math.sin(S.h), 0, Math.cos(S.h)); st0 = 0;
   frame(); if (onReady) onReady();
-  return { stage, shot: () => SHOTS[ORDER[si]].name, skip: nextShot };
+  return { stage, shot: () => SHOTS[ORDER[si]].name, next: nextShot, setActive: on => { active = on; clock.getDelta(); } };
 }

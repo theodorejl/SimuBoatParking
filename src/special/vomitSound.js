@@ -21,3 +21,18 @@ export function vomitSound(pan = 0, n = 1) {
   env(og, t1, [[0.15, 0.3], [dur * 0.8, 0.22], [dur, 0.0001]]); o.connect(lp); lp.connect(og); og.connect(out); o.start(t1); o.stop(t1 + dur + 0.05);
   for (let i = 0; i < 3 + Math.min(n, 4); i++) { const ts = t1 + dur * 0.55 + i * 0.11 + Math.random() * 0.05, sp = src(noiseBuf(), ts, 0.07), hp = ac.createBiquadFilter(), sg = ac.createGain(); hp.type = 'highpass'; hp.frequency.value = 1100; env(sg, ts, [[0.005, 0.5], [0.06, 0.0001]]); sp.connect(hp); hp.connect(sg); sg.connect(out); }
 }
+
+// Choc de coque : un coup sourd (sinus grave qui chute) et un craquement de bruit filtré. p : force de 0,4 à 1,6.
+export function hitSound(pan = 0, p = 1) {
+  if (!ac) return; const t0 = ac.currentTime + 0.01, out = ac.createGain(), pn = ac.createStereoPanner ? ac.createStereoPanner() : null; out.gain.value = Math.min(1, 0.45 * p);
+  if (pn) { pn.pan.value = pan; out.connect(pn); pn.connect(ac.destination); } else out.connect(ac.destination);
+  const o = ac.createOscillator(), og = ac.createGain(); o.frequency.setValueAtTime(130, t0); o.frequency.exponentialRampToValueAtTime(38, t0 + 0.28); og.gain.setValueAtTime(1, t0); og.gain.exponentialRampToValueAtTime(0.001, t0 + 0.32); o.connect(og); og.connect(out); o.start(t0); o.stop(t0 + 0.35);
+  const s = ac.createBufferSource(); s.buffer = noiseBuf(); const f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.8; g.gain.setValueAtTime(0.9, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16); s.connect(f); f.connect(g); g.connect(out); s.start(t0, Math.random(), 0.2);
+}
+// Naufrage : un long glouglou de bruit qui descend dans les graves.
+export function sinkSound(pan = 0) {
+  if (!ac) return; const t0 = ac.currentTime + 0.01, out = ac.createGain(), pn = ac.createStereoPanner ? ac.createStereoPanner() : null; out.gain.value = 0.55;
+  if (pn) { pn.pan.value = pan; out.connect(pn); pn.connect(ac.destination); } else out.connect(ac.destination);
+  const s = ac.createBufferSource(); s.buffer = noiseBuf(); const f = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(); f.type = 'lowpass'; f.frequency.setValueAtTime(1400, t0); f.frequency.exponentialRampToValueAtTime(120, t0 + 2.4);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.9, t0 + 0.2); g.gain.exponentialRampToValueAtTime(0.001, t0 + 2.6); lfo.frequency.value = 7; lg.gain.value = 0.4; lfo.connect(lg); lg.connect(g.gain); s.connect(f); f.connect(g); g.connect(out); lfo.start(t0); lfo.stop(t0 + 2.7); s.start(t0, Math.random(), 2.6);
+}
