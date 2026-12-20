@@ -15,7 +15,9 @@ for (const l of ['./seazen.html', './seazen.html#multi', './voile.html', './spec
 const imgs = [...sbs.matchAll(/\/src\/home\/img\/([\w-]+\.jpg)/g)].map(m => m[1]);
 ok('accueil : huit aperçus, tous présents sur le disque', new Set(imgs).size === 8 && [...new Set(imgs)].every(n => existsSync(new URL('../src/home/img/' + n, import.meta.url))), [...new Set(imgs)].join());
 ok('accueil : fond animé branché sur le canevas #bg', sbs.includes('id="bg"') && home.includes('startHome') && existsSync(new URL('../src/home/scene.js', import.meta.url)));
-ok('accueil : ciel au coucher du soleil, semi-rigide', /ensureEnv\('coucher'/.test(rd('src/home/scene.js')) && rd('src/home/scene.js').includes("'rib10'"));
+ok('accueil : ciel au coucher du soleil, catamaran SeaZen sans foils', /ensureEnv\('coucher'/.test(rd('src/home/scene.js')) && rd('src/home/scene.js').includes('createSolarCatModel'));
+ok('accueil : le catamaran du fond est sans foils', rd('src/home/scene.js').includes('foils: false'));
+ok('accueil : extraits vidéo multijoueur et Vomitomag présents', ['multi', 'vomitomag'].every(n => sbs.includes(`/src/home/vid/${n}.webm`) && existsSync(new URL(`../src/home/vid/${n}.webm`, import.meta.url))));
 ok('vite : sbs.html et pochette.html sont des entrées de la compilation', /sbs:\s*resolve\(__dirname, 'sbs\.html'\)/.test(vite) && /pochette:\s*resolve\(__dirname, 'pochette\.html'\)/.test(vite));
 
 // 3. point d'entrée et retours

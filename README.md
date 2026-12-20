@@ -7,7 +7,7 @@ La physique de manœuvre est réaliste. Le monde autour est vivant et réagit, d
 
 ## Accueil SBS (`sbs.html`)
 
-C'est la page d'entrée (`index.html` sans ancre y renvoie). Fond animé 3D : un semi-rigide file au coucher du soleil dans la baie (même décor, même eau, même ciel que le jeu), filmé par sept plans de caméra qui s'enchaînent (drone, contre-jour, rasant, orbite, proue basse, grand plan, sillage). Dessous : aperçu des quatre modes SeaZen (course chronométrée, défi énergie, multijoueur, Vomitomag), du multijoueur à téléphones-manettes, et des autres simulateurs (manœuvres de port, académie, voile, bateaux spéciaux). Les liens `index.html#port`, `index.html#acad` et `seazen.html#multi` ouvrent directement le port, l'académie et le salon multijoueur. Code : `src/home/`. Sans WebGL, la page reste lisible (fond dégradé). Les aperçus sont des captures du jeu dans `src/home/img/`.
+C'est la page d'entrée (`index.html` sans ancre y renvoie). Fond animé 3D : le catamaran SeaZen (sans foils) file au coucher du soleil dans la baie (même décor, même eau, même ciel que le jeu), filmé par sept plans de caméra qui s'enchaînent (drone, contre-jour, rasant, orbite, proue basse, grand plan, sillage). Juste sous l'introduction, deux extraits vidéo (course multijoueur et Vomitomag, `src/home/vid/`, joués seulement quand ils sont à l'écran). Dessous : aperçu des quatre modes SeaZen (course chronométrée, défi énergie, multijoueur, Vomitomag), du multijoueur à téléphones-manettes, et des autres simulateurs (manœuvres de port, académie, voile, bateaux spéciaux). Les liens `index.html#port`, `index.html#acad` et `seazen.html#multi` ouvrent directement le port, l'académie et le salon multijoueur. Code : `src/home/`. Sans WebGL, la page reste lisible (fond dégradé). Les aperçus sont des captures du jeu dans `src/home/img/`.
 
 ## Jaquette (`pochette.html`)
 
@@ -325,7 +325,7 @@ Fabrication : `node tools/bay/bake.mjs <données brutes> [sortie]` (données Ope
 
 ## Tests
 
-`npm test` lance 1010 vérifications. Elles portent sur :
+`npm test` lance 1012 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - baie de SeaZen : fichiers, trait de côte, amers, bâtiments, parcours à plus de 150 m de la côte ;
 - multijoueur SeaZen : salon de 4 manettes (places, reconnexion), portes (franchissement dans le bon sens), parcours en eau libre, +30 % de puissance ;

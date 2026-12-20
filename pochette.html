@@ -23,11 +23,9 @@
   .front .logo { position: absolute; left: 9mm; top: 9mm; right: 9mm; }
   .front .logo .sbs { display: block; overflow: visible; }
   .front .logo .sub { display: block; margin-top: 2mm; font: 700 6.6mm/1 var(--display); letter-spacing: .27em; color: var(--cream); text-shadow: 0 .4mm 2mm rgba(18, 13, 38, .7); }
-  .front .tag { position: absolute; left: 9mm; right: 9mm; bottom: 10mm; }
-  .front .tag p { margin: 0 0 3.2mm; font: 800 italic 8.6mm/1 var(--display); letter-spacing: -.005em; text-shadow: 0 .5mm 3mm rgba(18, 13, 38, .8); }
-  .front .tag ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 1.6mm; }
-  .front .tag li { padding: 1.1mm 2.6mm; border: .25mm solid rgba(255, 244, 230, .6); border-radius: 10mm; font: 700 2.9mm/1 var(--text); background: rgba(18, 13, 38, .38); backdrop-filter: blur(1mm); }
-  .front .tag li.hot { border-color: transparent; color: #2b0d1f; background: linear-gradient(90deg, var(--gold), var(--coral)); }
+  .front .tag { position: absolute; left: 9mm; right: 9mm; bottom: 9mm; }
+  .front .tag p { margin: 0 0 2.2mm; font: 800 italic 8.2mm/1 var(--display); text-shadow: 0 .5mm 3mm rgba(18, 13, 38, .8); }
+  .front .tag small { display: block; font-size: 2.9mm; line-height: 1.4; color: rgba(255, 244, 230, .88); }
 
   /* ---------- tranche (au milieu) ---------- */
   .spine { grid-column: 2; position: relative; display: grid; place-items: center; overflow: hidden;
@@ -44,31 +42,30 @@
   .spine .top i { display: block; width: 8mm; height: 8mm; margin: 0 auto 1.5mm; border-radius: 2mm; background: #120d26; color: #ffc86b; font: 900 italic 4.2mm/8mm var(--display); letter-spacing: -.05em; }
 
   /* ---------- arrière (à gauche) ---------- */
-  .back { grid-column: 1; position: relative; overflow: hidden; padding: 9mm 9mm 8mm; display: flex; flex-direction: column;
-    background: radial-gradient(120% 70% at 85% 0%, rgba(255, 122, 89, .45), transparent 60%), radial-gradient(90% 60% at 0% 100%, rgba(240, 70, 127, .38), transparent 60%), linear-gradient(180deg, #2a1342, #120d26 70%); }
-  .back h2 { margin: 0; font: 900 italic 9.6mm/.98 var(--display); letter-spacing: -.02em; }
-  .back .lede { margin: 2.2mm 0 4.2mm; max-width: 112mm; font-size: 3mm; line-height: 1.45; color: rgba(255, 244, 230, .92); }
-  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
-  .shot { position: relative; margin: 0; aspect-ratio: 4 / 3; border-radius: 2mm; overflow: hidden; border: .3mm solid rgba(255, 244, 230, .4); box-shadow: 0 1.5mm 4mm rgba(0, 0, 0, .45); }
-  .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .shot figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 5mm 2.2mm 1.8mm; font: 800 3.5mm/1 var(--display); letter-spacing: .01em; background: linear-gradient(180deg, transparent, rgba(18, 13, 38, .9)); }
-  .shot.big { grid-column: 1 / -1; aspect-ratio: 16 / 7.4; }
-  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 3.4mm 5mm; margin: 5.5mm 0 0; padding: 0; list-style: none; }
-  .modes li { font-size: 2.8mm; line-height: 1.4; color: rgba(255, 244, 230, .88); }
-  .modes b { display: block; margin-bottom: .6mm; font: 800 3.8mm/1.1 var(--display); color: var(--gold); letter-spacing: .01em; }
-  .feat { display: flex; gap: 2.4mm; margin-top: auto; padding-top: 4mm; }
-  .feat div { flex: 1; padding: 2mm 2.2mm; border-radius: 1.6mm; background: rgba(255, 244, 230, .08); border: .25mm solid rgba(255, 244, 230, .22); font-size: 2.3mm; line-height: 1.3; }
-  .feat b { display: block; font: 900 5.2mm/1 var(--display); color: var(--coral); }
-  .legal { margin-top: 3mm; display: flex; justify-content: space-between; align-items: end; gap: 4mm; font-size: 2mm; line-height: 1.35; color: rgba(255, 244, 230, .62); }
-  .legal .logo2 { font: 900 italic 6mm/1 var(--display); letter-spacing: -.04em; white-space: nowrap; }
+  .back { grid-column: 1; position: relative; overflow: hidden; padding: 10mm 10mm 8mm 10mm; display: flex; flex-direction: column; background: #1c1030; }
+  .back::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2.2mm; background: linear-gradient(90deg, #f0467f, #ff7a59 55%, #ffc86b); }
+  .back h2 { margin: 3mm 0 0; font: 800 italic 8.6mm/1.02 var(--display); letter-spacing: -.015em; color: var(--cream); }
+  .back .lede { margin: 3.5mm 0 5mm; max-width: 104mm; font-size: 3.15mm; line-height: 1.5; color: rgba(255, 244, 230, .9); }
+  .shots { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2.4mm 2.2mm; }
+  .shots figure { margin: 0; }
+  .shots img { display: block; width: 100%; object-fit: cover; }
+  .shots .main img { aspect-ratio: 16 / 8.6; }
+  .shots .main { grid-column: 1 / -1; }
+  .shots .sm img { aspect-ratio: 4 / 3.6; }
+  .shots figcaption { margin-top: 1.3mm; font-size: 2.35mm; line-height: 1.32; color: rgba(255, 244, 230, .82); }
+  .shots figcaption b { display: block; font-weight: 700; color: var(--cream); font-size: 2.6mm; }
+  .list { margin: 5mm 0 4mm; padding: 0; list-style: none; font-size: 2.9mm; line-height: 1.55; color: rgba(255, 244, 230, .92); }
+  .list li::before { content: "–\00a0"; color: var(--coral); }
+  .small { margin-top: auto; padding-top: 2.4mm; border-top: .2mm solid rgba(255, 244, 230, .3); display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; font-size: 2.1mm; line-height: 1.4; color: rgba(255, 244, 230, .65); }
+  .small .mark { font: 900 italic 6.5mm/1 var(--display); letter-spacing: -.03em; color: var(--cream); white-space: nowrap; }
 
   /* ---------- écran / impression ---------- */
   .fold { position: absolute; top: 0; bottom: 0; width: 0; border-left: .2mm dashed rgba(255, 244, 230, .0); pointer-events: none; }
   @media screen { .hint { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); font: 13px var(--text); color: #cdbfe0; background: rgba(0, 0, 0, .45); padding: 6px 12px; border-radius: 20px; } }
   @media print { body { display: block; min-height: 0; } #fit { transform: none !important; } .hint { display: none; }
     /* le moteur PDF rastérise mal les flous : on les retire à l'impression (le fond sombre des bandeaux suffit) */
-    .jacket, .shot, .front .logo .sbs, .front .logo .sub, .front .tag p, .spine .vt b, .spine .vt span, .spine .top, .front .tag li { box-shadow: none !important; text-shadow: none !important; filter: none !important; backdrop-filter: none !important; }
-    .back h2 .grad-text { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #ffb35e; } }
+    .jacket, .shot, .front .logo .sbs, .front .logo .sub, .front .tag p, .spine .vt b, .spine .vt span, .spine .top { box-shadow: none !important; text-shadow: none !important; filter: none !important; backdrop-filter: none !important; }
+ }
 </style>
 </head>
 <body>
@@ -76,26 +73,20 @@
   <div class="jacket">
     <!-- arrière -->
     <section class="back">
-      <h2><span class="grad-text">Un seul bateau.</span><br>Quatre façons de le piloter.</h2>
-      <p class="lede">Le catamaran solaire SeaZen dans la baie de Villefranche : chronos, kilowattheures, courses à huit… et une passagère qui a le mal de mer.</p>
+      <h2>Un bateau, quatre façons<br>de le piloter.</h2>
+      <p class="lede">Le catamaran solaire SeaZen dans la baie de Villefranche, au chrono, à la batterie ou à huit sur le même écran. Et Magali, à l’étrave, a le mal de mer.</p>
       <div class="shots">
-        <figure class="shot"><img src="./docs/pochette/course.jpg" alt=""><figcaption>Course chronométrée</figcaption></figure>
-        <figure class="shot"><img src="./docs/pochette/energie.jpg" alt=""><figcaption>Défi énergie</figcaption></figure>
-        <figure class="shot"><img src="./docs/pochette/multi.jpg" alt=""><figcaption>Course multijoueur</figcaption></figure>
-        <figure class="shot"><img src="./docs/pochette/vomitomag.jpg" alt=""><figcaption>Vomitomag</figcaption></figure>
+        <figure class="main"><img src="./docs/pochette/multi.jpg" alt=""><figcaption><b>Course multijoueur</b>Jusqu’à huit pilotes, l’écran se partage et chaque téléphone sert de manette.</figcaption></figure>
+        <figure class="sm"><img src="./docs/pochette/course.jpg" alt=""><figcaption><b>Course chronométrée</b>Six bouées, un classement par parcours.</figcaption></figure>
+        <figure class="sm"><img src="./docs/pochette/energie.jpg" alt=""><figcaption><b>Défi énergie</b>Même parcours, dans le délai, avec le moins de batterie.</figcaption></figure>
+        <figure class="sm"><img src="./docs/pochette/vomitomag.jpg" alt=""><figcaption><b>Vomitomag</b>Plus vous allez vite, plus Magali souffre.</figcaption></figure>
       </div>
-      <ul class="modes">
-        <li><b>Course chronométrée</b>Six bouées, le plus vite possible, classement par parcours.</li>
-        <li><b>Défi énergie</b>Même parcours, dans le délai, avec le moins de batterie.</li>
-        <li><b>Multijoueur 1 à 8</b>Chaque téléphone devient une manette, l’écran se partage.</li>
-        <li><b>Vomitomag</b>Plus vous allez vite, plus Magali souffre. Conduisez doux.</li>
+      <ul class="list">
+        <li>Moteur de 4, 20, 50 ou 1 100 kW, foils en option</li>
+        <li>Heure de la journée, nuages et vagues au choix</li>
+        <li>Se joue dans le navigateur, sans installation</li>
       </ul>
-      <div class="feat">
-        <div><b>1–8</b>joueurs, un téléphone chacun</div>
-        <div><b>4 → 1 100</b>kW de moteur au choix</div>
-        <div><b>Foils</b>décollage et vol sur les vagues</div>
-      </div>
-      <div class="legal"><span>Jeu sur navigateur, sans installation : un ordinateur, et en option un téléphone par joueur sur le même réseau Wi-Fi. Vues, météo et heure de la journée réglables.</span><span class="logo2 grad-text">SBS</span></div>
+      <div class="small"><span>Un ordinateur suffit ; pour jouer à plusieurs, chaque joueur utilise son téléphone sur le même Wi-Fi.</span><span class="mark">SBS</span></div>
     </section>
 
     <!-- tranche -->
@@ -111,7 +102,7 @@
       <div class="logo"><svg class="sbs" viewBox="0 0 540 190" width="120mm" role="img" aria-label="SBS"><defs><linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3da"/><stop offset=".28" stop-color="#ffd27a"/><stop offset=".56" stop-color="#ff8a5c"/><stop offset=".82" stop-color="#f0467f"/><stop offset="1" stop-color="#8a2f7a"/></linearGradient></defs><text x="6" y="170" fill="url(#gl)" font-size="216" font-weight="900" font-style="italic" letter-spacing="-10" style="font-family:var(--display)">SBS</text></svg><span class="sub">SEAZEN BOAT SIMULATOR</span></div>
       <div class="tag">
         <p>Le coucher de soleil se pilote.</p>
-        <ul><li class="hot">Course</li><li>Défi énergie</li><li>Multijoueur · 8</li><li>Vomitomag</li><li>Foils</li></ul>
+        <small>Course chronométrée · Défi énergie · Multijoueur de 1 à 8 · Vomitomag</small>
       </div>
     </section>
   </div>

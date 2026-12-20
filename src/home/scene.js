@@ -1,12 +1,11 @@
-// Fond animé de la page d'accueil SBS : le semi-rigide de 10 m file au coucher du soleil dans la baie (même décor, même eau, même ciel
+// Fond animé de la page d'accueil SBS : le catamaran SeaZen file au coucher du soleil dans la baie (même décor, même eau, même ciel
 // que le jeu), filmé par une suite de plans de caméra variés. Aucune interaction : la page est un « écran de titre » vivant.
 import * as THREE from 'three';
 import { createStage } from '../special/stage.js';
 import { loadBay } from '../special/bay/bayLoad.js';
 import { buildBayWorld } from '../special/bay/bayWorld.js';
-import { createRibModel } from '../render/ribModel.js';
+import { createSolarCatModel } from '../render/solarCat.js';
 import { FloatMotion } from '../render/float.js';
-import { BOATS } from '../physics/boats.js';
 import { createWind, updateWind } from '../physics/wind.js';
 import { waveSet } from '../physics/wave.js';
 import { setWaves } from '../render/water.js';
@@ -21,10 +20,10 @@ export async function startHome(canvas, { onReady } = {}) {
   { const U = ENV.water.material.uniforms; U.uShore.value = world.shore.tex; U.uShoreRect.value.copy(world.shore.rect); }
   const wind = createWind({ fromDeg: 200, kn: 6, gustPct: 12, shiftDeg: 4 }, () => 0.5); updateWind(wind, 0.01);
   const ws = waveSet(200, 6, 11); setWaves(ENV.water, ws);                       // mer presque plate : de beaux reflets, un peu de relief
-  // le semi-rigide
-  const desc = BOATS.find(b => b.id === 'rib10'), model = createRibModel(desc, { dynamic: true }), boat = new THREE.Group(), tilt = new THREE.Group();
-  tilt.add(model); boat.add(tilt); scene.add(boat);
-  const float = new FloatMotion(10, 3.4, { Th: 1.8, Tr: 2.2, Tp: 1.9, zeta: 0.5 });
+  // le catamaran SeaZen (sans foils)
+  const model = createSolarCatModel({ foils: false }), boat = new THREE.Group(), tilt = model.userData.tilt;
+  boat.add(model); scene.add(boat);
+  const float = new FloatMotion(7, 2.5, { Th: 1.6, Tr: 2.0, Tp: 1.7, zeta: 0.5 });
 
   // route : une boucle en S au large, choisie là où l'eau est profonde partout
   const deep = (x, y) => bay.hAt(x, y) < -8;
@@ -52,10 +51,10 @@ export async function startHome(canvas, { onReady } = {}) {
   const wake = (T, dt) => {
     const c = Math.cos(S.h), sn = Math.sin(S.h), W2 = (xb, zb) => [S.x + c * xb - sn * zb, S.y + sn * xb + c * zb], kn = S.kn;
     for (const sg of [-1, 1]) {
-      const [bx, by] = W2(3.2, sg * 1.5), vo = 2.2; foam.emit(T, bx, by, -sn * sg * vo, c * sg * vo, 0.6 + kn * 0.035, 1.3, 1.6 + kn * 0.08, 0.42);
-      const [tx, ty] = W2(-5.3, sg * 1.2); foam.emit(T, tx, ty, c * S.vx * 0.0 + c * 0.6, sn * 0.6, 1.2, 1.6, 4.2, 0.45);
+      const [bx, by] = W2(2.4, sg * 0.95), vo = 2.2; foam.emit(T, bx, by, -sn * sg * vo, c * sg * vo, 0.6 + kn * 0.035, 1.3, 1.6 + kn * 0.08, 0.42);
+      const [tx, ty] = W2(-3.7, sg * 0.9); foam.emit(T, tx, ty, c * 0.6, sn * 0.6, 1.1, 1.6, 4.2, 0.45);
     }
-    const [mx, my] = W2(-5.6, 0); foam.emit(T, mx, my, c * 1.2, sn * 1.2, 0.9, 1.5, 3.6, 0.45);
+    const [mx, my] = W2(-4.0, 0); foam.emit(T, mx, my, c * 1.2, sn * 1.2, 0.9, 1.5, 3.6, 0.45);
   };
 
   // plans de caméra : chaque plan reçoit t ∈ [0,1], l'état du bateau et renvoie position, cible et champ de vision
@@ -84,8 +83,8 @@ export async function startHome(canvas, { onReady } = {}) {
     const fl = float.update(dt, ws, T, S.x, S.y, S.h, 0, 0);
     hs += (clamp(S.r * 0.9, -0.35, 0.35) - hs) * Math.min(1, dt * 2.5);
     boat.position.set(S.x, fl.z * 0.7 + 0.12, S.y); boat.rotation.y = -S.h;
-    tilt.rotation.set(fl.r * 0.7 + hs * 0.8, 0, fl.p * 0.7 + 0.075);
-    const u = model.userData; if (u.outboard) { u.outboard.rotation.y = S.rud; u.prop.rotation.x += 40 * dt; }
+    tilt.rotation.set(fl.r * 0.7 + hs * 0.8, 0, fl.p * 0.7 + 0.05);
+    model.userData.animate(S.rud, 0, 1, dt, SPEED);
     emitT -= dt; if (emitT <= 0) { emitT = 0.05; wake(T, dt); }
     // caméra
     const sh = SHOTS[ORDER[si]], t = clamp((T - st0) / sh.d, 0, 1);
