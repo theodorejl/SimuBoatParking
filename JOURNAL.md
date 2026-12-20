@@ -56,6 +56,7 @@ Source : base `~/.claude/claude-carbon/carbon.db`, table `sessions`, relevée le
 | 29 | 19/12/2026 | Le jeu devient SBS · Seazen Boat Simulator : accueil au coucher du soleil (semi-rigide filmé en fond, aperçu des modes) et jaquette A4 paysage — commit 60, §8.19 |
 | 30 | 20/12/2026 | SBS : fond d'accueil 5 s 3D + 5 s multijoueur + 5 s Vomitomag, moteur du cat réapparu ; multijoueur : vraies collisions, 5 touches puis naufrage, fumée, vomi réaliste — commit 62, §8.20 |
 | 31 | 20/12/2026 | Accueil : extraits vidéo nets (VP9 1600×900) avec le nouveau vomi, aperçu « Bateaux spéciaux » = trimaran Ultim en vol — commit 63, §8.21 |
+| 32 | 20/12/2026 | SeaZen : champ de vision qui s'élargit avec la vitesse, embase de hors-bord allongée sur foils, son synthétisé (moteur, coque, foils, vent) — commit 64, §8.22 |
 
 Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1. … » à « 21. … » (plus « 10b »).
 
@@ -1103,3 +1104,10 @@ La demande a trois parties. Cette étape livre la première : la visite du site.
 - **Ancien vomi :** l'extrait Vomitomag datait d'avant le nouveau rendu ; il est refait, ainsi que les affiches (`multi.jpg`, `vomitomag.jpg`).
 - **Aperçu « Bateaux spéciaux » :** capture du SVR Lazartigue (trimaran Ultim) en vol, interface masquée, au lieu de l'IMOCA.
 - Limites : jugé sur captures ; les extraits pèsent ≈ 5 Mo chacun ; le bot qui pilote les bateaux n'est pas un joueur humain.
+
+### 8.22 Étape 64 — SeaZen : vitesse ressentie, hélice sur foils, son
+
+- **Sensation de vitesse :** le champ de vision de SeaZen (vues de barre et de poursuite) s'élargit avec la vitesse et l'accélération, avec la même loi que le semi-rigide (jusqu'à ≈ +22° à grande vitesse, lissée sur ≈ 0,5 s). Vue de dessus inchangée.
+- **Hélice sur foils :** la coque vole à ≈ 1 m (jusqu'à 1,4 m), l'hélice sortait de l'eau. Avec l'option foils, l'embase du hors-bord est allongée de 1,9 m (capsule, aileron et hélice descendent d'autant). Sans foils, rien ne change.
+- **Son (`src/special/solarSound.js`)**, synthèse Web Audio sans fichier : ronronnement et sifflement du moteur qui suivent le régime, brassage de l'hélice ; clapot et vague d'étrave en déplacement ; rugissement du planing et claques des vagues sous la coque (leur fréquence suit vitesse et hauteur des vagues) ; sur foils la coque se tait au profit de l'eau qui file sur mâts et ailes, de touchers de crête, de la cavitation à très grande vitesse, du gargouillis quand une aile ventile, d'un « fouett » au décollage et d'un choc à l'amerrissage (`s.slam`) ; vent apparent fort à 40-70 nd ; clapotis à l'arrêt. Muet en pause, en menu et en fin de partie.
+- **Limites :** niveaux et fréquences réglés sans écoute réelle (vérifiés par les valeurs des gains dans un navigateur sans carte son) : à ajuster à l'oreille. Pas de son en multijoueur ni de réglage de volume.

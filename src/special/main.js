@@ -14,6 +14,7 @@ import { TOD } from '../render/sky.js';
 import { setWaves } from '../render/water.js';
 import { FloatMotion } from '../render/float.js';
 import { createSolarCatModel } from '../render/solarCat.js';
+import { createSolarSound } from './solarSound.js';
 import { loadBay } from './bay/bayLoad.js';
 import { buildBayWorld } from './bay/bayWorld.js';
 import { createClouds } from './clouds.js';
@@ -175,6 +176,13 @@ function solveFrame(ang, el, dt) {
   FR.snap = false;
   placeCam(ang, el, FR.d * zoom);
 }
+// sensation de vitesse : le champ s'élargit avec la vitesse et l'accélération, comme sur le semi-rigide (vues embarquée et poursuite)
+let fovK = 0, fovU = 0;
+function speedFov(dt, u) {
+  const kn = Math.abs(u) / KN, acc = clamp((Math.abs(u) - fovU) / Math.max(dt, 1e-3), 0, 6); fovU = Math.abs(u);
+  const gain = 22 * (1 - Math.exp(-kn / 22)) + acc * 1.2;
+  fovK += (gain - fovK) * Math.min(1, dt * 2.2); return fovK;
+}
 function cameras(dt) {
   const s = R.s, ud = R.model.userData; let fov = 50;
   R.tilt.updateWorldMatrix(true, false);
@@ -182,11 +190,11 @@ function cameras(dt) {
   if (viewIdx === 1) {
     camera.position.copy(ud.anchors.helm).applyMatrix4(R.tilt.matrixWorld);
     R.tilt.getWorldQuaternion(Q1); camera.quaternion.copy(Q1);
-    camera.quaternion.multiply(new THREE.Quaternion().setFromEuler(E1.set(-0.1 + lookPitch, -Math.PI / 2 - lookYaw, 0, 'YXZ'))); fov = 72 / zoom;
+    camera.quaternion.multiply(new THREE.Quaternion().setFromEuler(E1.set(-0.1 + lookPitch, -Math.PI / 2 - lookYaw, 0, 'YXZ'))); fov = 72 / zoom + speedFov(dt, s.u);
   } else if (viewIdx === 3) {
     const eye = V1.set(s.x, 60 * zoom + 12, s.y + 0.01); camera.position.copy(eye); M4.lookAt(eye, V2.set(s.x, 0, s.y), UP); camera.quaternion.setFromRotationMatrix(M4); fov = 55;
   } else {
-    if (Math.abs(fov - camera.fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    fov += speedFov(dt, s.u); if (Math.abs(fov - camera.fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); }
     chaseYaw += wrap(s.h - chaseYaw) * Math.min(1, dt * 1.6);
     // poursuite : trois-quarts arrière bâbord ; travers : par tribord, l'étrave à droite (on voit l'assiette et le déjaugeage)
     const ang = viewIdx === 0 ? chaseYaw + Math.PI + 0.42 + lookYaw : s.h + Math.PI / 2 + lookYaw;
@@ -226,9 +234,10 @@ const multi = createMulti({ stage, ensureWorld: async () => { if (!BAY) BAY = aw
   beginMulti() { disposeRun(); R = null; paused = true; inMenu = true; keys.clear(); $('pmenu').hidden = true; $('hud').hidden = true; $('sresume').hidden = true; $('result').hidden = true; $('pausePop').hidden = true; },
   onExit() { inMenu = true; paused = true; $('pmenu').hidden = false; refreshMenu(); } });
 window.__multi = () => multi;
+const snd = createSolarSound(); window.__snd = snd;
 function frame() {
   requestAnimationFrame(frame);
-  const dt = Math.min(clock.getDelta(), 0.1); if (multi.active) return multi.frame(dt); if (!R || !ENV) return;
+  const dt = Math.min(clock.getDelta(), 0.1); if (multi.active) { snd.update(dt, {}, { run: false }); return multi.frame(dt); } if (!R || !ENV) { snd.update(dt, {}, { run: false }); return; }
   const run = !paused && !inMenu && !R.done, g = R, s = g.s, warp = WARPS[warpI];
   if (run) {
     T += dt; const wdt = dt * warp; g.t += wdt; g.acc += wdt;
@@ -264,6 +273,7 @@ function frame() {
   emitFoam(g, run, dt);
   foam.update(T, ENV.light);
   cameras(dt);
+  snd.update(dt, s, { run, warp, foils: !!P.foil, H: (g.mode === 'race' ? RACE.wave : cfg.wave) / 100, windKn: g.wind.kn });
   const U = ENV.water.material.uniforms, w = g.wind, th = w.cfg.fromDeg * D2R;
   U.uT.value = T; U.uWindT.value.set(-Math.sin(th), Math.cos(th)); U.uAdv.value = w.t * w.cfg.kn * KN * 0.7; U.uGustAmp.value = w.cfg.gustPct / 100; U.uRough.value = 0.3 + Math.min(1.7, w.kn / 13); U.uLight.value = 1;
   U.uBoat.value.set(s.x, s.y, Math.cos(s.h), Math.sin(s.h)); U.uBoatDim.value.set(0.01, 0.01, 0); U.uTwin.value = 0;
@@ -556,7 +566,8 @@ function refreshMenu() {
   $('sknv').textContent = cfg.wkn + ' nd'; $('swavev').textContent = cfg.wave + ' cm'; $('ssocv').textContent = fr(cfg.soc) + ' kWh'; $('sdirv').textContent = cfg.wdir + '°';
 }
 [['skn', 'wkn'], ['swave', 'wave'], ['ssoc', 'soc'], ['sdir', 'wdir']].forEach(([id, k]) => { $(id).oninput = e => { cfg[k] = +e.target.value; refreshMenu(); }; });
-$('sgo').onclick = () => requestStart();
+$('sgo').onclick = () => { snd.unlock(); requestStart(); };
+addEventListener('pointerdown', () => snd.unlock(), { once: true }); addEventListener('keydown', () => snd.unlock(), { once: true });
 $('smulti').hidden = !multi.available; $('smulti').onclick = () => { $('pmenu').hidden = true; multi.open(); };
 if (location.hash === '#multi' && multi.available) setTimeout(() => $('smulti').click(), 300);   // lien « Multijoueur » de l'accueil
 $('sresume').onclick = () => { if (!R) return; inMenu = false; paused = R.done; $('pmenu').hidden = true; $('hud').hidden = false; };

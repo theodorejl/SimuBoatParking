@@ -232,14 +232,15 @@ export function createSolarCatModel(opts = {}) {
   // gros hors-bord électrique au centre du tableau : pivot de barre (y) puis pivot de trim (z)
   const motors = [], steer = new THREE.Group(); steer.position.set(xw - 0.08, deckY - 0.05, 0); tilt.add(steer);
   const trim = new THREE.Group(); steer.add(trim);
+  const ext = opts.foils ? 1.9 : 0;   // sur foils la coque vole à ≈ 1 m : embase allongée pour que l'hélice reste dans l'eau
   add(trim, box(0.12, 0.3, 0.3), dark, 0.02, -0.05, 0);                                  // chaise de fixation
   add(trim, rbox(0.62, 0.5, 0.42, 0.08), cowl, -0.33, 0.3, 0);                           // capot
   add(trim, box(0.56, 0.12, 0.36), dark, -0.33, 0.0, 0);                                 // bas de capot
-  add(trim, rbox(0.22, 0.9, 0.1, 0.03), dark, -0.3, -0.5, 0);                            // embase
+  add(trim, rbox(0.22, 0.9 + ext, 0.1, 0.03), dark, -0.3, -0.5 - ext / 2, 0);                            // embase
   add(trim, box(0.44, 0.015, 0.27), dark, -0.34, -0.98, 0);                              // plaque anti-ventilation
-  add(trim, new THREE.CapsuleGeometry(0.08, 0.34, 6, 12), cowl, -0.3, -1.1, 0).rotation.z = Math.PI / 2;
-  add(trim, box(0.18, 0.2, 0.025), dark, -0.32, -1.25, 0);                               // aileron
-  const prop = new THREE.Group(); prop.position.set(-0.56, -1.1, 0); trim.add(prop);
+  add(trim, new THREE.CapsuleGeometry(0.08, 0.34, 6, 12), cowl, -0.3, -1.1 - ext, 0).rotation.z = Math.PI / 2;
+  add(trim, box(0.18, 0.2, 0.025), dark, -0.32, -1.25 - ext, 0);                               // aileron
+  const prop = new THREE.Group(); prop.position.set(-0.56, -1.1 - ext, 0); trim.add(prop);
   cylX(0.05, 0.12, dark, 0, 0, 0, prop);
   for (let k = 0; k < 3; k++) { const bl2 = add(prop, box(0.025, 0.17, 0.11), steel, 0, 0, 0); bl2.geometry.translate(0, 0.1, 0); bl2.rotation.set(k * 2.094, 0.4, 0); }
   motors.push({ steer, trim, prop });
