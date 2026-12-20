@@ -57,6 +57,7 @@ Source : base `~/.claude/claude-carbon/carbon.db`, table `sessions`, relevée le
 | 30 | 20/12/2026 | SBS : fond d'accueil 5 s 3D + 5 s multijoueur + 5 s Vomitomag, moteur du cat réapparu ; multijoueur : vraies collisions, 5 touches puis naufrage, fumée, vomi réaliste — commit 62, §8.20 |
 | 31 | 20/12/2026 | Accueil : extraits vidéo nets (VP9 1600×900) avec le nouveau vomi, aperçu « Bateaux spéciaux » = trimaran Ultim en vol — commit 63, §8.21 |
 | 32 | 20/12/2026 | SeaZen : champ de vision qui s'élargit avec la vitesse, embase de hors-bord allongée sur foils, son synthétisé (moteur, coque, foils, vent) — commit 64, §8.22 |
+| 33 | 20/12/2026 | Son SeaZen dans tous les modes (multijoueur : autres bateaux entendus de loin) ; nouveau bruit de vomi — commit 65, §8.23 |
 
 Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1. … » à « 21. … » (plus « 10b »).
 
@@ -1111,3 +1112,9 @@ La demande a trois parties. Cette étape livre la première : la visite du site.
 - **Hélice sur foils :** la coque vole à ≈ 1 m (jusqu'à 1,4 m), l'hélice sortait de l'eau. Avec l'option foils, l'embase du hors-bord est allongée de 1,9 m (capsule, aileron et hélice descendent d'autant). Sans foils, rien ne change.
 - **Son (`src/special/solarSound.js`)**, synthèse Web Audio sans fichier : ronronnement et sifflement du moteur qui suivent le régime, brassage de l'hélice ; clapot et vague d'étrave en déplacement ; rugissement du planing et claques des vagues sous la coque (leur fréquence suit vitesse et hauteur des vagues) ; sur foils la coque se tait au profit de l'eau qui file sur mâts et ailes, de touchers de crête, de la cavitation à très grande vitesse, du gargouillis quand une aile ventile, d'un « fouett » au décollage et d'un choc à l'amerrissage (`s.slam`) ; vent apparent fort à 40-70 nd ; clapotis à l'arrêt. Muet en pause, en menu et en fin de partie.
 - **Limites :** niveaux et fréquences réglés sans écoute réelle (vérifiés par les valeurs des gains dans un navigateur sans carte son) : à ajuster à l'oreille. Pas de son en multijoueur ni de réglage de volume.
+
+### 8.23 Étape 65 — Son en multijoueur, bruit de vomi refait
+
+- Le moteur de son de SeaZen est partagé (un seul contexte audio) : course chronométrée, défi énergie, et les deux modes multijoueur (course, Vomitomag). En multijoueur, l'oreille est sur le bateau du joueur 1 ; les autres bateaux sont entendus de loin (moteur et sillage atténués par la distance, placés à gauche ou à droite selon leur position). Un bateau qui coule se tait. Muet en pause et en fin de partie.
+- **Bruit de vomi** (`vomitSound.js`), toujours synthétisé : deux ou trois haut-le-cœur (« hup… hurk ») de plus en plus graves, une inspiration, puis le grand râle vocal (voix de synthèse à deux formants qui glisse de « eu » vers « a », vibrato, rugosité) sur un jet mouillé qui gargouille (bruit filtré modulé à 13-23 Hz, bulles aléatoires), des « splotch » sur l'objectif, quelques gouttes qui tombent, un long souffle de soulagement et un petit gémissement. Plus il y a de vomis, plus c'est long.
+- Limites : réglé sans écoute réelle ; la voix est un modèle simple, pas un enregistrement ; pas de volume réglable ; la RIB de Vomitomag n'a pas de son propre (elle est entendue comme les autres bateaux).

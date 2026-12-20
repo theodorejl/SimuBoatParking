@@ -9,7 +9,11 @@ const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const KN = 0.514444;
 
+let shared = null;
+export const sharedSolarSound = () => shared || (shared = createSolarSound());   // un seul contexte audio pour le solo et le multijoueur
+
 export function createSolarSound() {
+  const voices = new Map();
   let c = null, master, noise, nodes = null, slapAcc = 0, tapAcc = 0, lastFh = 0, lastVent = 1, t = 0, level = 0;
   const api = {
     get ready() { return !!c; },
@@ -21,6 +25,25 @@ export function createSolarSound() {
     suspend() { if (c && c.state === 'running') c.suspend(); },
     resume() { if (c && c.state === 'suspended') c.resume(); },
     // appelé à chaque image ; st : état physique du bateau ; o : { run, warp, foils, H (hauteur des vagues, m), windKn }
+    // autres bateaux (multijoueur) : moteur et sillage atténués par la distance, placés à gauche ou à droite selon leur position par rapport à l'auditeur
+    // list : [{ id, thr, speed, x, y, silent }], me : état de l'auditeur
+    others(list, me, run) {
+      if (!c || !nodes) return; const t1 = c.currentTime, seen = new Set();
+      for (const b of list) {
+        seen.add(b.id); let v = voices.get(b.id);
+        if (!v) {
+          const o = c.createOscillator(), o2 = c.createOscillator(), lp = filt('lowpass', 500, 0.8), gm = c.createGain(), nb = noiseSrc(1), bp = filt('bandpass', 700, 0.6), gh = c.createGain(), g = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : null;
+          o.type = 'sawtooth'; o2.type = 'triangle'; o.connect(lp); o2.connect(lp); lp.connect(gm); gm.connect(g); nb.connect(bp); bp.connect(gh); gh.connect(g); g.gain.value = 0; if (p) { g.connect(p); p.connect(master); } else g.connect(master); o.start(); o2.start();
+          v = { o, o2, lp, gm, bp, gh, g, p }; voices.set(b.id, v);
+        }
+        const dx = b.x - me.x, dy = b.y - me.y, d = Math.hypot(dx, dy), att = run && !b.silent ? 1 / Math.pow(1 + d / 22, 1.4) : 0, thr = Math.abs(b.thr || 0), kn = Math.abs(b.speed || 0) / KN;
+        const f0 = 48 + 250 * thr; v.o.frequency.setTargetAtTime(f0, t1, 0.1); v.o2.frequency.setTargetAtTime(f0 * 2.005, t1, 0.1); v.lp.frequency.setTargetAtTime(260 + 1300 * thr, t1, 0.1);
+        v.gm.gain.setTargetAtTime(0.02 + 0.16 * Math.sqrt(thr), t1, 0.1); v.bp.frequency.setTargetAtTime(500 + 50 * kn, t1, 0.2); v.gh.gain.setTargetAtTime(0.5 * Math.pow(clamp(kn / 30, 0, 1), 1.2), t1, 0.2);
+        v.g.gain.setTargetAtTime(att * 0.8, t1, 0.12);
+        if (v.p) v.p.pan.setTargetAtTime(clamp(((dx * -Math.sin(me.h) + dy * Math.cos(me.h)) / (d + 3)) * 1.1, -1, 1), t1, 0.1);
+      }
+      for (const [id, v] of voices) if (!seen.has(id)) { v.g.gain.setTargetAtTime(0, t1, 0.1); }
+    },
     update(dt, st, o) {
       if (!c || !nodes) return; t = c.currentTime;
       const want = o.run ? (o.warp > 1 ? 0.25 : 1) : 0; level += (want - level) * Math.min(1, dt * 6);

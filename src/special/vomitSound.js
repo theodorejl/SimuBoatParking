@@ -5,21 +5,48 @@ export function unlockAudio() { try { ac = ac || new (window.AudioContext || win
 let noise = null;
 const noiseBuf = () => noise || (noise = (() => { const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; })());
 export function vomitSound(pan = 0, n = 1) {
-  if (!ac) return; const t0 = ac.currentTime + 0.02, dur = Math.min(1.8, 0.7 + 0.12 * n), out = ac.createGain(), pn = ac.createStereoPanner ? ac.createStereoPanner() : null;
-  out.gain.value = 0.7; if (pn) { pn.pan.value = pan; out.connect(pn); pn.connect(ac.destination); } else out.connect(ac.destination);
-  const src = (buf, t, d) => { const s = ac.createBufferSource(); s.buffer = buf; s.start(t, Math.random(), d); return s; };
-  const env = (g, t, pts) => { g.gain.setValueAtTime(0.0001, t); for (const [dt, v] of pts) g.gain.linearRampToValueAtTime(v, t + dt); };
-  for (const dt of [0, 0.22]) {   // haut-le-cœur : « hup »
-    const s = src(noiseBuf(), t0 + dt, 0.2), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'bandpass'; f.frequency.value = 220; f.Q.value = 2; env(g, t0 + dt, [[0.04, 0.9], [0.18, 0.0001]]); s.connect(f); f.connect(g); g.connect(out);
-    const o = ac.createOscillator(), og = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(130, t0 + dt); o.frequency.exponentialRampToValueAtTime(80, t0 + dt + 0.18); env(og, t0 + dt, [[0.03, 0.25], [0.17, 0.0001]]); o.connect(og); og.connect(out); o.start(t0 + dt); o.stop(t0 + dt + 0.2);
+  if (!ac) return; const T0 = ac.currentTime + 0.03, R = Math.random, out = ac.createGain(), pn = ac.createStereoPanner ? ac.createStereoPanner() : null;
+  out.gain.value = 0.85; if (pn) { pn.pan.value = pan; out.connect(pn); pn.connect(ac.destination); } else out.connect(ac.destination);
+  const nz = (t, d) => { const s = ac.createBufferSource(); s.buffer = noiseBuf(); s.start(t, R() * 1.5, d + 0.05); s.stop(t + d + 0.06); return s; };
+  const bq = (type, f, q = 1) => { const x = ac.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; return x; };
+  const env = (g, t, pts) => { g.gain.setValueAtTime(0.0001, t); let tt = t; for (const [dt, v] of pts) { tt = t + dt; g.gain.linearRampToValueAtTime(Math.max(v, 0.0001), tt); } };
+  // voix humaine grossière : dents de scie (cordes vocales) filtrées par deux formants ; fry = rugosité (modulation d'amplitude rapide), vib = vibrato
+  const voice = (t, d, f0, f1, F1, F2, amp, fry = 0.5, vib = 0) => {
+    const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), m = ac.createGain(); o.type = 'sawtooth'; o2.type = 'sawtooth'; o2.detune.value = 14;
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); o2.frequency.setValueAtTime(f0, t); o2.frequency.exponentialRampToValueAtTime(f1, t + d);
+    if (vib) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 5.5 + R(); lg.gain.value = vib; l.connect(lg); lg.connect(o.detune); lg.connect(o2.detune); l.start(t); l.stop(t + d + 0.1); }
+    const fr = ac.createOscillator(), fg = ac.createGain(); fr.type = 'square'; fr.frequency.value = 38 + R() * 30; fg.gain.value = fry * 0.5; m.gain.value = 1 - fry * 0.5; fr.connect(fg); fg.connect(m.gain); fr.start(t); fr.stop(t + d + 0.1);
+    o.connect(m); o2.connect(m); env(g, t, [[0.03, amp], [d * 0.7, amp * 0.8], [d, 0.0001]]);
+    for (const [fa, fb, q, k] of [[F1[0], F1[1], 5, 1], [F2[0], F2[1], 6, 0.6]]) { const f = bq('bandpass', fa, q), fg2 = ac.createGain(); f.frequency.setValueAtTime(fa, t); f.frequency.linearRampToValueAtTime(fb, t + d); fg2.gain.value = k; m.connect(f); f.connect(fg2); fg2.connect(g); }
+    g.connect(out); o.start(t); o2.start(t); o.stop(t + d + 0.1); o2.stop(t + d + 0.1);
+  };
+  const hiss = (t, d, f, q, amp, f2 = f) => { const s = nz(t, d), b = bq('bandpass', f, q), g = ac.createGain(); b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f2, t + d); env(g, t, [[d * 0.25, amp], [d, 0.0001]]); s.connect(b); b.connect(g); g.connect(out); };
+  const blip = (t, f, a, d = 0.07, up = 1.7) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * up, t + d); g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(0.0008, t + d * 1.3); o.connect(g); g.connect(out); o.start(t); o.stop(t + d * 1.4); };
+  const splat = (t, a) => { const s = nz(t, 0.25), lp = bq('lowpass', 1500, 0.9), g = ac.createGain(); lp.frequency.setValueAtTime(1600, t); lp.frequency.exponentialRampToValueAtTime(180, t + 0.22); g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.24); s.connect(lp); lp.connect(g); g.connect(out); blip(t, 170, a * 0.9, 0.12, 0.45); };
+  // 1. haut-le-cœur : « hup… hurk… » de plus en plus profonds, avec un petit râle de gorge
+  const retches = 2 + (n > 2 ? 1 : 0); let t = T0;
+  for (let i = 0; i < retches; i++) {
+    voice(t, 0.2 + 0.03 * i, 150 + 18 * i, 215 + 20 * i, [480, 620], [1250, 1500], 0.55 + 0.1 * i, 0.9);
+    hiss(t, 0.2, 900, 1.4, 0.35); hiss(t + 0.02, 0.16, 260, 2, 0.4);
+    t += 0.34 + 0.05 * i;
   }
-  const t1 = t0 + 0.5, s = src(noiseBuf(), t1, dur), f = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();   // le jet
-  f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(420, t1); f.frequency.exponentialRampToValueAtTime(190, t1 + dur);
-  env(g, t1, [[0.12, 0.8], [dur * 0.7, 0.6], [dur, 0.0001]]); lfo.frequency.value = 9 + n; lg.gain.value = 0.35; lfo.connect(lg); lg.connect(g.gain); lfo.start(t1); lfo.stop(t1 + dur);
-  s.connect(f); f.connect(g); g.connect(out);
-  const o = ac.createOscillator(), og = ac.createGain(), lp = ac.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(115, t1); o.frequency.exponentialRampToValueAtTime(62, t1 + dur); lp.type = 'lowpass'; lp.frequency.value = 520;
-  env(og, t1, [[0.15, 0.3], [dur * 0.8, 0.22], [dur, 0.0001]]); o.connect(lp); lp.connect(og); og.connect(out); o.start(t1); o.stop(t1 + dur + 0.05);
-  for (let i = 0; i < 3 + Math.min(n, 4); i++) { const ts = t1 + dur * 0.55 + i * 0.11 + Math.random() * 0.05, sp = src(noiseBuf(), ts, 0.07), hp = ac.createBiquadFilter(), sg = ac.createGain(); hp.type = 'highpass'; hp.frequency.value = 1100; env(sg, ts, [[0.005, 0.5], [0.06, 0.0001]]); sp.connect(hp); hp.connect(sg); sg.connect(out); }
+  // 2. inspiration entre les dents, puis le grand « BLEUUARGH » : voix qui chute en s'ouvrant de « eu » à « a », bruit mouillé qui gargouille
+  hiss(t, 0.22, 1400, 0.8, 0.22, 2600); t += 0.3;
+  const dur = 1.0 + 0.1 * Math.min(n, 5);
+  voice(t, dur, 210, 82, [[420, 780]][0], [1150, 1300], 0.7, 0.55, 22);
+  voice(t + 0.05, dur * 0.8, 105, 70, [300, 420], [900, 800], 0.25, 0.4, 10);
+  const jet = nz(t + 0.08, dur), jb = bq('bandpass', 520, 2.6), jg = ac.createGain(), am = ac.createOscillator(), amg = ac.createGain();
+  jb.frequency.setValueAtTime(620, t + 0.08); jb.frequency.exponentialRampToValueAtTime(240, t + 0.08 + dur); env(jg, t + 0.08, [[0.12, 0.85], [dur * 0.65, 0.7], [dur, 0.0001]]);
+  am.frequency.value = 13 + 2 * n; amg.gain.value = 0.45; am.connect(amg); amg.connect(jg.gain); am.start(t); am.stop(t + dur + 0.2);
+  jet.connect(jb); jb.connect(jg); jg.connect(out);
+  hiss(t + 0.1, dur * 0.9, 2600, 0.9, 0.2, 1200);
+  const nb = 9 + 2 * Math.min(n, 5); for (let i = 0; i < nb; i++) blip(t + 0.15 + R() * dur * 0.95, 230 + R() * 650, 0.16 + R() * 0.16, 0.04 + R() * 0.06, 1.5 + R());
+  // 3. ça éclabousse l'objectif et le pont : « splotch » lourds puis gouttes qui tombent
+  const ns = 4 + Math.min(n, 4); for (let i = 0; i < ns; i++) splat(t + dur * 0.45 + i * (0.12 + R() * 0.09), 0.3 + R() * 0.25);
+  const te = t + dur + 0.25; for (let i = 0; i < 5; i++) blip(te + i * (0.16 + 0.07 * i) + R() * 0.05, 520 + R() * 360, 0.22 - i * 0.025, 0.09, 0.55);
+  // 4. soulagement : long souffle, puis un petit gémissement pitoyable
+  hiss(te + 0.1, 0.7, 1800, 0.6, 0.22, 900);
+  voice(te + 0.95, 0.55 + 0.05 * Math.min(n, 4), 175, 118, [470, 400], [1050, 900], 0.3, 0.2, 18);
 }
 
 // Choc de coque : un coup sourd (sinus grave qui chute) et un craquement de bruit filtré. p : force de 0,4 à 1,6.

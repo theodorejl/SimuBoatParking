@@ -14,7 +14,7 @@ import { TOD } from '../render/sky.js';
 import { setWaves } from '../render/water.js';
 import { FloatMotion } from '../render/float.js';
 import { createSolarCatModel } from '../render/solarCat.js';
-import { createSolarSound } from './solarSound.js';
+import { sharedSolarSound } from './solarSound.js';
 import { loadBay } from './bay/bayLoad.js';
 import { buildBayWorld } from './bay/bayWorld.js';
 import { createClouds } from './clouds.js';
@@ -234,10 +234,10 @@ const multi = createMulti({ stage, ensureWorld: async () => { if (!BAY) BAY = aw
   beginMulti() { disposeRun(); R = null; paused = true; inMenu = true; keys.clear(); $('pmenu').hidden = true; $('hud').hidden = true; $('sresume').hidden = true; $('result').hidden = true; $('pausePop').hidden = true; },
   onExit() { inMenu = true; paused = true; $('pmenu').hidden = false; refreshMenu(); } });
 window.__multi = () => multi;
-const snd = createSolarSound(); window.__snd = snd;
+const snd = sharedSolarSound(); window.__snd = snd;
 function frame() {
   requestAnimationFrame(frame);
-  const dt = Math.min(clock.getDelta(), 0.1); if (multi.active) { snd.update(dt, {}, { run: false }); return multi.frame(dt); } if (!R || !ENV) { snd.update(dt, {}, { run: false }); return; }
+  const dt = Math.min(clock.getDelta(), 0.1); if (multi.active) return multi.frame(dt); if (!R || !ENV) { snd.update(dt, {}, { run: false }); return; }
   const run = !paused && !inMenu && !R.done, g = R, s = g.s, warp = WARPS[warpI];
   if (run) {
     T += dt; const wdt = dt * warp; g.t += wdt; g.acc += wdt;

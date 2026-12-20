@@ -17,6 +17,7 @@ import { connect, SLOTS } from '../multi/link.js';
 import { sinuous, loop, crossing } from '../multi/courses.js';
 import { createMagali } from './magali.js';
 import { vomitSound, hitSound, sinkSound, unlockAudio } from './vomitSound.js';
+import { sharedSolarSound } from './solarSound.js';
 import { createFx } from './fx.js';
 import { contact } from '../multi/contact.js';
 import { createVomitFx } from './vomitFx.js';
@@ -115,7 +116,7 @@ export function createMulti(ctx) {
     lobby.querySelectorAll('#mF .opt').forEach(b => b.onclick = () => { foils = b.dataset.f === 'true'; drawLobby(); });
     lobby.querySelectorAll('#mM .opt').forEach(b => b.onclick = () => { mode = b.dataset.m; drawLobby(); });
     $('mBack').onclick = e => { e.preventDefault(); closeLobby(); ctx.onExit(); };
-    $('mGo').onclick = () => { unlockAudio(); start(); };
+    $('mGo').onclick = () => { unlockAudio(); sharedSolarSound().unlock(); start(); };
   }
 
   // ---------- partie ----------
@@ -308,6 +309,14 @@ export function createMulti(ctx) {
       }
     }
     const run = !m.paused && m.phase === 'run' && !m.done;
+    { const snd = sharedSolarSound(), ego = m.players[0];   // l'oreille est sur le bateau du joueur 1 ; les autres s'entendent de loin
+      if (ego) {
+        const es = ego.sink > 0 ? { ...ego.s, thr: 0, speed: 0, slam: 0 } : ego.s;
+        snd.update(dt, es, { run, warp: 1, foils, H: m.cfg.wave / 100, windKn: m.cfg.wkn });
+        if (ego.sink <= 0 && ego.s.slam) ego.s.slam = 0;
+        snd.others(m.players.slice(1).map(pl => ({ id: pl.i, thr: pl.s.thr, speed: pl.s.speed, x: pl.s.x, y: pl.s.y, silent: pl.sink > 0 })), ego.s, run);
+      }
+    }
     for (const pl of m.players) {
       const s = pl.s, wP = s.wP || 0, f = pl.float.update(dt, m.ws, m.T, s.x, s.y, s.h, s.rollExt, 0);
       pl.boat.position.set(s.x, f.z * (1 - 0.5 * wP) * (1 - 0.85 * s.fhs) + s.rise + s.fhs, s.y); pl.boat.rotation.y = -s.h;
