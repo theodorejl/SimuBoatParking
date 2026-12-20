@@ -55,6 +55,7 @@ Source : base `~/.claude/claude-carbon/carbon.db`, table `sessions`, relevée le
 | 28 | 19/12/2026 | SeaZen multijoueur : parcours beaucoup plus sinueux, message « porte manquée », faisceaux lumineux sur les bouées, foils à vol dynamique (instables, houle, enfoncement en virage) — commit 50, §8.18 |
 | 29 | 19/12/2026 | Le jeu devient SBS · Seazen Boat Simulator : accueil au coucher du soleil (semi-rigide filmé en fond, aperçu des modes) et jaquette A4 paysage — commit 60, §8.19 |
 | 30 | 20/12/2026 | SBS : fond d'accueil 5 s 3D + 5 s multijoueur + 5 s Vomitomag, moteur du cat réapparu ; multijoueur : vraies collisions, 5 touches puis naufrage, fumée, vomi réaliste — commit 62, §8.20 |
+| 31 | 20/12/2026 | Accueil : extraits vidéo nets (VP9 1600×900) avec le nouveau vomi, aperçu « Bateaux spéciaux » = trimaran Ultim en vol — commit 63, §8.21 |
 
 Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1. … » à « 21. … » (plus « 10b »).
 
@@ -1095,3 +1096,10 @@ La demande a trois parties. Cette étape livre la première : la visite du site.
 - **Effets.** Fumée en deux nuages de points (mélange normal pour la fumée, additif pour la lumière), débit 0 / 3 / 8 / 16 / 26 volutes par seconde selon les dégâts, de plus en plus noire ; braises à une touche ; au choc : éclair, 26 étincelles, éclats blancs, gouttes, poussière, anneau d'écume, secousse de caméra, contour rouge, coup sourd synthétisé, vibration de la manette (300 ms ×2 au naufrage).
 - **Vomi.** Les bulles (cercles dégradés) sont remplacées par un dessin 2D : voile jaunâtre qui s'efface vite, flaques à contour irrégulier et doigts qui coulent, gouttelettes, et des morceaux solides (dés de carotte, petits pois, grains de riz, maïs, miettes de pain, peau de tomate) qui glissent par à-coups en laissant une traînée humide, le tout fondu sur 5 s. Rendu jugé sur capture seulement ; ce n'est pas de la simulation de fluide.
 - **Limites.** Collisions uniquement entre bateaux (pas avec les bouées ni la côte). Pas de collision par l'avant des foils : seule la coque compte. Pas testé à 8 joueurs en collision simultanée ni sur téléphone.
+
+### 8.21 Étape 63 — Extraits d'accueil nets, aperçu trimaran
+
+- **Pixellisation :** l'enregistreur vidéo de Playwright encode en VP8 à très faible débit. Les extraits sont maintenant capturés par le protocole DevTools (images JPEG qualité 95, 1600×900), rééchantillonnés à 30 i/s puis encodés en VP9 (crf 30) avec le ffmpeg fourni par Playwright. Fenêtre de 5 s choisie autour du premier événement (vomi pour Vomitomag, premier choc pour la course). Script de capture hors dépôt.
+- **Ancien vomi :** l'extrait Vomitomag datait d'avant le nouveau rendu ; il est refait, ainsi que les affiches (`multi.jpg`, `vomitomag.jpg`).
+- **Aperçu « Bateaux spéciaux » :** capture du SVR Lazartigue (trimaran Ultim) en vol, interface masquée, au lieu de l'IMOCA.
+- Limites : jugé sur captures ; les extraits pèsent ≈ 5 Mo chacun ; le bot qui pilote les bateaux n'est pas un joueur humain.
