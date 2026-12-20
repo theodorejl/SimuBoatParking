@@ -14,6 +14,7 @@ export const sharedSolarSound = () => shared || (shared = createSolarSound());  
 
 export function createSolarSound() {
   const voices = new Map();
+  let duckK = 1, duckT = 0;
   let c = null, master, noise, nodes = null, slapAcc = 0, tapAcc = 0, lastFh = 0, lastVent = 1, t = 0, level = 0;
   const api = {
     get ready() { return !!c; },
@@ -22,6 +23,7 @@ export function createSolarSound() {
       try { c = new (window.AudioContext || window.webkitAudioContext)(); } catch { c = null; return; }
       build(); if (c.state === 'suspended') c.resume();
     },
+    duck(k, secs) { duckK = k; duckT = secs; },   // baisse le bateau pendant un événement fort (vomi)
     suspend() { if (c && c.state === 'running') c.suspend(); },
     resume() { if (c && c.state === 'suspended') c.resume(); },
     // appelé à chaque image ; st : état physique du bateau ; o : { run, warp, foils, H (hauteur des vagues, m), windKn }
@@ -47,7 +49,7 @@ export function createSolarSound() {
     update(dt, st, o) {
       if (!c || !nodes) return; t = c.currentTime;
       const want = o.run ? (o.warp > 1 ? 0.25 : 1) : 0; level += (want - level) * Math.min(1, dt * 6);
-      master.gain.setTargetAtTime(0.62 * level, t, 0.05);
+      duckT -= dt; master.gain.setTargetAtTime(0.62 * level * (duckT > 0 ? duckK : 1), t, duckT > 0 ? 0.05 : 0.5);
       if (level < 0.01 && !o.run) return;
       const kn = Math.abs(st.speed || 0) / KN, thr = Math.abs(st.thr || 0), rev = (st.thr || 0) < -0.02;
       const fh = st.fhs || 0, fl = o.foils ? sstep(0.05, 0.5, fh) : 0, hw = 1 - fl;   // hw : part de la coque encore dans l'eau

@@ -5,8 +5,10 @@ export function unlockAudio() { try { ac = ac || new (window.AudioContext || win
 let noise = null;
 const noiseBuf = () => noise || (noise = (() => { const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; })());
 export function vomitSound(pan = 0, n = 1) {
-  if (!ac) return; const T0 = ac.currentTime + 0.03, R = Math.random, out = ac.createGain(), pn = ac.createStereoPanner ? ac.createStereoPanner() : null;
-  out.gain.value = 0.85; if (pn) { pn.pan.value = pan; out.connect(pn); pn.connect(ac.destination); } else out.connect(ac.destination);
+  if (!ac) return; const T0 = ac.currentTime + 0.03, R = Math.random, out = ac.createGain(), pn = ac.createStereoPanner ? ac.createStereoPanner() : null, lim = ac.createDynamicsCompressor();
+  // très fort : le bruit du bateau est écrasé pendant le vomi (voir multi.js) et un limiteur évite la saturation
+  lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.2; lim.connect(ac.destination);
+  out.gain.value = 3.6; if (pn) { pn.pan.value = pan; out.connect(pn); pn.connect(lim); } else out.connect(lim);
   const nz = (t, d) => { const s = ac.createBufferSource(); s.buffer = noiseBuf(); s.start(t, R() * 1.5, d + 0.05); s.stop(t + d + 0.06); return s; };
   const bq = (type, f, q = 1) => { const x = ac.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; return x; };
   const env = (g, t, pts) => { g.gain.setValueAtTime(0.0001, t); let tt = t; for (const [dt, v] of pts) { tt = t + dt; g.gain.linearRampToValueAtTime(Math.max(v, 0.0001), tt); } };

@@ -358,7 +358,7 @@ export function createMulti(ctx) {
     pl.nau = clamp(pl.nau + (Math.max(0, Math.min(pl.q, 0.65) - NAU.q0) * NAU.gain - NAU.recov) * dt, 0, 1.2); pl.nauSum += pl.q * dt; pl.cool -= dt;
     const thr = Math.max(0.6, 1 - 0.06 * pl.vom);   // de plus en plus fragile
     if (pl.nau >= thr && pl.cool <= 0) { pl.vom++; pl.nau = 0.35; pl.cool = Math.max(4, 7 - 0.3 * pl.vom);   // au moins quelques secondes entre deux vomissements
-      pl.magali.vomit(pl.vom); pl.flashT = 0.9; splat(pl); vomitSound(clamp((M.rects[pl.i].x + M.rects[pl.i].w / 2) / innerWidth * 2 - 1, -1, 1), pl.vom); toPad(pl.i, { ev: 'vomit', n: pl.vom }); }
+      pl.magali.vomit(pl.vom); pl.flashT = 0.9; splat(pl); sharedSolarSound().duck(0.22, 2.6 + 0.1 * Math.min(pl.vom, 5)); vomitSound(clamp((M.rects[pl.i].x + M.rects[pl.i].w / 2) / innerWidth * 2 - 1, -1, 1), pl.vom); toPad(pl.i, { ev: 'vomit', n: pl.vom }); }
   }
 
   // ---------- caméras ----------
