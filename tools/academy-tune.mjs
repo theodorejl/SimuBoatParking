@@ -15,7 +15,7 @@ const seedArg = +(process.argv[5] || 4242);
 for (const thr of [0, 1]) {
   if (onlyMissing && out[thr ? 'thruster' : 'plain']) { console.log(`${id} ${thr ? 'avec' : 'sans'} propulseur : déjà réglé, conservé`); continue; }
   const wins = []; let n = 0;
-  for (const opt of combos.slice(0, +max)) { const r = runLesson(les, opt, { thruster: !!thr }); n++; if (r.ok) wins.push({ opt, t: +r.t.toFixed(0), ang: +r.ang.toFixed(1), lat: r.lat === undefined ? undefined : +r.lat.toFixed(2), off: r.off === undefined ? undefined : +r.off.toFixed(2) }); }
+  for (const opt of combos.slice(0, +max)) { if (wins.length >= +(process.env.CAP || 1e9)) break; const r = runLesson(les, opt, { thruster: !!thr }); n++; if (r.ok) wins.push({ opt, t: +r.t.toFixed(0), ang: +r.ang.toFixed(1), lat: r.lat === undefined ? undefined : +r.lat.toFixed(2), off: r.off === undefined ? undefined : +r.off.toFixed(2) }); }
   const score = w => Math.abs(w.lat ?? w.off - 0.4) + w.ang * 0.06 + w.t / 600; wins.sort((a, b) => score(a) - score(b));
   console.log(`${id} ${thr ? 'avec propulseur' : 'sans propulseur'} : ${wins.length}/${n} réussis`, wins[0] ? JSON.stringify(wins[0]) : '');
   if (wins[0]) out[thr ? 'thruster' : 'plain'] = { opt: wins[0].opt, t: wins[0].t, rate: wins.length / n };

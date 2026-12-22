@@ -58,6 +58,7 @@ Source : base `~/.claude/claude-carbon/carbon.db`, table `sessions`, relevée le
 | 31 | 20/12/2026 | Accueil : extraits vidéo nets (VP9 1600×900) avec le nouveau vomi, aperçu « Bateaux spéciaux » = trimaran Ultim en vol — commit 63, §8.21 |
 | 32 | 20/12/2026 | SeaZen : champ de vision qui s'élargit avec la vitesse, embase de hors-bord allongée sur foils, son synthétisé (moteur, coque, foils, vent) — commit 64, §8.22 |
 | 33 | 20/12/2026 | Son SeaZen dans tous les modes (multijoueur : autres bateaux entendus de loin) ; nouveau bruit de vomi — commit 65, §8.23 |
+| 34 | 22/12/2026 | Académie : niveau 6 « Plus de vent » (6 exercices démontrés avec et sans propulseur) — commit 68, §8.24 |
 
 Les liens vers les commits : `git log --oneline` donne la liste numérotée « 1. … » à « 21. … » (plus « 10b »).
 
@@ -1120,3 +1121,10 @@ La demande a trois parties. Cette étape livre la première : la visite du site.
 - Limites : réglé sans écoute réelle ; la voix est un modèle simple, pas un enregistrement ; pas de volume réglable ; la RIB de Vomitomag n'a pas de son propre (elle est entendue comme les autres bateaux).
 - **Volume du vomi (commit 66) :** gain ×4 environ avec un limiteur, et le bateau est baissé à 22 % pendant ≈ 3 s à chaque vomi pour que le bruit domine nettement.
 - **Commit 67 :** le bandeau rouge « Porte N manquée / à contresens » du multijoueur est retiré (la détection de porte manquée reste en interne, seule l'annonce disparaît). Le bandeau « Coulé ! » reste.
+
+### 8.24 Étape 68 — Académie : niveau « Plus de vent »
+
+- **Demande :** beaucoup plus d'exercices avec beaucoup plus de vent, dans les petites places, avec et sans propulseur, avec la démonstration à chaque fois.
+- **Fait :** 6 exercices démontrés dans les deux variantes, vérifiés en rejouant le pilote sur la même physique que le jeu (0 choc) : vent de travers par bâbord 12 nd (allée B) et 10 nd (allée C), reculer vent debout 10 nd (allée B), vent dans le dos 10 nd en avant et en marche arrière (allée A, place de l'autre bord), accoster avec 20 nd qui plaquent. Total : 28 exercices, 24 démontrables.
+- **Limite honnête :** j'avais écrit 14 exercices de 10 à 26 nœuds dans les allées A, B et C. Le pilote de démonstration ne tient pas ces vents : 0 réussite sur 150 à 300 essais aléatoires de réglages à 14 nd et plus dans les allées (sans propulseur surtout), souvent 0 aussi à 10-12 nd en travers ou en marche arrière dans les allées B et C. Les 8 exercices sans démonstration possible (vent debout et tribord en B/C, marche arrière en C, etc.) ont donc été retirés plutôt que livrés sans démonstration ; seule la place a été variée (places différentes de l'ancien niveau 2). Le vent est toujours constant (sans rafales) comme pour les démonstrations existantes.
+- **Pour aller plus loin :** il faut un pilote qui tienne la position pendant l'arrêt et le pivot (dérive latérale compensée), pas seulement un réglage différent des mêmes étapes. Outil : `CAP=n MAX=m node tools/academy-tune.mjs <id>` (arrêt anticipé après n réussites).

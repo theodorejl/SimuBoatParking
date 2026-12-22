@@ -303,9 +303,9 @@ Code : `src/tour/tour.js` (moteur), `src/tour/content.js` (textes, une entrée p
 
 ## Académie de manœuvres
 
-Carte « Académie de manœuvres » sur l'accueil : 22 exercices en 5 niveaux (premiers pas, vent, marche arrière, allées en L et rafales, autres bateaux et mouillage / homme à la mer). Chaque exercice donne le but, des conseils et, pour 18 d'entre eux, une **démonstration commentée** : un pilote automatique conduit le vrai bateau avec les mêmes commandes que le clavier (barre, manette, propulseur) et annonce chaque phase (remonter l'allée, s'arrêter, pivoter, entrer…). « À moi de jouer » reprend la main à tout instant. Interrupteur **avec / sans propulseur d'étrave** : sans, le bouton d'étrave est caché et la touche Q/D n'a aucun effet. Les étoiles sont gardées dans le navigateur.
+Carte « Académie de manœuvres » sur l'accueil : 28 exercices en 6 niveaux (premiers pas, vent, marche arrière, allées en L et rafales, autres bateaux et mouillage / homme à la mer, plus de vent). Chaque exercice donne le but, des conseils et, pour 24 d'entre eux, une **démonstration commentée** : un pilote automatique conduit le vrai bateau avec les mêmes commandes que le clavier (barre, manette, propulseur) et annonce chaque phase (remonter l'allée, s'arrêter, pivoter, entrer…). « À moi de jouer » reprend la main à tout instant. Interrupteur **avec / sans propulseur d'étrave** : sans, le bouton d'étrave est caché et la touche Q/D n'a aucun effet. Les étoiles sont gardées dans le navigateur.
 
-Le pilote (`src/academy/pilot.js`, `plans2.js`) suit un tracé sur la physique réelle ; ses réglages par exercice sont trouvés par recherche (`node tools/academy-tune.mjs <id>`) et rangés dans `src/academy/tuned/`. Un exercice ou une variante sans réglage fiable n'a pas de démonstration, et l'écran le dit : quai avec vent déventant (ni l'une ni l'autre variante), allée en L en marche arrière sans propulseur, rafales, mouillage et homme à la mer (pas de plan de pilote écrit). Les 18 exercices démontrables ont les deux variantes, sauf l'allée en L en marche arrière (avec propulseur seulement).
+Le pilote (`src/academy/pilot.js`, `plans2.js`) suit un tracé sur la physique réelle ; ses réglages par exercice sont trouvés par recherche (`node tools/academy-tune.mjs <id>`) et rangés dans `src/academy/tuned/`. Un exercice ou une variante sans réglage fiable n'a pas de démonstration, et l'écran le dit : quai avec vent déventant (ni l'une ni l'autre variante), allée en L en marche arrière sans propulseur, rafales, mouillage et homme à la mer (pas de plan de pilote écrit). Les 24 exercices démontrables ont les deux variantes, sauf l'allée en L en marche arrière (avec propulseur seulement). Le niveau 6 « Plus de vent » (10 à 20 nœuds, allées A, B, C et quai, en avant et en marche arrière) n'a que des exercices démontrés avec et sans propulseur : le pilote ne réussit pas au-delà d'environ 10 à 12 nœuds dans les allées (voir JOURNAL §8.24).
 
 ## SeaZen : la baie de Beaulieu / Saint-Jean-Cap-Ferrat
 
@@ -327,7 +327,7 @@ Fabrication : `node tools/bay/bake.mjs <données brutes> [sortie]` (données Ope
 
 ## Tests
 
-`npm test` lance 1038 vérifications. Elles portent sur :
+`npm test` lance 1063 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - baie de SeaZen : fichiers, trait de côte, amers, bâtiments, parcours à plus de 150 m de la côte ;
 - multijoueur SeaZen : salon de 4 manettes (places, reconnexion), portes (franchissement dans le bon sens), parcours en eau libre, +30 % de puissance ;

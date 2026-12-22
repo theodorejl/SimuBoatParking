@@ -9,6 +9,7 @@ export const LEVELS = [
   { id: 3, title: 'Marche arrière', sub: 'La façon méditerranéenne : la poupe au ponton' },
   { id: 4, title: 'Allées difficiles', sub: 'Virage en L, rafales, clapot' },
   { id: 5, title: 'Autres bateaux, autres manœuvres', sub: 'Deux moteurs, gros yacht, mouillage, homme à la mer' },
+  { id: 6, title: 'Plus de vent', sub: '10 à 20 nœuds dans les allées A, B, C et à quai : démonstration commentée avec et sans propulseur' },
 ];
 
 const SEED = 7;   // marina fixe : mêmes places libres, mêmes voisins à chaque essai
@@ -171,6 +172,38 @@ export const LESSONS = [
     brief: 'Dès la chute, on ne perd plus la personne de vue. On fait demi-tour sans la heurter, on s’en approche sous le vent et on passe au point mort à côté d’elle.',
     tips: ['Ne la perdez pas de vue : la vue du dessus aide.', 'Approchez par le vent, la personne dans votre sillage, pour que le bateau la protège.', 'Hélice au point mort au contact : jamais d’hélice près d’une personne.'],
     stars: 'Réussi quand la personne est à bord.' },
+  // ---------- 6. Coup de vent dans les petites places ----------
+  // Le vent est constant dans ces exercices (la démonstration est réglée sans rafales) ; il vient du nord (90° = debout, 270° = dans le dos, 0° = bâbord, 180° = tribord).
+  { id: 'gv-babord-b', level: 6, title: 'Vent de travers par bâbord, 12 nœuds, allée B', kind: 'bow', boat: 'd41', fairway: 'B', side: 1, y: 45, wdir: 0, wkn: 12,
+    goal: 'Entrer dans une place de l’allée B avec 12 nœuds de vent par bâbord.',
+    brief: 'Le vent pousse tout le bateau de côté, contre les bateaux de l’autre bord de l’allée. La dérive est d’environ un mètre par seconde dès que vous êtes lent.',
+    tips: ['Décalez la trajectoire vers le côté d’où vient le vent.', 'Le vent prend surtout l’étrave : le propulseur est ici très utile.', 'Entrez franchement : un bateau lent dans la place dérive sur le catway.'],
+    stars: 'Trois étoiles : aucun choc.' },
+  { id: 'gv-babord-c', level: 6, title: 'Vent de travers par bâbord, 10 nœuds, allée C', kind: 'bow', boat: 'd41', fairway: 'C', side: 1, y: 49, wdir: 0, wkn: 10,
+    goal: 'Entrer dans la place étroite avec 10 nœuds de vent par bâbord.',
+    brief: 'Le cas le plus dur en marche avant : une place de 35 cm de marge, et un vent qui vous couche vers le catway.',
+    tips: ['Prévoyez la dérive : visez au vent de la place.', 'Chaque correction doit être faite avant de s’arrêter.', 'Si l’étrave tombe sous le vent, ressortez et recommencez.'],
+    stars: 'Trois étoiles : aucun choc.' },
+  { id: 'gv-arriere-marche-b', level: 6, title: 'Reculer avec 10 nœuds de vent debout, allée B', kind: 'stern', boat: 'd41', fairway: 'B', side: 1, y: 50, wdir: 90, wkn: 10,
+    goal: 'Reculer dans la place de l’allée B avec le vent dans l’étrave.',
+    brief: 'En marche arrière, le vent debout pousse l’étrave : le bateau recule en crabe et le safran ne répond presque pas. Il faut de l’erre et de l’anticipation.',
+    tips: ['Reculez avec un peu plus de gaz pour que le safran morde.', 'Le propulseur d’étrave tient l’étrave face au vent.', 'Sans propulseur, redressez avec des coups d’avant barre à fond.'],
+    stars: 'Trois étoiles : aucun choc.' },
+  { id: 'gva-arriere', level: 6, title: 'Grande place, vent dans le dos à 10 nœuds', kind: 'bow', boat: 'd41', fairway: 'A', side: -1, y: 52, wdir: 270, wkn: 10,
+    goal: 'Entrer dans la place avec 10 nœuds de vent dans le dos.',
+    brief: 'Le vent pousse vers le fond de l’allée : le bateau accélère tout seul. Il faut freiner très tôt, puis pivoter avant que le vent ne vous emporte.',
+    tips: ['Coupez les gaz bien avant la place.', 'Freinez en marche arrière, puis point mort.', 'Ne laissez pas le bateau dériver pendant le pivot.'],
+    stars: 'Trois étoiles : aucun choc.' },
+  { id: 'gva-marche-arriere', level: 6, title: 'Reculer dans la grande place, vent arrière à 10 nœuds', kind: 'stern', boat: 'd41', fairway: 'A', side: -1, y: 52, wdir: 270, wkn: 10,
+    goal: 'Reculer dans la place avec 10 nœuds de vent dans le dos du bateau.',
+    brief: 'Le vent pousse la poupe vers la place : il aide à reculer mais entretient l’erre. Le piège est d’aller trop loin.',
+    tips: ['Reculez au ralenti : le vent fait déjà le travail.', 'Freinez plus tôt qu’en air calme.', 'Un petit coup d’avant arrête l’erre arrière.'],
+    stars: 'Trois étoiles : aucun choc.' },
+  { id: 'gv-quai', level: 6, title: 'Accoster avec 20 nœuds de vent qui plaque', kind: 'quay', boat: 'd41', fairway: 'Q', wdir: 0, wkn: 20,
+    goal: 'Accoster le long du ponton avec 20 nœuds de vent qui vous pousse contre lui.',
+    brief: '20 nœuds, c’est de la tempête pour un bateau de 8 tonnes. Le vent plaque le bateau sur le ponton : le danger est de le heurter trop fort.',
+    tips: ['Arrivez presque parallèle et très lentement : le vent fait le reste.', 'Sortez les pare-battages avant d’arriver.', 'Ne laissez pas l’erre vous porter : cassez-la bien avant.'],
+    stars: 'Trois étoiles : aucun choc.' },
 ];
 
 export function lessonById(id) { return LESSONS.find(l => l.id === id); }
