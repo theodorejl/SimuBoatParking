@@ -21,6 +21,7 @@ import { LESSONS, BOAT_TYPES, settleStart } from './lessons.js';
 import { trimRows, rowForKey, leeJib, leeCar, winchName, HAS_BAND, bandFor, bandState, stateWords, trimEnds, VERBS } from './trim.js';
 import { createGraph, drawWindRose, drawHeel } from './hud.js';
 import { createFlow } from './flow.js';
+import { createFlow3d, REGIME_LABEL } from './flow3d.js';
 
 const $ = id => document.getElementById(id), D2R = Math.PI / 180, DT = 1 / 120, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const BOAT = BOATS.find(b => b.id === 'c50'), PERIOD = 3000;
@@ -49,7 +50,7 @@ function ensureEnv() {
   if (t.night) { post.grade.uniforms.uWarm.value.set(0.93, 0.98, 1.07); post.bloom.strength = 0.55; post.bloom.threshold = 1.0; }
   ENV = { tod: cfg.tod, sky, water, post, night: !!t.night, light: t.night ? 0.3 : 0.55 + 0.15 * t.sunI };
 }
-function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (!ENV) return; ENV.post.setSize(innerWidth, innerHeight); const sz = renderer.getDrawingBufferSize(new THREE.Vector2()); ENV.water.getRenderTarget().setSize(Math.round(sz.x * ENV.water.userData.scale), Math.round(sz.y * ENV.water.userData.scale)); }
+function resize() { if (R && R.flow3d) R.flow3d.resize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (!ENV) return; ENV.post.setSize(innerWidth, innerHeight); const sz = renderer.getDrawingBufferSize(new THREE.Vector2()); ENV.water.getRenderTarget().setSize(Math.round(sz.x * ENV.water.userData.scale), Math.round(sz.y * ENV.water.userData.scale)); }
 addEventListener('resize', resize);
 
 // ---------- décors ----------
@@ -96,7 +97,7 @@ function tickToasts(dt) { for (let i = toasts.length - 1; i >= 0; i--) { const e
 
 // ---------- partie ----------
 function disposeRun() {
-  if (!R) return; scene.remove(R.boat); R.world.dispose(); if (R.rig) R.rig.group.traverse(o => { o.geometry && o.geometry.dispose(); });
+  if (!R) return; scene.remove(R.boat); R.world.dispose(); if (R.flow3d) { R.flow3d.group.removeFromParent(); R.flow3d.dispose(); R.flow3d = null; } if (R.rig) R.rig.group.traverse(o => { o.geometry && o.geometry.dispose(); });
 }
 function startRun() {
   const les = cfg.mode === 'tuto' ? LESSONS[cfg.lesson] : null;
@@ -110,7 +111,7 @@ function startRun() {
   // bateau
   g.model = createBoatModel(BOAT, { hull: 0xf8f8f4, accent: 0x1d3557, dynamic: false, bare: true, twin: true });
   g.boat = new THREE.Group(); g.tilt = new THREE.Group(); g.boat.add(g.tilt); g.tilt.add(g.model); scene.add(g.boat);
-  g.rig = createSailRig(g.model); g.tilt.add(g.rig.group);
+  g.rig = createSailRig(g.model); g.tilt.add(g.rig.group); g.flow3d = createFlow3d(g.rig, innerWidth, innerHeight); g.tilt.add(g.flow3d.group);
   g.float = new FloatMotion(BOAT.loa, BOAT.beam, { Th: 2.6, Tr: 1.3, Tp: 2.4, zeta: 0.55 });
   // cap de départ : le vent vrai vient de l'angle demandé (tribord > 0) ; le bateau part établi (vitesse et gîte d'équilibre)
   const th = cfg.wdir * D2R, fromA = th - Math.PI / 2, twa0 = (les ? les.start.twa : 90) * D2R;
@@ -435,6 +436,7 @@ function frame() {
   g.boat.position.set(s.x, f.z, s.y); g.boat.rotation.y = -s.h; g.tilt.rotation.set(f.r, 0, f.p);
   const ctx = s.last ? ctxNow() : null;
   g.rig.update(s.trim, s.sideM || 1, s.last ? s.last.side : 1, s.last, T, run ? dt : 0);
+  const f3 = g.flow3d ? g.flow3d.update(cfg.flow && !inMenu, s.last, spiOn(), T) : null;
   if (g.world.kind === 'ocean') {   // repères : l'espace se répète tous les 3 km, on place chaque île à l'image la plus proche
     for (const m of g.world.marks) { const dx = ((m.x - s.x) % PERIOD + PERIOD * 1.5) % PERIOD - PERIOD / 2, dy = ((m.y - s.y) % PERIOD + PERIOD * 1.5) % PERIOD - PERIOD / 2; m.m.position.set(s.x + dx, -2, s.y + dy); }
     g.world.mtn.position.set(s.x, 0, s.y);
@@ -467,8 +469,8 @@ function frame() {
     drawWindRose($('cRose'), ctx.twa, ctx.awa, ctx.tws * KN, ctx.aws); drawHeel($('cHeel'), s.phi / D2R); if (cfg.graph) graph.draw();
   }
   if (cfg.flow && ctx && s.last) { const fn = $('flowNote'); flow.draw({ tr: s.trim, F: s.last, sgM: g.rig ? Math.sign(s.sideM) : 1, sgJ: s.last.side, aws: s.last.aws, awa: s.last.awa }, run ? dt : 0, T);
-    if (!fn._t || T - fn._t > 0.4) { fn._t = T; const word = x => x.luff ? 'faseye' : x.att < 0.6 ? 'décroche' : 'attaché'; const m = s.last.main.secs[1], j = s.last.jib && s.last.jib.secs[1], sp = s.last.spi;
-      fn.innerHTML = `Grand-voile : incidence <b>${m.alpha.toFixed(0)}°</b>, ${word(m)}` + (j && !spiOn() ? ` · génois <b>${j.alpha.toFixed(0)}°</b>, ${word(j)}` : '') + (sp && spiOn() ? ` · tangon <b>${sp.poleDeg.toFixed(0)}°</b> (idéal ${sp.poleOpt.toFixed(0)}°)` : ''); } }
+    if (!fn._t || T - fn._t > 0.4) { fn._t = T; const reg = f3 ? Object.entries(f3).map(([k, v]) => `${{ main: 'GV', jib: 'génois', spi: 'spi' }[k]} haut ${REGIME_LABEL(v[0])}, milieu ${REGIME_LABEL(v[1])}, bas ${REGIME_LABEL(v[2])}`).join('<br>') : ''; const word = x => x.luff ? 'faseye' : x.att < 0.6 ? 'décroche' : 'attaché'; const m = s.last.main.secs[1], j = s.last.jib && s.last.jib.secs[1], sp = s.last.spi;
+      fn.innerHTML = `Grand-voile : incidence <b>${m.alpha.toFixed(0)}°</b>, ${word(m)}` + (j && !spiOn() ? ` · génois <b>${j.alpha.toFixed(0)}°</b>, ${word(j)}` : '') + (sp && spiOn() ? ` · tangon <b>${sp.poleDeg.toFixed(0)}°</b> (idéal ${sp.poleOpt.toFixed(0)}°)` : '') + '<div class="f3"><i class="f3bar"></i><span>lent</span><span>vitesse de l\'air</span><span>rapide</span></div>' + (reg ? '<div class="f3r">' + reg + '</div>' : ''); } }
   ENV.post.render(dt);
 }
 frame();

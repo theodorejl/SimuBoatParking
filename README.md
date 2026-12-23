@@ -15,7 +15,7 @@ Jaquette de boîtier A4 paysage (297 × 210 mm) : arrière à gauche (138 mm, ap
 
 ## Accueil historique
 
-L'accueil des simulateurs de manœuvres propose quatre cartes : **Manœuvres de port** (ce simulateur), **Réglage des voiles** (`voile.html`), **Catamaran solaire SeaZen** (`seazen.html`, voir plus bas) et **Bateaux spéciaux** (`speciaux.html`). Le mode voile : océan sans fin, panneau « Réglages » au clavier (touches 1 à 9 et 0, ↑ ↓ par crans, plage verte de bon réglage calculée par la physique, winches attribués d'office), écoulement de l'air, gîte, virement/empannage, spi, leçons guidées et mode libre dans le port. Code du mode voile : `src/physics/sails.js`, `src/physics/sailsim.js`, `src/sail/`, `src/render/sailRig.js`. Détails et hypothèses : `JOURNAL.md`.
+L'accueil des simulateurs de manœuvres propose quatre cartes : **Manœuvres de port** (ce simulateur), **Réglage des voiles** (`voile.html`), **Catamaran solaire SeaZen** (`seazen.html`, voir plus bas) et **Bateaux spéciaux** (`speciaux.html`). Le mode voile : océan sans fin, panneau « Réglages » au clavier (touches 1 à 9 et 0, ↑ ↓ par crans, plage verte de bon réglage calculée par la physique, winches attribués d'office), écoulement de l'air (touche F : panneau vu de dessus et lignes de courant 3D colorées selon la vitesse, à trois hauteurs de chaque voile, avec régime laminaire / turbulent / décroché / faseye), gîte, virement/empannage, spi, leçons guidées et mode libre dans le port. Code du mode voile : `src/physics/sails.js`, `src/physics/sailsim.js`, `src/sail/`, `src/render/sailRig.js`. Détails et hypothèses : `JOURNAL.md`.
 
 ## Catamaran solaire SeaZen (`seazen.html`)
 
@@ -327,7 +327,7 @@ Fabrication : `node tools/bay/bake.mjs <données brutes> [sortie]` (données Ope
 
 ## Tests
 
-`npm test` lance 1063 vérifications. Elles portent sur :
+`npm test` lance 1072 vérifications. Elles portent sur :
 - vitesse max des 12 bateaux ;
 - baie de SeaZen : fichiers, trait de côte, amers, bâtiments, parcours à plus de 150 m de la côte ;
 - multijoueur SeaZen : salon de 4 manettes (places, reconnexion), portes (franchissement dans le bon sens), parcours en eau libre, +30 % de puissance ;
